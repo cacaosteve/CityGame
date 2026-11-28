@@ -11481,6 +11481,17 @@ fn mac_january_3577_zoo_xmic_matches_native_ordered_annual_dispatch() {
         entry_xmic.as_slice(),
         "the replay CGMS and XMIC are the captured Dec 3576 entry state"
     );
+    // CODE 3 funding/tax inputs come from the live native budget table, not
+    // the saved-CGMS snapshot used for the map and other city state.
+    let budget_table = native_u32(&entry_ram, entry_a5 + 0xfd66 - 0x10000) as usize;
+    for row in 0..16 {
+        let start = budget_table + row * 0x70;
+        let mut values = vec![0; BUDGET_SERVICE_MISC_STRIDE];
+        for (field, offset) in [96usize, 100, 104].into_iter().enumerate() {
+            values[field] = native_u32(&entry_ram, start + offset);
+        }
+        city.set_budget_misc_u32_values(0x077c + row * BUDGET_SERVICE_MISC_STRIDE * 4, &values);
+    }
     let native_entry_funds = native_u32(&entry_ram, entry_a5 + 0xefac - 0x10000) as i32;
     city.set_city_funds(native_entry_funds);
     assert_eq!(city.city_funds(), native_entry_funds);
@@ -11499,7 +11510,10 @@ fn mac_january_3577_zoo_xmic_matches_native_ordered_annual_dispatch() {
     let native_worker_game_seed = pre_worker_game_rng.state();
     state.mac_game_rng = pre_worker_game_rng;
 
-    state.refresh_mac_xmic_with_arcologies([0; 5], [0; 3]);
+    let funding =
+        std::array::from_fn(|row| mac_budget_service_funding_raw_for_city(&state.city, row));
+    let tax_rates = std::array::from_fn(|row| mac_budget_tax_rate_raw_for_city(&state.city, row));
+    state.refresh_mac_xmic_with_arcologies(funding, tax_rates);
 
     let exit_ram = std::fs::read(root.join("phase-300.ram")).unwrap();
     assert_eq!(exit_ram.len(), 16 * 1024 * 1024);

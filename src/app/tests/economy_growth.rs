@@ -12759,42 +12759,43 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     assert!(mac_auto_budget_enabled_for_city(&state.city));
     let police_current = budget_service_misc_offset_for_city(&state.city, 0, 0)
         .expect("Mac Police current row");
-    for month in 2..=12 {
-        // Feed each captured month boundary through the same per-day
-        // dispatcher used by the live scheduler. The service-current row is
-        // synthetic input for this fixture; budget accrual, derived-current
-        // refresh, and the saved date all run through production code.
-        state
-            .city
-            .set_budget_misc_u32_values(police_current, &[1]);
-        state.game_clock = GameClock::new(1901, month);
-        state.handle_simulation_day_advanced(1901, month, 0);
-    }
-    assert_eq!(state.city.budget_misc_u32_at(police_ytd), Some(1_140));
-    state.game_clock = GameClock::new_with_day(1901, 12, 24);
-    state.city.set_saved_date_and_day(
-        CityDate {
-            year: 1901,
-            month: 12,
-        },
-        24,
-    );
-    state
-        .city
-        .set_mac_state_misc_low_byte_at(MISC_YEAR_END_OFFSET, 0xff);
-    // The blank fixture has no station from which to rebuild this monthly
-    // expense, so supply the synthetic current row at the January boundary.
-    state
-        .city
-        .set_budget_misc_u32_values(police_current, &[1]);
     state.traffic.set_speed(GameSpeed::Cheetah);
-    for _ in 0..1_000 {
+    let mut visited_months = vec![(state.game_clock.year(), state.game_clock.month())];
+    let mut saw_december_accrual = false;
+    for _ in 0..100_000 {
+        // The blank fixture has no Police station to rebuild this current
+        // expense from, so supply it as deterministic city input per frame.
+        // Calendar advancement, monthly accrual, and annual settlement all
+        // remain owned by the normal frame scheduler.
+        state.city.set_budget_misc_u32_values(police_current, &[1]);
         state.advance_frame_simulation(Duration::from_millis(20));
-        if state.game_clock.year() == 1902 {
+        let date = (state.game_clock.year(), state.game_clock.month());
+        if visited_months.last() != Some(&date) {
+            visited_months.push(date);
+        }
+        if state.city.saved_date()
+            == Some(CityDate {
+                year: 1901,
+                month: 12,
+            })
+            && state.city.budget_misc_u32_at(police_ytd) == Some(1_140)
+        {
+            saw_december_accrual = true;
+        }
+        if date == (1902, 1) {
             break;
         }
     }
     assert_eq!(state.game_clock, GameClock::new(1902, 1));
+    assert_eq!(
+        visited_months,
+        (1..=12)
+            .map(|month| (1901, month))
+            .chain(std::iter::once((1902, 1)))
+            .collect::<Vec<_>>(),
+        "Cheetah scheduler visits every natural month without forced date edits"
+    );
+    assert!(saw_december_accrual, "December's monthly settlement precedes January");
     assert_eq!(state.city_info_dialog, None);
     assert_eq!(state.city.city_funds(), 19_805);
     assert!(mac_auto_budget_enabled_for_city(&state.city));

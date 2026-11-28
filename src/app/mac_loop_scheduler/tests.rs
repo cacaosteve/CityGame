@@ -8850,20 +8850,7 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             native_phase_returns.get(citygame_phase_returns.len()).map(|boundary| (boundary.0, boundary.1.0)),
         );
     }
-    assert!(
-        citygame_phase_returns.len() >= native_phase_returns.len()
-            && citygame_phase_returns.len() - native_phase_returns.len() <= 1,
-        "R19 replay boundary counts differ beyond the single captured-cutoff boundary: CityGame={}, native={}",
-        citygame_phase_returns.len(),
-        native_phase_returns.len(),
-    );
-    if citygame_phase_returns.len() != native_phase_returns.len() {
-        eprintln!(
-            "R19 paired {} complete native CODE 14 returns; CityGame has one trailing date boundary beyond the captured native return set: {:?}",
-            native_phase_returns.len(),
-            citygame_phase_returns.last().map(|boundary| (boundary.0, boundary.1.0)),
-        );
-    }
+    assert_eq!(citygame_phase_returns.len(), native_phase_returns.len());
     for (index, (citygame, native)) in citygame_phase_returns
         .into_iter()
         .zip(&native_phase_returns)

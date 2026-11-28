@@ -191,7 +191,10 @@ pub(in crate::app) fn mac_advance_phase21_pre_weather_event_draws(
 ) -> MacPhase21EventProgress {
     if let Some(index) = continuation.pending_technology.take() {
         let technology = Technology::ALL[index];
-        city.mac_poll_for_extra(random_word);
+        // An accepted automatic story already ran the opinion poll when its
+        // CODE 7 window opened. Resuming CODE 8 after the modal only clears
+        // the due date; polling here would consume a second 100 QuickDraw
+        // values after the native story panel has returned.
         city.set_mac_state_misc_u32_at(technology.misc_offset(), 0);
         city.set_technology_discovery_year(technology, 0);
         city.refresh_mac_arcology_latch();
@@ -311,7 +314,11 @@ pub(in crate::app) fn mac_consume_phase21_pre_weather_event_draws(
             &mut continuation,
             &mut random_word,
         ) {
-            MacPhase21EventProgress::Suspended { .. } => continue,
+            MacPhase21EventProgress::Suspended { .. } => {
+                // This fixture has no live CODE 7 window to own the poll.
+                // Model its one Extra-gated poll here before resuming CODE 8.
+                city.mac_poll_for_extra(&mut random_word);
+            }
             MacPhase21EventProgress::Complete(index) => return index,
         }
     }

@@ -21175,6 +21175,11 @@ fn mac_phase21_technology_story_suspends_before_poll_and_date_clear() {
         super::super::rci::MacPhase21EventProgress::Complete(Some(12)),
     );
     assert_eq!(
+        draw_count.get(),
+        12,
+        "the resumed CODE 8 continuation does not repeat the poll"
+    );
+    assert_eq!(
         city.mac_state_misc_u32_at(technology.misc_offset()),
         Some(0),
         "the resumed caller clears the technology date after export 233 returns"
@@ -21205,6 +21210,7 @@ fn mac_phase21_story_window_resumes_the_live_publisher_after_close() {
         Some(1),
         "the technology date stays live while the automatic paper is open"
     );
+    let qd_after_story_open = state.mac_process_rng.seed();
     assert!(
         state
             .mac_loop_scheduler
@@ -21221,6 +21227,11 @@ fn mac_phase21_story_window_resumes_the_live_publisher_after_close() {
         state.city.mac_state_misc_u32_at(technology.misc_offset()),
         Some(1),
         "phase 21 remains suspended before the timeout"
+    );
+    assert_eq!(
+        state.mac_process_rng.seed(),
+        qd_after_story_open,
+        "the open story window owns the single opinion poll"
     );
     state.begin_mac_frame_actor_phase(Duration::from_secs(1));
     assert_eq!(state.city_info_dialog, None);

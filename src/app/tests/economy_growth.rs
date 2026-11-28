@@ -12759,12 +12759,16 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     assert!(mac_auto_budget_enabled_for_city(&state.city));
     let police_current = budget_service_misc_offset_for_city(&state.city, 0, 0)
         .expect("Mac Police current row");
-    state.city.set_budget_misc_u32_values(police_current, &[1]);
     for month in 2..=12 {
-        crate::app::budget::mac_budget_month_snapshot_and_accrue(
-            &mut state.city,
-            pe_budget_month_index(month),
-        );
+        // Feed each captured month boundary through the same per-day
+        // dispatcher used by the live scheduler. The service-current row is
+        // synthetic input for this fixture; budget accrual, derived-current
+        // refresh, and the saved date all run through production code.
+        state
+            .city
+            .set_budget_misc_u32_values(police_current, &[1]);
+        state.game_clock = GameClock::new(1901, month);
+        state.handle_simulation_day_advanced(1901, month, 0);
     }
     assert_eq!(state.city.budget_misc_u32_at(police_ytd), Some(1_140));
     state.game_clock = GameClock::new_with_day(1901, 12, 24);
@@ -12778,6 +12782,11 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     state
         .city
         .set_mac_state_misc_low_byte_at(MISC_YEAR_END_OFFSET, 0xff);
+    // The blank fixture has no station from which to rebuild this monthly
+    // expense, so supply the synthetic current row at the January boundary.
+    state
+        .city
+        .set_budget_misc_u32_values(police_current, &[1]);
     state.traffic.set_speed(GameSpeed::Cheetah);
     for _ in 0..1_000 {
         state.advance_frame_simulation(Duration::from_millis(20));

@@ -8198,6 +8198,22 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     state
         .load_city(std::path::Path::new(&source), (640, 480), 1.0)
         .unwrap();
+    // Optional private inputs let this diagnostic exercise CODE 7's actual
+    // paper paint without placing original Mac resources in the public repo.
+    if let Some(settings) = std::env::var_os("CITYGAME_MAC_R19_ASSET_SETTINGS") {
+        let profile = crate::asset_profile::AssetProfile::load_from(settings.into()).unwrap();
+        state.configure_original_newspaper_data(&profile);
+        eprintln!(
+            "R19 paper assets data={} font={} strings={} pictures={}",
+            state.mac_newspaper.data.is_some(),
+            state.mac_newspaper.font.is_some(),
+            state.mac_newspaper.strings.is_some(),
+            state.mac_newspaper.pictures.is_some()
+        );
+    }
+    if let Ok(tick) = std::env::var("CITYGAME_MAC_R19_PAPER_TICK_WORD") {
+        state.mac_newspaper.tick_word = Some(tick.parse().expect("R19 newspaper TickCount word"));
+    }
     state
         .city
         .set_mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
@@ -8227,6 +8243,9 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     let mut earthquake_action_pass_tick = None;
     let mut earthquake_shake_ticks = std::collections::BTreeSet::new();
     let mut last_native_actor_check = None;
+    let mut native_calendar_sample_rows = 0usize;
+    let mut native_calendar_sample_ticks = std::collections::HashSet::new();
+    let mut native_calendar_sample_b_rows = 0usize;
     let file = std::fs::File::open(trace.join("gdb-clock-through-earthquake-return.csv"))
         .expect("R19 clock trace");
     let mut last_calendar_check = None;
@@ -8285,6 +8304,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         if !(29_103..=replay_end_tick).contains(&tick) {
             continue;
         }
+        if fields[1] == "CODE2.tick_sample_a" {
+            native_calendar_sample_rows += 1;
+            native_calendar_sample_ticks.insert(tick);
+        } else if fields[1] == "CODE2.tick_sample_b" {
+            native_calendar_sample_b_rows += 1;
+        }
         match fields[1] {
             "CODE2.tick_sample_a" if last_calendar_check != Some(tick) => {
                 last_calendar_check = Some(tick);
@@ -8312,6 +8337,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             _ => {}
         }
     }
+    eprintln!(
+        "R19 native trace has {} CODE 2 tick-sample-A rows at {} distinct TickCounts, plus {} sample-B rows; the current TickCount-keyed replay timeline coalesces repeated rows",
+        native_calendar_sample_rows,
+        native_calendar_sample_ticks.len(),
+        native_calendar_sample_b_rows
+    );
     if let Ok(file) = std::fs::File::open(trace.join("story-window-events-qd-pointer-v2.csv")) {
         for line in BufReader::new(file).lines().skip(1) {
             let line = line.expect("read R19 story-window trace row");
@@ -8449,9 +8480,10 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 state.mac_app_lfsr.state(),
             ));
             eprintln!(
-                "R19 after chooser/before music callback streams={:?}; after completion streams={:?}",
+                "R19 after chooser/before music callback streams={:?}; after completion streams={:?}; Mac paper paint present={}",
                 citygame_after_chooser,
-                citygame_action_pass_return
+                citygame_action_pass_return,
+                state.mac_newspaper.paint.is_some()
             );
             last_frame_tick = worker_now;
         }
@@ -8578,7 +8610,8 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     }
 
     eprintln!(
-        "R19 city-open checkpoint replay matched {} CODE 14 phase returns; final age={} qd={:08x} game={:08x} app={:04x}; CityGame actor-phase samples={}",
+        "R19 city-open checkpoint replay produced {} CityGame date-advancing boundaries versus {} native CODE 14 returns; final age={} qd={:08x} game={:08x} app={:04x}; CityGame actor-phase samples={}",
+        boundaries.len().saturating_sub(1),
         native_phase_returns.len(),
         state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
         state.mac_process_rng.seed(),

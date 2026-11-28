@@ -704,6 +704,21 @@ impl City {
         app_lfsr: &mut MacAppLfsrRng,
         current_year: u16,
     ) {
+        #[cfg(test)]
+        let trace_r19 = std::env::var_os("CITYGAME_MAC_R19_TRACE_INDUSTRY").is_some()
+            && self
+                .mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET)
+                .is_some_and(|age| (29_590..=29_600).contains(&age));
+        #[cfg(test)]
+        if trace_r19 {
+            eprintln!(
+                "R19 industry worker entry age={} year={} qd={:08x} app={:04x}",
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                current_year,
+                rng.seed(),
+                app_lfsr.state(),
+            );
+        }
         let read_row_field = |index, field| {
             self.mac_state_misc_u32_at(pe_industry_field_offset(index, field))
                 .unwrap_or(0)
@@ -741,10 +756,37 @@ impl City {
             return;
         };
         let target = self.mac_rci_pair_totals()[2] as u32;
+        #[cfg(test)]
+        if trace_r19 {
+            eprintln!(
+                "R19 industry pre-balance age={} qd={:08x} app={:04x} target={} demand={:?} populations={:?} weights={:?} weight_total={} pollution_controls={} growth_modifier={} education={}",
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                rng.seed(),
+                app_lfsr.state(),
+                target,
+                demand,
+                populations,
+                weights,
+                weight_total,
+                pollution_controls,
+                growth_modifier,
+                education,
+            );
+        }
         let populations =
             mac_industry_rebalance(target, populations, weights, weight_total, || {
                 rng.random_u16()
             });
+        #[cfg(test)]
+        if trace_r19 {
+            eprintln!(
+                "R19 industry post-balance age={} qd={:08x} app={:04x} populations={:?}",
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                rng.seed(),
+                app_lfsr.state(),
+                populations,
+            );
+        }
         for (index, (demand, population)) in demand.into_iter().zip(populations).enumerate() {
             self.set_mac_state_misc_u32_at(
                 pe_industry_field_offset(index, PE_INDUSTRY_DEMAND_FIELD),

@@ -128,6 +128,20 @@ impl ViewerState {
         else {
             return;
         };
+        #[cfg(test)]
+        let trace_r19 = std::env::var_os("CITYGAME_MAC_R19_TRACE_INDUSTRY").is_some()
+            && self
+                .city
+                .mac_state_misc_u32_at(0x10)
+                .is_some_and(|age| (29_590..=29_600).contains(&age));
+        #[cfg(test)]
+        if trace_r19 {
+            eprintln!(
+                "R19 phase21 resume begin qd={:08x} app={:04x}",
+                self.mac_process_rng.seed(),
+                self.mac_app_lfsr.state(),
+            );
+        }
         let progress = mac_advance_phase21_pre_weather_event_draws(
             &mut self.city,
             self.game_clock.year(),
@@ -140,21 +154,67 @@ impl ViewerState {
                 self.open_mac_story_window();
             }
             MacPhase21EventProgress::Complete(_) => {
+                #[cfg(test)]
+                if trace_r19 {
+                    eprintln!(
+                        "R19 phase21 event prefix complete qd={:08x} app={:04x}",
+                        self.mac_process_rng.seed(),
+                        self.mac_app_lfsr.state(),
+                    );
+                }
                 let _ = self.finish_day21_after_event_prefix();
             }
         }
     }
 
     fn finish_day21_after_event_prefix(&mut self) -> (PopulationStats, CityServiceOutcomes) {
+        #[cfg(test)]
+        let trace_r19 = std::env::var_os("CITYGAME_MAC_R19_TRACE_INDUSTRY").is_some()
+            && self
+                .city
+                .mac_state_misc_u32_at(0x10)
+                .is_some_and(|age| (29_590..=29_600).contains(&age));
         let (population, outcomes) = self.refresh_live_misc_current_values();
         if !self.engine_fidelity.uses_win95() {
+            #[cfg(test)]
+            if trace_r19 {
+                eprintln!(
+                    "R19 phase21 pre-weather qd={:08x} app={:04x}",
+                    self.mac_process_rng.seed(),
+                    self.mac_app_lfsr.state()
+                );
+            }
             self.advance_simulation_weather();
+            #[cfg(test)]
+            if trace_r19 {
+                eprintln!(
+                    "R19 phase21 post-weather qd={:08x} app={:04x}",
+                    self.mac_process_rng.seed(),
+                    self.mac_app_lfsr.state()
+                );
+            }
             // CODE 8 enters export 238 after export 237's weather draw.
             // Drift precedes the national event's first draw at 0x392fe.
             self.city
                 .advance_mac_national_economy_month(&mut self.mac_process_rng);
+            #[cfg(test)]
+            if trace_r19 {
+                eprintln!(
+                    "R19 phase21 post-national qd={:08x} app={:04x}",
+                    self.mac_process_rng.seed(),
+                    self.mac_app_lfsr.state()
+                );
+            }
             self.city
                 .advance_mac_neighbor_economy_month(&mut self.mac_process_rng);
+            #[cfg(test)]
+            if trace_r19 {
+                eprintln!(
+                    "R19 phase21 post-neighbors qd={:08x} app={:04x}",
+                    self.mac_process_rng.seed(),
+                    self.mac_app_lfsr.state()
+                );
+            }
             self.city.advance_mac_industry_mix_month(
                 &mut self.mac_process_rng,
                 &mut self.mac_app_lfsr,

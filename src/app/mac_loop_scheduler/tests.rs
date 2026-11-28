@@ -8210,6 +8210,7 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         .unwrap_or(31_001);
     let dispatch_at_native_entry =
         std::env::var_os("CITYGAME_MAC_R19_DISPATCH_AT_CODE14_ENTRY").is_some();
+    let trace_industry = std::env::var_os("CITYGAME_MAC_R19_TRACE_INDUSTRY").is_some();
     let boundary_cgms_age = std::env::var("CITYGAME_MAC_R19_BOUNDARY_CGMS_AGE")
         .ok()
         .map(|age| age.parse::<u32>().expect("R19 boundary CGMS age"));
@@ -8559,6 +8560,10 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
              row: usize,
              actor_wait: u32| {
                 let sample_b = refresh_b.get(&row).copied().unwrap_or(tick);
+                let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                let qd_before = state.mac_process_rng.seed();
+                let app_before = state.mac_app_lfsr.state();
+                let frame_start = *last_frame_tick;
                 let advance = state
                     .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
                         ticks_duration(tick.wrapping_sub(*last_frame_tick)),
@@ -8566,6 +8571,18 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                         false,
                         || ticks_duration(sample_b.wrapping_sub(tick).saturating_sub(actor_wait)),
                     );
+                let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                if trace_industry
+                    && (77_800..=81_800).contains(&tick)
+                    && (29_590..=29_600).contains(&age_before.max(age_after))
+                {
+                    eprintln!(
+                        "R19 calendar input tick={tick} row={row} frame_start={frame_start} sample_b={sample_b} actor_wait={actor_wait} age={age_before}->{age_after} days={} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
+                        advance.days,
+                        state.mac_process_rng.seed(),
+                        state.mac_app_lfsr.state(),
+                    );
+                }
                 if citygame_annual_state.is_none()
                     && state.city.mac_state_misc_u32_at(0x10) == Some(28_200)
                 {
@@ -8632,10 +8649,25 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             };
         let run_actor = |state: &mut ViewerState, last_frame_tick: &mut u32, row: usize| {
             let refresh = native_actor_refreshes.get(&row).copied().unwrap_or(tick);
+            let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+            let qd_before = state.mac_process_rng.seed();
+            let app_before = state.mac_app_lfsr.state();
+            let frame_start = *last_frame_tick;
             let wait = state.begin_mac_frame_actor_phase_with_tick_refresh(
                 ticks_duration(tick.wrapping_sub(*last_frame_tick)),
                 || ticks_duration(refresh.wrapping_sub(tick)),
             );
+            let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+            if trace_industry
+                && (77_800..=81_800).contains(&tick)
+                && (29_590..=29_600).contains(&age_before.max(age_after))
+            {
+                eprintln!(
+                    "R19 actor input tick={tick} row={row} frame_start={frame_start} refresh={refresh} age={age_before}->{age_after} wait={wait} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
+                    state.mac_process_rng.seed(),
+                    state.mac_app_lfsr.state(),
+                );
+            }
             *last_frame_tick = tick.wrapping_add(wait);
             wait
         };

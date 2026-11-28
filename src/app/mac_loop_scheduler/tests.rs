@@ -8216,12 +8216,23 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         .map(|age| age.parse::<u32>().expect("R19 boundary CGMS age"));
     let boundary_cgms_output = std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_CGMS_OUTPUT")
         .map(std::path::PathBuf::from);
+    let boundary_xmic_age = std::env::var("CITYGAME_MAC_R19_BOUNDARY_XMIC_AGE")
+        .ok()
+        .map(|age| age.parse::<u32>().expect("R19 boundary XMIC age"));
+    let boundary_xmic_output =
+        std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_XMIC_OUTPUT").map(std::path::PathBuf::from);
     assert_eq!(
         boundary_cgms_age.is_some(),
         boundary_cgms_output.is_some(),
         "set both R19 boundary CGMS output variables"
     );
+    assert_eq!(
+        boundary_xmic_age.is_some(),
+        boundary_xmic_output.is_some(),
+        "set both R19 boundary XMIC output variables"
+    );
     let mut boundary_cgms_written = false;
+    let mut boundary_xmic_written = false;
     let mut state = test_state(
         City::new_blank("/tmp/mac-r19-autodebt-open-replay.sc2", "R19 AutoDebt")
             .expect("create test state"),
@@ -8620,6 +8631,29 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                         boundary_cgms_written = true;
                         eprintln!(
                             "R19 wrote CityGame age-{age} boundary CGMS to {}",
+                            path.display()
+                        );
+                    }
+                    if !boundary_xmic_written && boundary_xmic_age == Some(age) {
+                        let path = boundary_xmic_output
+                            .as_ref()
+                            .expect("boundary XMIC output path accompanies target age");
+                        let mut xmic = Vec::with_capacity(1_200);
+                        for index in 0..150 {
+                            let record = state
+                                .city
+                                .microsim_at(index)
+                                .unwrap_or_else(|| panic!("missing R19 boundary XMIC row {index}"));
+                            xmic.push(record.tile_id);
+                            xmic.push(record.stat0);
+                            xmic.extend_from_slice(&record.stat1.to_be_bytes());
+                            xmic.extend_from_slice(&record.stat2.to_be_bytes());
+                            xmic.extend_from_slice(&record.stat3.to_be_bytes());
+                        }
+                        std::fs::write(path, xmic).expect("write R19 CityGame boundary XMIC");
+                        boundary_xmic_written = true;
+                        eprintln!(
+                            "R19 wrote CityGame age-{age} boundary XMIC to {}",
                             path.display()
                         );
                     }

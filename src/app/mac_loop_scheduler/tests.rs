@@ -8181,6 +8181,20 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     use std::collections::{BTreeMap, HashMap};
     use std::io::{BufRead, BufReader};
 
+    #[derive(Clone, Copy)]
+    enum NativeCall {
+        Calendar { row: usize },
+        Actor { row: usize },
+        ClockReturn { row: usize },
+    }
+    impl NativeCall {
+        fn row(self) -> usize {
+            match self {
+                Self::Calendar { row } | Self::Actor { row } | Self::ClockReturn { row } => row,
+            }
+        }
+    }
+
     let source = std::env::var_os("CITYGAME_MAC_R19_AUTODEBT_CITY")
         .expect("set CITYGAME_MAC_R19_AUTODEBT_CITY to the private copied AutoDebt save");
     let trace = std::path::PathBuf::from(
@@ -8225,14 +8239,15 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     state.mac_game_rng = crate::mac_random::MacGameLcgRng::new(0x79ab_8498);
     state.mac_app_lfsr = MacAppLfsrRng::new(0x666f);
 
-    let mut timeline = BTreeMap::<u32, (Option<usize>, Option<usize>)>::new();
+    let mut timeline = BTreeMap::<u32, Vec<NativeCall>>::new();
     let mut captured_notice_dismissals = std::collections::HashSet::new();
     let mut captured_earthquake_selections = std::collections::HashSet::new();
-    let mut refresh_b = HashMap::<u32, u32>::new();
-    let mut native_actor_refreshes = HashMap::<u32, u32>::new();
-    let mut native_actor_d7 = HashMap::<u32, u32>::new();
+    let mut refresh_b = HashMap::<usize, u32>::new();
+    let mut native_actor_refreshes = HashMap::<usize, u32>::new();
+    let mut native_actor_d7 = HashMap::<usize, u32>::new();
     let mut native_initial_phase_return = None;
     let mut native_phase_returns = Vec::new();
+    let mut last_native_phase_age = None;
     let mut native_annual_xmic_return = None;
     let mut native_notice_continuation_return = None;
     let mut native_notice_actor_return = None;
@@ -8249,7 +8264,6 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     let file = std::fs::File::open(trace.join("gdb-clock-through-earthquake-return.csv"))
         .expect("R19 clock trace");
     let mut last_calendar_check = None;
-    let mut last_actor_check = None;
     for (row, line) in BufReader::new(file).lines().skip(1).enumerate() {
         let line = line.expect("read R19 clock row");
         let fields: Vec<_> = line.split(',').collect();
@@ -8281,10 +8295,19 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                     timeline.entry(tick).or_default();
                 }
                 "CODE2.phase_pre_b" => {
-                    native_initial_phase_return.get_or_insert_with(native_state);
+                    let boundary = native_state();
+                    native_initial_phase_return.get_or_insert(boundary);
+                    last_native_phase_age.get_or_insert(boundary.0);
                 }
                 "CODE14.export210_dispatch.return" if tick != 30_796 => {
-                    native_phase_returns.push(native_state())
+                    let boundary = native_state();
+                    timeline
+                        .entry(tick)
+                        .or_default()
+                        .push(NativeCall::ClockReturn { row });
+                    if last_native_phase_age.replace(boundary.0) != Some(boundary.0) {
+                        native_phase_returns.push((tick, boundary));
+                    }
                 }
                 "CODE14.export210_dispatch.return" if tick == 30_796 => {
                     native_notice_continuation_return = Some(native_state())
@@ -8311,34 +8334,39 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             native_calendar_sample_b_rows += 1;
         }
         match fields[1] {
-            "CODE2.tick_sample_a" if last_calendar_check != Some(tick) => {
-                last_calendar_check = Some(tick);
-                timeline.entry(tick).or_default().0.get_or_insert(row);
+            "CODE2.tick_sample_a" => {
+                last_calendar_check = Some(row);
+                timeline
+                    .entry(tick)
+                    .or_default()
+                    .push(NativeCall::Calendar { row });
             }
             "CODE2.tick_sample_b" => {
-                if let Some(check) = last_calendar_check.take() {
-                    refresh_b.insert(check, tick);
+                if let Some(check_row) = last_calendar_check.take() {
+                    refresh_b.insert(check_row, tick);
                 }
             }
-            "CODE2.actor_deadline_tick_return" if last_actor_check != Some(tick) => {
-                last_actor_check = Some(tick);
-                last_native_actor_check = Some(tick);
+            "CODE2.actor_deadline_tick_return" => {
+                last_native_actor_check = Some(row);
                 native_actor_d7.insert(
-                    tick,
+                    row,
                     u32::from_str_radix(fields[12], 16).expect("native D7 register"),
                 );
-                timeline.entry(tick).or_default().1.get_or_insert(row);
+                timeline
+                    .entry(tick)
+                    .or_default()
+                    .push(NativeCall::Actor { row });
             }
             "CODE2.actor_timer_30tick_add" | "CODE2.actor_timer_45tick_add" => {
-                if let Some(check) = last_native_actor_check.take() {
-                    native_actor_refreshes.insert(check, tick);
+                if let Some(check_row) = last_native_actor_check.take() {
+                    native_actor_refreshes.insert(check_row, tick);
                 }
             }
             _ => {}
         }
     }
     eprintln!(
-        "R19 native trace has {} CODE 2 tick-sample-A rows at {} distinct TickCounts, plus {} sample-B rows; the current TickCount-keyed replay timeline coalesces repeated rows",
+        "R19 native trace has {} CODE 2 tick-sample-A rows at {} distinct TickCounts, plus {} sample-B rows; replay preserves each native row in order",
         native_calendar_sample_rows,
         native_calendar_sample_ticks.len(),
         native_calendar_sample_b_rows
@@ -8377,7 +8405,10 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 captured_notice_dismissals.insert(tick_return);
                 // The native resumed CODE 14 continuation returns on the
                 // next captured TickCount, before the next periodic sample.
-                timeline.entry(30_796).or_default().0 = Some(usize::MAX);
+                timeline
+                    .entry(30_796)
+                    .or_default()
+                    .push(NativeCall::Calendar { row: usize::MAX });
                 eprintln!("R19 replay captured fiscal-notice MouseDown entry={tick} return={tick_return}");
             }
             if tick_return == 32_637 && fields[7] == "0002" {
@@ -8386,8 +8417,8 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             }
         }
     }
-    assert!(timeline.values().any(|(calendar, _)| calendar.is_some()));
-    assert!(timeline.values().any(|(_, actor)| actor.is_some()));
+    assert!(timeline.values().flatten().any(|call| matches!(call, NativeCall::Calendar { .. })));
+    assert!(timeline.values().flatten().any(|call| matches!(call, NativeCall::Actor { .. })));
 
     let ticks_duration =
         |ticks: u32| std::time::Duration::from_nanos((u64::from(ticks) * 1_000_000_000 + 59) / 60);
@@ -8399,9 +8430,11 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     let mut citygame_earthquake_worker_entry = None;
     let mut citygame_earthquake_entry_state = None;
     let mut citygame_earthquake_worker_return = None;
+    let mut citygame_earthquake_worker_return_state = None;
     let mut citygame_action_pass_return = None;
     let mut citygame_story_panel_entry = None;
-    for (tick, (calendar_row, actor_row)) in timeline {
+    for (tick, mut calls) in timeline {
+        calls.sort_by_key(|call| call.row());
         if captured_earthquake_selections.contains(&tick) {
             let event_elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
             state.mac_loop_scheduler.advance_elapsed(event_elapsed);
@@ -8451,6 +8484,7 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 state.mac_game_rng.state(),
                 state.mac_app_lfsr.state(),
             ));
+            citygame_earthquake_worker_return_state = Some(state.city.clone());
             let action_pass_tick = earthquake_action_pass_tick
                 .expect("native CODE 10 action-pass entry after Earthquake worker");
             worker_now = action_pass_tick;
@@ -8496,11 +8530,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             notice.dismissed = true;
             notice.button_down = false;
         }
-        let calendar_first =
-            matches!((calendar_row, actor_row), (Some(calendar), Some(actor)) if calendar < actor);
         let mut run_calendar =
-            |state: &mut ViewerState, last_frame_tick: &mut u32, actor_wait: u32| {
-                let sample_b = refresh_b.get(&tick).copied().unwrap_or(tick);
+            |state: &mut ViewerState,
+             last_frame_tick: &mut u32,
+             row: usize,
+             actor_wait: u32| {
+                let sample_b = refresh_b.get(&row).copied().unwrap_or(tick);
                 let advance = state
                     .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
                         ticks_duration(tick.wrapping_sub(*last_frame_tick)),
@@ -8558,8 +8593,8 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 }
                 *last_frame_tick = tick;
             };
-        let run_actor = |state: &mut ViewerState, last_frame_tick: &mut u32| {
-            let refresh = native_actor_refreshes.get(&tick).copied().unwrap_or(tick);
+        let run_actor = |state: &mut ViewerState, last_frame_tick: &mut u32, row: usize| {
+            let refresh = native_actor_refreshes.get(&row).copied().unwrap_or(tick);
             let wait = state.begin_mac_frame_actor_phase_with_tick_refresh(
                 ticks_duration(tick.wrapping_sub(*last_frame_tick)),
                 || ticks_duration(refresh.wrapping_sub(tick)),
@@ -8568,43 +8603,33 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
             wait
         };
         let mut actor_wait = 0;
-        if calendar_first {
-            run_calendar(&mut state, &mut last_frame_tick, 0);
-            if actor_row.is_some() {
-                let deadline_before = state.mac_loop_scheduler.actor_timer_diagnostics();
-                run_actor(&mut state, &mut last_frame_tick);
-                if state.city.mac_state_misc_u32_at(0x10).unwrap_or(0) >= 28_200 {
-                    actor_phase_results.push((
-                        tick,
-                        state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
-                        state.mac_process_rng.seed(),
-                        state.mac_game_rng.state(),
-                        state.mac_app_lfsr.state(),
-                        deadline_before,
-                        state.mac_loop_scheduler.actor_timer_diagnostics(),
-                        native_actor_d7.get(&tick).copied(),
-                    ));
+        for call in calls {
+            match call {
+                NativeCall::Calendar { row } => {
+                    run_calendar(&mut state, &mut last_frame_tick, row, actor_wait);
+                    actor_wait = 0;
                 }
-            }
-        } else {
-            if actor_row.is_some() {
-                let deadline_before = state.mac_loop_scheduler.actor_timer_diagnostics();
-                actor_wait = run_actor(&mut state, &mut last_frame_tick);
-                if state.city.mac_state_misc_u32_at(0x10).unwrap_or(0) >= 28_200 {
-                    actor_phase_results.push((
-                        tick,
-                        state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
-                        state.mac_process_rng.seed(),
-                        state.mac_game_rng.state(),
-                        state.mac_app_lfsr.state(),
-                        deadline_before,
-                        state.mac_loop_scheduler.actor_timer_diagnostics(),
-                        native_actor_d7.get(&tick).copied(),
-                    ));
+                NativeCall::Actor { row } => {
+                    let deadline_before = state.mac_loop_scheduler.actor_timer_diagnostics();
+                    actor_wait = run_actor(&mut state, &mut last_frame_tick, row);
+                    if state.city.mac_state_misc_u32_at(0x10).unwrap_or(0) >= 28_200 {
+                        actor_phase_results.push((
+                            tick,
+                            state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
+                            state.mac_process_rng.seed(),
+                            state.mac_game_rng.state(),
+                            state.mac_app_lfsr.state(),
+                            deadline_before,
+                            state.mac_loop_scheduler.actor_timer_diagnostics(),
+                            native_actor_d7.get(&row).copied(),
+                        ));
+                    }
                 }
-            }
-            if calendar_row.is_some() {
-                run_calendar(&mut state, &mut last_frame_tick, actor_wait);
+                NativeCall::ClockReturn { row: _ } => {
+                    let elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
+                    state.mac_loop_scheduler.advance_elapsed(elapsed);
+                    last_frame_tick = tick;
+                }
             }
         }
     }
@@ -8619,6 +8644,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         state.mac_app_lfsr.state(),
         actor_phase_results.len(),
     );
+    for boundary in boundaries.iter().rev().take(5).rev() {
+        eprintln!("R19 recent CityGame calendar boundary: {boundary:?}");
+    }
+    for actor in actor_phase_results.iter().rev().take(8).rev() {
+        eprintln!("R19 recent CityGame actor phase: {actor:?}");
+    }
     let citygame_first = boundaries.first().expect("CityGame reached first phase");
     assert_eq!(
         (
@@ -8653,6 +8684,59 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         .skip(1)
         .filter(|boundary| boundary.0 != 30_796)
         .collect();
+    let mut citygame_cursor = 0;
+    for (native_tick, native) in &native_phase_returns {
+        while citygame_cursor + 1 < citygame_phase_returns.len()
+            && citygame_phase_returns[citygame_cursor + 1].0 <= *native_tick
+        {
+            citygame_cursor += 1;
+        }
+        let citygame = citygame_phase_returns
+            .get(citygame_cursor)
+            .expect("CityGame reached a post-open calendar boundary");
+        if (citygame.1, citygame.2, citygame.3, citygame.4) != *native {
+            eprintln!(
+                "R19 first time-aligned phase mismatch: native tick={} state={:?}; latest CityGame boundary tick={} state=({}, {:08x}, {:08x}, {:04x})",
+                native_tick,
+                native,
+                citygame.0,
+                citygame.1,
+                citygame.2,
+                citygame.3,
+                citygame.4,
+            );
+            break;
+        }
+    }
+    if let Some((index, (citygame, native))) = citygame_phase_returns
+        .iter()
+        .zip(&native_phase_returns)
+        .enumerate()
+        .find(|(_, (citygame, native))| {
+            (citygame.1, citygame.2, citygame.3, citygame.4) != native.1
+        })
+    {
+        eprintln!(
+            "R19 first phase-state divergence index={index}: CityGame tick={} age={} qd={:08x} game={:08x} app={:04x}; native tick={} age={} qd={:08x} game={:08x} app={:04x}",
+            citygame.0,
+            citygame.1,
+            citygame.2,
+            citygame.3,
+            citygame.4,
+            native.0,
+            native.1.0,
+            native.1.1,
+            native.1.2,
+            native.1.3,
+        );
+    } else if citygame_phase_returns.len() != native_phase_returns.len() {
+        eprintln!(
+            "R19 phase-state pairs match for {} boundaries; first unmatched count at CityGame {:?}, native {:?}",
+            citygame_phase_returns.len().min(native_phase_returns.len()),
+            citygame_phase_returns.get(native_phase_returns.len()).map(|boundary| (boundary.0, boundary.1)),
+            native_phase_returns.get(citygame_phase_returns.len()).map(|boundary| (boundary.0, boundary.1.0)),
+        );
+    }
     assert_eq!(citygame_phase_returns.len(), native_phase_returns.len());
     for (index, (citygame, native)) in citygame_phase_returns
         .into_iter()
@@ -8660,7 +8744,7 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         .enumerate() {
         assert_eq!(
             (citygame.1, citygame.2, citygame.3, citygame.4),
-            *native,
+            native.1,
             "R19 post-open phase return {} (CityGame sample tick {})",
             index + 1,
             citygame.0,
@@ -8758,8 +8842,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 .expect("set CITYGAME_MAC_R19_EARTHQUAKE_RETURN_CGMS to native return CGMS"),
         )
         .expect("read native R19 Earthquake return CGMS");
-        let citygame_return_cgms =
-            crate::city::cgms_v4_from_city_for_test(&state.city).unwrap();
+        let citygame_return_cgms = crate::city::cgms_v4_from_city_for_test(
+            citygame_earthquake_worker_return_state
+                .as_ref()
+                .expect("CityGame R19 Earthquake worker-return state"),
+        )
+        .unwrap();
         let map_end = 20 + 12 * 128 * 128;
         let xthg_start = map_end + 1_200 * 4;
         assert_eq!(

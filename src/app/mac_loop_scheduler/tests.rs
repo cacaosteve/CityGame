@@ -8185,12 +8185,16 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     enum NativeCall {
         Calendar { row: usize },
         Actor { row: usize },
+        DispatchEntry { row: usize },
         ClockReturn { row: usize },
     }
     impl NativeCall {
         fn row(self) -> usize {
             match self {
-                Self::Calendar { row } | Self::Actor { row } | Self::ClockReturn { row } => row,
+                Self::Calendar { row }
+                | Self::Actor { row }
+                | Self::DispatchEntry { row }
+                | Self::ClockReturn { row } => row,
             }
         }
     }
@@ -8204,6 +8208,8 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
     let replay_end_tick = std::env::var("CITYGAME_MAC_R19_REPLAY_END_TICK")
         .map(|tick| tick.parse::<u32>().expect("R19 replay end TickCount"))
         .unwrap_or(31_001);
+    let dispatch_at_native_entry =
+        std::env::var_os("CITYGAME_MAC_R19_DISPATCH_AT_CODE14_ENTRY").is_some();
     let mut state = test_state(
         City::new_blank("/tmp/mac-r19-autodebt-open-replay.sc2", "R19 AutoDebt")
             .expect("create test state"),
@@ -8311,6 +8317,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                 }
                 "CODE14.export210_dispatch.return" if tick == 30_796 => {
                     native_notice_continuation_return = Some(native_state())
+                }
+                "CODE14.export210_dispatch" => {
+                    timeline
+                        .entry(tick)
+                        .or_default()
+                        .push(NativeCall::DispatchEntry { row });
                 }
                 "CODE2.export109_return" if tick == 30_801 => {
                     native_notice_actor_return = Some(native_state())
@@ -8623,6 +8635,12 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                             state.mac_loop_scheduler.actor_timer_diagnostics(),
                             native_actor_d7.get(&row).copied(),
                         ));
+                    }
+                }
+                NativeCall::DispatchEntry { row } => {
+                    if dispatch_at_native_entry {
+                        run_calendar(&mut state, &mut last_frame_tick, row, actor_wait);
+                        actor_wait = 0;
                     }
                 }
                 NativeCall::ClockReturn { row: _ } => {

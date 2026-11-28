@@ -8210,6 +8210,17 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         .unwrap_or(31_001);
     let dispatch_at_native_entry =
         std::env::var_os("CITYGAME_MAC_R19_DISPATCH_AT_CODE14_ENTRY").is_some();
+    let boundary_cgms_age = std::env::var("CITYGAME_MAC_R19_BOUNDARY_CGMS_AGE")
+        .ok()
+        .map(|age| age.parse::<u32>().expect("R19 boundary CGMS age"));
+    let boundary_cgms_output = std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_CGMS_OUTPUT")
+        .map(std::path::PathBuf::from);
+    assert_eq!(
+        boundary_cgms_age.is_some(),
+        boundary_cgms_output.is_some(),
+        "set both R19 boundary CGMS output variables"
+    );
+    let mut boundary_cgms_written = false;
     let mut state = test_state(
         City::new_blank("/tmp/mac-r19-autodebt-open-replay.sc2", "R19 AutoDebt")
             .expect("create test state"),
@@ -8572,15 +8583,29 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
                     ));
                 }
                 if advance.days > 0 {
+                    let age = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
                     boundaries.push((
                         tick,
-                        state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
+                        age,
                         state.mac_process_rng.seed(),
                         state.mac_game_rng.state(),
                         state.mac_app_lfsr.state(),
                         state.mac_loop_scheduler.actor_timer_diagnostics(),
                         advance.days,
                     ));
+                    if !boundary_cgms_written && boundary_cgms_age == Some(age) {
+                        let path = boundary_cgms_output
+                            .as_ref()
+                            .expect("boundary CGMS output path accompanies target age");
+                        let cgms = crate::city::cgms_v4_from_city_for_test(&state.city)
+                            .expect("serialize R19 CityGame boundary CGMS");
+                        std::fs::write(path, cgms).expect("write R19 CityGame boundary CGMS");
+                        boundary_cgms_written = true;
+                        eprintln!(
+                            "R19 wrote CityGame age-{age} boundary CGMS to {}",
+                            path.display()
+                        );
+                    }
                     if state.city.mac_state_misc_u32_at(0x10) == Some(28_200) {
                         if let Some(path) = std::env::var_os("CITYGAME_MAC_R19_ANNUAL_RAM") {
                             let ram = std::fs::read(path).expect("read native R19 annual RAM");

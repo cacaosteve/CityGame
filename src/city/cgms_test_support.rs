@@ -227,3 +227,12 @@ pub(crate) fn cgms_v4_from_city_for_test(city: &City) -> Result<Vec<u8>> {
     anyhow::ensure!(out.len() == CGMS_V4_LEN, "internal CGMS writer size error");
     Ok(out)
 }
+
+/// Encode the save-ready Mac MISC view without mutating the live simulation.
+/// Mac budget rows live in a separate runtime book and are copied back into
+/// MISC only by the normal save path; diagnostic snapshots must do the same.
+pub(crate) fn cgms_v4_with_saved_mac_budget_for_test(city: &City) -> Result<Vec<u8>> {
+    let mut snapshot = city.clone();
+    snapshot.sync_mac_budget_book_to_misc();
+    cgms_v4_from_city_for_test(&snapshot)
+}

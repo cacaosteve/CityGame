@@ -987,4 +987,7 @@ mod tests;
 mod cgms_test_support;
 
 #[cfg(test)]
-pub(crate) use cgms_test_support::{cgms_v4_from_city_for_test, city_from_cgms_v4_for_test};
+pub(crate) use cgms_test_support::{
+    cgms_v4_from_city_for_test, cgms_v4_with_saved_mac_budget_for_test,
+    city_from_cgms_v4_for_test,
+};

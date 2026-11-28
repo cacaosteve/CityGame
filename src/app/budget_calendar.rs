@@ -379,6 +379,19 @@ impl ViewerState {
                 ));
             }
         }
+        #[cfg(test)]
+        if self.city.mac_state_misc_u32_at(0x10) == Some(29_700) {
+            if let Some(path) = std::env::var_os("CITYGAME_MAC_R19_PRE_RCI_CLEAR_CGMS") {
+                let path = std::path::PathBuf::from(path);
+                let cgms = crate::city::cgms_v4_with_saved_mac_budget_for_test(&self.city)
+                    .expect("serialize R19 pre-clear CityGame CGMS");
+                std::fs::write(&path, cgms).expect("write R19 pre-clear CityGame CGMS");
+                eprintln!(
+                    "R19 wrote pre-RCI-clear CityGame age-29700 CGMS to {}",
+                    path.display()
+                );
+            }
+        }
         // These deterministic workers consume no QuickDraw draws, so they
         // do not guess the shared Mac RNG chronology of other XMIC cases.
         // CODE 14 phase 0 clears these scan accumulators after export 227

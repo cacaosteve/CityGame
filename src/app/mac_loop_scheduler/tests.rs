@@ -8644,6 +8644,18 @@ fn mac_r19_autodebt_city_open_checkpoint_replays_captured_menu_input() {
         state.mac_app_lfsr.state(),
         actor_phase_results.len(),
     );
+    if let Some(path) = std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_OUTPUT") {
+        let mut output = String::from("tick,age,process_rng,game_lcg,app_lfsr,days\n");
+        for (tick, age, process_rng, game_lcg, app_lfsr, _, days) in &boundaries {
+            use std::fmt::Write as _;
+            writeln!(
+                output,
+                "{tick},{age},{process_rng:08x},{game_lcg:08x},{app_lfsr:04x},{days}"
+            )
+            .expect("write R19 boundary diagnostic row");
+        }
+        std::fs::write(path, output).expect("write CityGame R19 calendar boundaries");
+    }
     for boundary in boundaries.iter().rev().take(5).rev() {
         eprintln!("R19 recent CityGame calendar boundary: {boundary:?}");
     }

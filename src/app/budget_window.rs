@@ -3574,6 +3574,44 @@ mod tests {
             &native_cgms[xthg_start..],
             "R19 January {year} CODE 3 XTHG"
         );
+
+        let save_path = std::env::temp_dir().join(format!(
+            "citygame-r19-annual-code3-{year}-{}.city",
+            std::process::id()
+        ));
+        state.city.save(&save_path).unwrap();
+        let reloaded = City::load(&save_path).unwrap();
+        std::fs::remove_file(&save_path).unwrap();
+        assert_eq!(reloaded.kind, CityFileKind::MacCity);
+        for slot in 0..150 {
+            let row = reloaded.microsim_at(slot).expect("reloaded XMIC row");
+            let actual = [
+                row.tile_id,
+                row.stat0,
+                (row.stat1 >> 8) as u8,
+                row.stat1 as u8,
+                (row.stat2 >> 8) as u8,
+                row.stat2 as u8,
+                (row.stat3 >> 8) as u8,
+                row.stat3 as u8,
+            ];
+            assert_eq!(
+                &actual,
+                &expected_xmic[slot * 8..slot * 8 + 8],
+                "R19 January {year} XMIC after CityGame save/reload, slot {slot}"
+            );
+        }
+        let reloaded_cgms = crate::city::cgms_v4_from_city_for_test(&reloaded).unwrap();
+        assert_eq!(
+            &reloaded_cgms[..20 + 12 * 128 * 128],
+            &native_cgms[..20 + 12 * 128 * 128],
+            "R19 January {year} map planes after CityGame save/reload"
+        );
+        assert_eq!(
+            &reloaded_cgms[xthg_start..],
+            &native_cgms[xthg_start..],
+            "R19 January {year} XTHG after CityGame save/reload"
+        );
     }
 
     #[test]

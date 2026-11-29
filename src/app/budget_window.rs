@@ -3573,13 +3573,11 @@ mod tests {
         );
         let misc_start = 20 + 12 * 128 * 128;
         let xthg_start = misc_start + 1_200 * 4;
-        if year >= 2013 {
-            assert_eq!(
-                &actual_cgms[misc_start..xthg_start],
-                &native_cgms[misc_start..xthg_start],
-                "R19 January {year} CODE 3 MISC"
-            );
-        }
+        assert_eq!(
+            &actual_cgms[misc_start..xthg_start],
+            &native_cgms[misc_start..xthg_start],
+            "R19 January {year} CODE 3 MISC"
+        );
         assert_eq!(
             &actual_cgms[xthg_start..],
             &native_cgms[xthg_start..],
@@ -3618,13 +3616,11 @@ mod tests {
             &native_cgms[..20 + 12 * 128 * 128],
             "R19 January {year} map planes after CityGame save/reload"
         );
-        if year >= 2013 {
-            assert_eq!(
-                &reloaded_cgms[misc_start..xthg_start],
-                &native_cgms[misc_start..xthg_start],
-                "R19 January {year} MISC after CityGame save/reload"
-            );
-        }
+        assert_eq!(
+            &reloaded_cgms[misc_start..xthg_start],
+            &native_cgms[misc_start..xthg_start],
+            "R19 January {year} MISC after CityGame save/reload"
+        );
         assert_eq!(
             &reloaded_cgms[xthg_start..],
             &native_cgms[xthg_start..],

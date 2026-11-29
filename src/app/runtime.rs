@@ -771,6 +771,9 @@ pub fn run() -> Result<()> {
 }
 
 #[cfg(test)]
+mod quadra_zoo_replay_tests;
+
+#[cfg(test)]
 mod startup_random_tests {
     use super::{win95_document_randoms_from_tick_source, win95_view_randoms_from_tick_source};
 

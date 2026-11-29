@@ -8793,7 +8793,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     }
 
     eprintln!(
-        "R19 city-open checkpoint replay produced {} CityGame date-advancing boundaries versus {} native CODE 14 returns; final age={} qd={:08x} game={:08x} app={:04x}; CityGame actor-phase samples={}",
+        "R19 raw date advances: CityGame={} (includes the age-28200 fiscal-notice continuation at tick 30796), native CODE 14 returns={} (tick 30796 is compared separately); final age={} qd={:08x} game={:08x} app={:04x}; CityGame actor-phase samples={}",
         boundaries.len().saturating_sub(1),
         native_phase_returns.len(),
         state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),

@@ -8807,7 +8807,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                     state.mac_loop_scheduler.advance_elapsed(elapsed);
                     last_frame_tick = tick;
                 }
-                NativeCall::EventPoll { row: _ } => {
+                NativeCall::EventPoll { row } => {
                     if state.city_info_dialog
                         == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow))
                     {
@@ -8833,6 +8833,17 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                         let elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
                         state.begin_mac_frame_actor_phase(elapsed);
                         last_frame_tick = tick;
+                    } else if state.mac_loop_scheduler.january_budget_review_pending
+                        && state.city_info_dialog == Some(CityInfoDialog::Budget)
+                    {
+                        // The captured CODE 2 EventRecord polls continue while
+                        // CODE 4's annual review owns the window. Advance the
+                        // replay's normal scheduler frame on those polls so
+                        // the native no-input timeout can elapse; otherwise a
+                        // later calendar sample stretches the modal by
+                        // thousands of ticks in this replay.
+                        run_calendar(&mut state, &mut last_frame_tick, row, actor_wait);
+                        actor_wait = 0;
                     }
                 }
             }
@@ -8944,11 +8955,11 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         })
         .collect();
     // The CODE 7 newspaper suspends the age-29596 phase after its calendar
-    // input at 77936. The native phase return is recorded only after the
-    // modal event loop resumes at 81719; compare that return with CityGame's
-    // resumed actor callback at 81722, not with the intermediate suspended
-    // boundary. The callback result is independently asserted by the captured
-    // QD/app state below through this same phase-return series.
+    // input at 77936. The native phase return is recorded at 81719; the next
+    // actor callback is at 81722. The replay must include that callback, so
+    // the captured-input end tick must extend through 81722. Compare the
+    // return with CityGame's resumed actor callback, not with the intermediate
+    // suspended boundary.
     if let Some((index, (tick, (age, _, _, _)))) = citygame_phase_returns
         .iter()
         .enumerate()

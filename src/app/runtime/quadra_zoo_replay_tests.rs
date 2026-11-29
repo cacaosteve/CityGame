@@ -149,4 +149,81 @@ fn mac_zoo_age_normal_path_replays_native_ticks() {
         }
     }
     assert_eq!(index, 367);
+
+    // The yearly history is useful only if the resulting Mac city survives
+    // the same serializer the player uses for Save City. Keep the private
+    // round-trip copy beside the replay outputs, never in the public tree.
+    let roundtrip_path = output.join("zoo-age-normal-path-roundtrip.city");
+    let before_save_cgms = crate::city::cgms_v4_from_city_for_test(&state.city).unwrap();
+    state
+        .save_city_as(&roundtrip_path, (640, 480), 1.0)
+        .unwrap();
+    let reloaded = crate::city::City::load(&roundtrip_path).unwrap();
+    assert_eq!(reloaded.kind, crate::city::CityFileKind::MacCity);
+    assert_eq!(reloaded.saved_date(), state.city.saved_date());
+    assert_eq!(reloaded.city_funds(), state.city.city_funds());
+    assert!(super::super::mac_auto_budget_enabled_for_city(&reloaded));
+
+    let mut reloaded_xmic = Vec::with_capacity(150 * 8);
+    for slot in 0..150 {
+        let row = reloaded.microsim_at(slot).unwrap();
+        reloaded_xmic.extend([row.tile_id, row.stat0]);
+        for value in [row.stat1, row.stat2, row.stat3] {
+            reloaded_xmic.extend(value.to_be_bytes());
+        }
+    }
+    assert_eq!(
+        reloaded_xmic,
+        fs::read(output.join("rust-366-xmic.bin")).unwrap(),
+        "all XMIC rows survive save/reload after the natural annual history"
+    );
+
+    let mut reloaded_budget = Vec::new();
+    for row in 0..16 {
+        for field in 0..27 {
+            let offset =
+                super::super::budget_row_misc_offset_for_city(&reloaded, row, field).unwrap();
+            reloaded_budget.extend(
+                reloaded
+                    .budget_misc_u32_at(offset)
+                    .unwrap_or(0)
+                    .to_be_bytes(),
+            );
+        }
+    }
+    assert_eq!(
+        reloaded_budget,
+        fs::read(output.join("rust-366-budget.bin")).unwrap(),
+        "the complete budget table survives save/reload after the natural annual history"
+    );
+    let roundtrip_cgms = crate::city::cgms_v4_from_city_for_test(&reloaded).unwrap();
+    const TILES: usize = 128 * 128;
+    let map_and_altm_end = 20 + 11 * TILES;
+    let traffic_end = map_and_altm_end + TILES;
+    let misc_end = traffic_end + 1_200 * 4;
+    assert_eq!(
+        &roundtrip_cgms[20..map_and_altm_end],
+        &before_save_cgms[20..map_and_altm_end],
+        "all map planes and ALTM survive save/reload"
+    );
+    assert_eq!(
+        &roundtrip_cgms[map_and_altm_end..traffic_end],
+        state.traffic.congestion_slice(),
+        "the live traffic plane is synchronized by Save City and survives reload"
+    );
+    assert_eq!(
+        &roundtrip_cgms[misc_end..],
+        &before_save_cgms[misc_end..],
+        "all XTHG actors survive save/reload"
+    );
+    assert_eq!(
+        reloaded.mac_state_misc_u32_at(0x1010),
+        state.city.mac_state_misc_u32_at(0x1010),
+        "the Save City view target survives reload"
+    );
+    fs::write(
+        output.join("zoo-age-normal-path-roundtrip.cgms"),
+        roundtrip_cgms,
+    )
+    .unwrap();
 }

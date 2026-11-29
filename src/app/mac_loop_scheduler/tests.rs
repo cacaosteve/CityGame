@@ -11569,6 +11569,11 @@ fn mac_january_3577_zoo_xmic_matches_native_ordered_annual_dispatch() {
         bytes
     };
     let citygame_exit_xmic = xmic_bytes(&state.city);
+    // Keep this isolated worker assertion scoped to the Zoo row: phase-299
+    // RAM is before CODE 3's annual caller chain, and this fixture restores
+    // the measured LCG offset without replaying that intervening production
+    // path. The title/open replay owns the whole-table comparison; it runs the
+    // normal scheduler and checks all 150 XMIC rows at every captured phase.
     let roundtrip_path = std::env::temp_dir().join(format!(
         "citygame-mac-zoo-xmic-roundtrip-{}.city",
         std::process::id()

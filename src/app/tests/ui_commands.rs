@@ -8285,7 +8285,10 @@ fn mac_native_auto_budget_controls_january_budget_window() {
                 state.city_info_dialog,
                 (!auto_budget).then_some(CityInfoDialog::Budget)
             );
-            assert_eq!(advance.days, u32::from(auto_budget));
+            assert_eq!(
+                advance.days, 1,
+                "the final December phase is returned before a manual annual review opens"
+            );
             if !auto_budget {
                 if kind == CityFileKind::MacCity {
                     assert_eq!(
@@ -8297,7 +8300,11 @@ fn mac_native_auto_budget_controls_january_budget_window() {
                     );
                 }
                 assert_eq!(state.city.city_funds(), 200);
-                assert_eq!(state.city.saved_date().unwrap().month, 12);
+                assert_eq!(
+                    state.city.saved_date().unwrap().month,
+                    1,
+                    "the review publishes the January date when its calendar dispatch is admitted"
+                );
                 let held_rng = state.mac_process_rng.seed();
                 assert_eq!(
                     state.advance_frame_simulation(Duration::from_secs(2)),

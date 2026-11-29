@@ -11521,7 +11521,7 @@ fn mac_january_budget_review_open_waits_for_due_event_frame() {
     state.traffic.set_speed(GameSpeed::Cheetah);
     state.mac_loop_scheduler.start_captured_clock(0);
     state.mac_loop_scheduler.deadline = 0;
-    state.mac_loop_scheduler.actor_deadline = u32::MAX;
+    state.mac_loop_scheduler.actor_deadline = 0;
     let age_before = state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap();
     let app_before = state.mac_app_lfsr.state();
 
@@ -11541,7 +11541,6 @@ fn mac_january_budget_review_open_waits_for_due_event_frame() {
         Some(age_before + 1),
         "the completed December phase returns before the next annual dispatch"
     );
-    let age_after_december = state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap();
     assert_eq!(state.city_info_dialog, None);
     assert!(state.mac_loop_scheduler.january_budget_review_pending);
     assert_eq!(state.mac_loop_scheduler.january_budget_review_started_at, None);
@@ -11554,11 +11553,39 @@ fn mac_january_budget_review_open_waits_for_due_event_frame() {
     );
 
     state.mac_loop_scheduler.deadline = 0;
+    state.city.set_mac_pending_action(0);
+    state.mac_loop_scheduler.pending_action_point = None;
+    let actor_timer_before = state.mac_loop_scheduler.actor_timer_diagnostics();
     let actor_wait = state.begin_mac_frame_actor_phase(Duration::ZERO);
     assert_eq!(actor_wait, 0);
+    assert_eq!(
+        state.city_info_dialog, None,
+        "the pending review must not preempt the actor frame before CODE 14"
+    );
+    assert_ne!(
+        state.mac_loop_scheduler.actor_timer_diagnostics(),
+        actor_timer_before,
+        "the intervening CODE 6 actor timer pass runs before the annual review"
+    );
+    let age_after_actor = state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap();
+
+    let calendar_advance = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+        Duration::ZERO,
+        0,
+        false,
+        || Duration::ZERO,
+    );
+    assert_eq!(calendar_advance, GameClockAdvance::default());
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
-    assert_eq!(state.city.saved_date(), Some(crate::city::CityDate { year: 1911, month: 1 }));
-    assert!(state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap() > age_after_december);
+    assert_eq!(
+        state.city.saved_date(),
+        Some(crate::city::CityDate { year: 1911, month: 1 })
+    );
+    assert_eq!(
+        state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET),
+        Some(age_after_actor + 1),
+        "publishing the January date advances the saved age once when CODE 14 opens the review"
+    );
 
     let mut expected_lfsr = state.mac_app_lfsr;
     expected_lfsr.bounded(4);

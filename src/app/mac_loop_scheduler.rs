@@ -484,24 +484,6 @@ impl ViewerState {
     ) -> u32 {
         let mut now = self.mac_loop_scheduler.advance_elapsed(elapsed);
         if self.mode == AppMode::CityView
-            && self.mac_loop_scheduler.january_budget_review_pending
-            && self.mac_loop_scheduler.january_budget_review_open_pending
-            && self.city_info_dialog.is_none()
-            && mac_tick_at_or_after(now, self.mac_loop_scheduler.deadline)
-        {
-            self.city.set_saved_date_and_day(
-                crate::city::CityDate {
-                    year: self.game_clock.year(),
-                    month: self.game_clock.month(),
-                },
-                self.game_clock.day(),
-            );
-            self.mac_loop_scheduler.january_budget_review_open_pending = false;
-            self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
-            self.open_january_budget_review();
-            return 0;
-        }
-        if self.mode == AppMode::CityView
             && self.city_info_dialog
                 == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow))
         {
@@ -557,7 +539,8 @@ impl ViewerState {
             || self
                 .city_info_dialog
                 .is_some_and(CityInfoDialog::holds_mac_simulation)
-            || self.mac_loop_scheduler.january_budget_review_pending
+            || (self.mac_loop_scheduler.january_budget_review_pending
+                && !self.mac_loop_scheduler.january_budget_review_open_pending)
             || self.mac_loop_scheduler.fiscal_notice.is_some()
         {
             return 0;
@@ -746,12 +729,9 @@ impl ViewerState {
             // Preserve the callback's completion signal without admitting a
             // second calendar step in the same frame.
             GameClockAdvance { days: 1, months: 1 }
-        } else if self.mac_loop_scheduler.january_budget_review_pending {
-            if self.mac_loop_scheduler.january_budget_review_open_pending
-                && self.city_info_dialog.is_none()
-            {
-                return GameClockAdvance::default();
-            }
+        } else if self.mac_loop_scheduler.january_budget_review_pending
+            && !self.mac_loop_scheduler.january_budget_review_open_pending
+        {
             if self.city_info_dialog.is_some_and(|dialog| {
                 dialog == CityInfoDialog::Budget || dialog.holds_mac_simulation()
             }) {
@@ -793,6 +773,22 @@ impl ViewerState {
             now = refreshed_now;
             match dispatch {
                 Some(MacLoopDispatch::Calendar) => {
+                    if self.mac_loop_scheduler.january_budget_review_pending
+                        && self.mac_loop_scheduler.january_budget_review_open_pending
+                        && self.city_info_dialog.is_none()
+                    {
+                        self.city.set_saved_date_and_day(
+                            crate::city::CityDate {
+                                year: self.game_clock.year(),
+                                month: self.game_clock.month(),
+                            },
+                            self.game_clock.day(),
+                        );
+                        self.mac_loop_scheduler.january_budget_review_open_pending = false;
+                        self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
+                        self.open_january_budget_review();
+                        return GameClockAdvance::default();
+                    }
                     let start = self.game_clock;
                     self.game_clock = start.wrapping_add_days(1);
                     let advance = GameClockAdvance {

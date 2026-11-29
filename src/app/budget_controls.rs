@@ -9,7 +9,7 @@ use super::{
     BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, DEFAULT_TAX_RATE, MAX_TAX_RATE,
     ViewerState, append_bond_rate_for_city, bond_issue_rate_scaled_for_city,
     budget_row_misc_offset_for_city, budget_service_built_counts_for_city,
-    budget_service_funding_misc_offset_for_city, budget_service_funding_percent_for_city,
+    budget_service_funding_misc_offset_for_city, budget_service_funding_raw_for_city,
     budget_service_misc_offset_for_city, budget_tax_bases_for_city_with_fidelity,
     ensure_budget_misc_defaults_before_extension, ensure_industry_misc_defaults_before_extension,
     industry_stats_for_city, industry_tax_misc_offset, mac_bond_issue_city_value_allows_3a714,
@@ -174,11 +174,24 @@ impl ViewerState {
             return false;
         };
         if self.engine_fidelity.uses_win95() {
-            let current = budget_service_funding_percent_for_city(&self.city, service_index);
-            let next = (current as i32 + delta).clamp(0, 100) as u32;
-            if next == current {
-                return false;
-            }
+            let current = budget_service_funding_raw_for_city(&self.city, service_index) as i32;
+            let next = if service_index == 3 {
+                // PE FUN_00418770 checks the prior school funding against
+                // 0/100, then steps by five without a post-step clamp. This
+                // preserves malformed saved values such as 99 -> 104.
+                if delta == 0 || (delta > 0 && current >= 100) || (delta < 0 && current <= 0) {
+                    return false;
+                }
+                current.wrapping_add(delta) as u32
+            } else {
+                // The other PE funding controls clamp after stepping; the
+                // college arm shares FUN_00418770 but has its own clamps.
+                let next = current.wrapping_add(delta).clamp(0, 100) as u32;
+                if next == current as u32 {
+                    return false;
+                }
+                next
+            };
             ensure_budget_misc_defaults_before_extension(&mut self.city);
             if let Some(row_offset) =
                 budget_service_misc_offset_for_city(&self.city, service_index, 0)

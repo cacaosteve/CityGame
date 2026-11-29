@@ -522,6 +522,59 @@ fn city_info_budget_adjustments_noop_at_clamps_without_side_effects() {
 }
 
 #[test]
+fn win95_school_funding_button_preserves_native_malformed_edge_behavior() {
+    let mut city = City::new_blank("/tmp/win95-school-funding-edge.sc2", "Funding edge")
+        .expect("blank Win95 city");
+    stamp_complete_building_for_test(&mut city, 40, 40, 217, 4);
+    set_budget_funding_for_test(&mut city, 3, 99);
+    set_budget_funding_for_test(&mut city, 4, 99);
+    for index in [3, 4] {
+        let offset = budget_service_misc_offset(index, 0).unwrap();
+        let mut values = city.misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        values[BUDGET_SERVICE_CURRENT_FIELD] = 1;
+        city.set_misc_u32_values(offset, &values);
+    }
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+
+    assert!(state.adjust_budget_service_funding(3, BUDGET_FUNDING_STEP));
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 3), 104);
+    assert!(state.adjust_budget_service_funding(4, BUDGET_FUNDING_STEP));
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 4), 100);
+
+    set_budget_funding_for_test(&mut state.city, 3, 4);
+    set_budget_funding_for_test(&mut state.city, 4, 4);
+    for index in [3, 4] {
+        let offset = budget_service_misc_offset(index, 0).unwrap();
+        let mut values = state
+            .city
+            .misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        values[BUDGET_SERVICE_CURRENT_FIELD] = 1;
+        state.city.set_misc_u32_values(offset, &values);
+    }
+    assert!(state.adjust_budget_service_funding(3, -BUDGET_FUNDING_STEP));
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 3) as i32, -1);
+    assert!(state.adjust_budget_service_funding(4, -BUDGET_FUNDING_STEP));
+    let college_offset = budget_service_funding_misc_offset(4).unwrap();
+    assert_eq!(state.city.budget_misc_u32_at(college_offset), Some(0));
+
+    let path = std::env::temp_dir().join(format!(
+        "citygame-win95-school-funding-edge-{}.sc2",
+        std::process::id()
+    ));
+    state.city.save(&path).unwrap();
+    let reloaded = City::load(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(budget_service_funding_raw_for_city(&reloaded, 3) as i32, -1);
+    assert_eq!(reloaded.budget_misc_u32_at(college_offset), Some(0));
+
+    set_budget_funding_for_test(&mut state.city, 3, 95);
+    assert!(state.adjust_budget_service_funding(3, BUDGET_FUNDING_STEP));
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 3), 100);
+    assert!(!state.adjust_budget_service_funding(3, BUDGET_FUNDING_STEP));
+}
+
+#[test]
 fn city_state_toggles_auto_budget_saved_flag() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);

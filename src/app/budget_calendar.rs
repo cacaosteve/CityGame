@@ -400,8 +400,9 @@ impl ViewerState {
     }
 
     pub(super) fn finish_mac_january_budget_review(&mut self) {
-        // The on-screen clock shows January during review. Keep the persisted
-        // date at December until settlement, so a save can resume the rollover.
+        // The live scheduler has already persisted January's city-age/date
+        // when it opened the native review panel. Finish settlement and the
+        // suspended CODE 3/calendar publication only after review returns.
         let at = self.game_clock;
         self.query_status_pinned = false;
         self.apply_budget_year_end_settlement();

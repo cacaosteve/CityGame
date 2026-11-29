@@ -8187,6 +8187,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         Actor { row: usize },
         DispatchEntry { row: usize },
         ClockReturn { row: usize },
+        EventPoll { row: usize },
     }
     impl NativeCall {
         fn row(self) -> usize {
@@ -8194,7 +8195,15 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                 Self::Calendar { row }
                 | Self::Actor { row }
                 | Self::DispatchEntry { row }
-                | Self::ClockReturn { row } => row,
+                | Self::ClockReturn { row }
+                | Self::EventPoll { row } => row,
+            }
+        }
+
+        fn sort_key(self) -> (u8, usize) {
+            match self {
+                Self::EventPoll { row } => (1, row),
+                _ => (0, self.row()),
             }
         }
     }
@@ -8443,7 +8452,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     // boundary; the following clock samples resume normal CODE 2 dispatch.
     let events = std::fs::File::open(trace.join("toolbox-events-through-earthquake-return.csv"))
         .expect("R19 captured Toolbox events");
-    for line in BufReader::new(events).lines().skip(1) {
+    for (event_row, line) in BufReader::new(events).lines().skip(1).enumerate() {
         let line = line.expect("read R19 Toolbox event row");
         let fields: Vec<_> = line.split(',').collect();
         let tick = fields[1].parse::<u32>().expect("EventRecord entry TickCount");
@@ -8451,7 +8460,12 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             .parse::<u32>()
             .expect("EventRecord return TickCount");
         if (29_103..=replay_end_tick).contains(&tick_return) {
-            if fields[7] == "0001" || fields[7] == "0002" {
+            if fields[7] == "0000" {
+                timeline
+                    .entry(tick_return)
+                    .or_default()
+                    .push(NativeCall::EventPoll { row: event_row });
+            } else if fields[7] == "0001" || fields[7] == "0002" {
                 timeline.entry(tick_return).or_default();
             }
             if tick_return == 30_795 && fields[7] == "0001" {
@@ -8486,8 +8500,9 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     let mut citygame_earthquake_worker_return_state = None;
     let mut citygame_action_pass_return = None;
     let mut citygame_story_panel_entry = None;
+    let mut last_citygame_dialog = state.city_info_dialog;
     for (tick, mut calls) in timeline {
-        calls.sort_by_key(|call| call.row());
+        calls.sort_by_key(|call| call.sort_key());
         if captured_earthquake_selections.contains(&tick) {
             let event_elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
             state.mac_loop_scheduler.advance_elapsed(event_elapsed);
@@ -8598,6 +8613,11 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
              actor_wait: u32| {
                 let sample_b = refresh_b.get(&row).copied().unwrap_or(tick);
                 let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                let date_before = state.game_clock;
+                let budget_flag_before = state
+                    .city
+                    .mac_state_misc_u32_at(MISC_YEAR_END_OFFSET)
+                    .unwrap_or(0);
                 let qd_before = state.mac_process_rng.seed();
                 let app_before = state.mac_app_lfsr.state();
                 let frame_start = *last_frame_tick;
@@ -8610,14 +8630,28 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                     );
                 let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
                 if trace_industry
-                    && (77_800..=81_800).contains(&tick)
-                    && (29_590..=29_600).contains(&age_before.max(age_after))
+                    && ((77_800..=81_800).contains(&tick)
+                        && (29_590..=29_600).contains(&age_before.max(age_after))
+                        || (38_000..=47_000).contains(&tick)
+                            && (28_495..=28_505).contains(&age_before.max(age_after)))
                 {
                     eprintln!(
                         "R19 calendar input tick={tick} row={row} frame_start={frame_start} sample_b={sample_b} actor_wait={actor_wait} age={age_before}->{age_after} days={} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
                         advance.days,
                         state.mac_process_rng.seed(),
                         state.mac_app_lfsr.state(),
+                    );
+                }
+                if trace_industry && (51_500..=51_850).contains(&tick) {
+                    eprintln!(
+                        "R19 annual-entry calendar tick={tick} date={date_before:?}->{:?} age={age_before}->{age_after} year_flag={budget_flag_before:08x}->{:08x} auto_budget={} pending={} dialog={:?} days={} deadline={:?}",
+                        state.game_clock,
+                        state.city.mac_state_misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0),
+                        super::super::budget::mac_auto_budget_enabled_for_city(&state.city),
+                        state.mac_loop_scheduler.january_budget_review_pending,
+                        state.city_info_dialog,
+                        advance.days,
+                        state.mac_loop_scheduler.deadline,
                     );
                 }
                 if citygame_annual_state.is_none()
@@ -8719,8 +8753,10 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             );
             let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
             if trace_industry
-                && (77_800..=81_800).contains(&tick)
-                && (29_590..=29_600).contains(&age_before.max(age_after))
+                && ((77_800..=81_800).contains(&tick)
+                    && (29_590..=29_600).contains(&age_before.max(age_after))
+                    || (38_000..=47_000).contains(&tick)
+                        && (28_495..=28_505).contains(&age_before.max(age_after)))
             {
                 eprintln!(
                     "R19 actor input tick={tick} row={row} frame_start={frame_start} refresh={refresh} age={age_before}->{age_after} wait={wait} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
@@ -8771,6 +8807,34 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                     state.mac_loop_scheduler.advance_elapsed(elapsed);
                     last_frame_tick = tick;
                 }
+                NativeCall::EventPoll { row: _ } => {
+                    if state.city_info_dialog
+                        == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow))
+                    {
+                        let elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
+                        let started_at = state.mac_loop_scheduler.mac_story_window_started_at;
+                        let wait = state.begin_mac_frame_actor_phase(elapsed);
+                        last_frame_tick = tick;
+                        if trace_industry
+                            && (77_900..=81_800).contains(&tick)
+                            && (tick % 300 < 5
+                                || state.city_info_dialog.is_none()
+                                || started_at.is_none())
+                        {
+                            eprintln!(
+                                "R19 story EventPoll tick={tick} started_at={started_at:?} wait={wait} dialog={:?} current_tick={}",
+                                state.city_info_dialog,
+                                state.mac_loop_scheduler.current_tick(),
+                            );
+                        }
+                    } else if state.mac_loop_scheduler.january_budget_review_pending
+                        && state.mac_loop_scheduler.january_budget_review_open_pending
+                    {
+                        let elapsed = ticks_duration(tick.wrapping_sub(last_frame_tick));
+                        state.begin_mac_frame_actor_phase(elapsed);
+                        last_frame_tick = tick;
+                    }
+                }
             }
             let action_state_after = (
                 state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
@@ -8778,6 +8842,24 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                 state.city.mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET).unwrap_or(0),
                 scenario_action::mac_scenario_action_active(&state.city),
             );
+            if trace_industry && last_citygame_dialog != state.city_info_dialog {
+                eprintln!(
+                    "R19 dialog transition tick={tick} call={:?} age={} {:?}->{:?} story_started_at={:?} budget_started_at={:?}",
+                    match call {
+                        NativeCall::Calendar { .. } => "calendar",
+                        NativeCall::Actor { .. } => "actor",
+                        NativeCall::DispatchEntry { .. } => "dispatch-entry",
+                        NativeCall::ClockReturn { .. } => "clock-return",
+                        NativeCall::EventPoll { .. } => "event-poll",
+                    },
+                    state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
+                    last_citygame_dialog,
+                    state.city_info_dialog,
+                    state.mac_loop_scheduler.mac_story_window_started_at,
+                    state.mac_loop_scheduler.january_budget_review_started_at,
+                );
+                last_citygame_dialog = state.city_info_dialog;
+            }
             if action_state_before != action_state_after {
                 eprintln!(
                     "R19 action-state transition at tick={tick} call={:?}: {action_state_before:?} -> {action_state_after:?}",
@@ -8786,6 +8868,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                         NativeCall::Actor { .. } => "actor",
                         NativeCall::DispatchEntry { .. } => "dispatch-entry",
                         NativeCall::ClockReturn { .. } => "clock-return",
+                        NativeCall::EventPoll { .. } => "event-poll",
                     }
                 );
             }
@@ -11418,6 +11501,69 @@ fn mac_january_budget_review_timeout_waits_while_done_button_is_held() {
     );
     assert!(!state.mac_loop_scheduler.january_budget_review_pending);
     assert_ne!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+}
+
+#[test]
+fn mac_january_budget_review_open_waits_for_due_event_frame() {
+    let mut city = City::new_blank("/tmp/mac-annual-review-date-rollover.city", "Review")
+        .expect("blank city");
+    city.kind = CityFileKind::MacCity;
+    city.set_mac_state_misc_u32_at(MISC_YEAR_FOUNDED_OFFSET, 1900);
+    city.set_saved_date_and_day(crate::city::CityDate { year: 1910, month: 12 }, 23);
+    city.set_mac_state_misc_low_byte_at(MISC_YEAR_END_OFFSET, 0xff);
+    city.set_mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+    city.set_mac_state_misc_u32_at(super::super::budget::AUTO_BUDGET_MISC_OFFSET, 0);
+
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.mode = AppMode::CityView;
+    state.game_clock = GameClock::new_with_day(1910, 12, 23);
+    state.traffic.set_speed(GameSpeed::Cheetah);
+    state.mac_loop_scheduler.start_captured_clock(0);
+    state.mac_loop_scheduler.deadline = 0;
+    state.mac_loop_scheduler.actor_deadline = u32::MAX;
+    let age_before = state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap();
+    let app_before = state.mac_app_lfsr.state();
+
+    let advance = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+        Duration::from_millis(200),
+        0,
+        false,
+        || Duration::ZERO,
+    );
+
+    assert_eq!(advance.days, 1);
+    assert_eq!(advance.months, 0);
+    assert_eq!(state.game_clock, GameClock::new(1911, 1));
+    assert_eq!(state.city.saved_date(), Some(crate::city::CityDate { year: 1910, month: 12 }));
+    assert_eq!(
+        state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET),
+        Some(age_before + 1),
+        "the completed December phase returns before the next annual dispatch"
+    );
+    let age_after_december = state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap();
+    assert_eq!(state.city_info_dialog, None);
+    assert!(state.mac_loop_scheduler.january_budget_review_pending);
+    assert_eq!(state.mac_loop_scheduler.january_budget_review_started_at, None);
+    assert_eq!(state.city.mac_state_misc_u32_at(MISC_YEAR_END_OFFSET).unwrap() as u8, 0xff,
+        "annual CODE 3/publication remains suspended until the review returns");
+    assert_eq!(
+        state.mac_app_lfsr.state(),
+        app_before,
+        "CODE 4 song selection is deferred"
+    );
+
+    state.mac_loop_scheduler.deadline = 0;
+    let actor_wait = state.begin_mac_frame_actor_phase(Duration::ZERO);
+    assert_eq!(actor_wait, 0);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert_eq!(state.city.saved_date(), Some(crate::city::CityDate { year: 1911, month: 1 }));
+    assert!(state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap() > age_after_december);
+
+    let mut expected_lfsr = state.mac_app_lfsr;
+    expected_lfsr.bounded(4);
+    assert_eq!(state.mac_app_lfsr.state(), expected_lfsr.state());
+    assert!(state.mac_loop_scheduler.january_budget_review_started_at.is_some());
 }
 
 #[test]

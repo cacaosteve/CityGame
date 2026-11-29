@@ -56,6 +56,8 @@ pub(super) struct MacLoopScheduler {
     dispatch_counter: u16,
     /// CODE 14 phase 0 is suspended inside CODE 4 export 225.
     pub(super) january_budget_review_pending: bool,
+    /// The final December phase returned; open the January review on a due event frame.
+    pub(super) january_budget_review_open_pending: bool,
     /// TickCount at which the native January budget review was shown.
     pub(super) january_budget_review_started_at: Option<u32>,
     /// TickCount at which the automatic CODE 7 story window was shown.
@@ -482,6 +484,24 @@ impl ViewerState {
     ) -> u32 {
         let mut now = self.mac_loop_scheduler.advance_elapsed(elapsed);
         if self.mode == AppMode::CityView
+            && self.mac_loop_scheduler.january_budget_review_pending
+            && self.mac_loop_scheduler.january_budget_review_open_pending
+            && self.city_info_dialog.is_none()
+            && mac_tick_at_or_after(now, self.mac_loop_scheduler.deadline)
+        {
+            self.city.set_saved_date_and_day(
+                crate::city::CityDate {
+                    year: self.game_clock.year(),
+                    month: self.game_clock.month(),
+                },
+                self.game_clock.day(),
+            );
+            self.mac_loop_scheduler.january_budget_review_open_pending = false;
+            self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
+            self.open_january_budget_review();
+            return 0;
+        }
+        if self.mode == AppMode::CityView
             && self.city_info_dialog
                 == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow))
         {
@@ -686,12 +706,10 @@ impl ViewerState {
             .is_some_and(|notice| !notice.holds_dispatch(now));
         if self.mode != AppMode::CityView
             || self.military_base_dialog.is_some()
-            || self
-                .city_info_dialog
-                .is_some_and(|dialog| {
-                    dialog.holds_mac_simulation()
-                        && !(fiscal_notice_resumable && dialog == CityInfoDialog::FiscalCrisis)
-                })
+            || self.city_info_dialog.is_some_and(|dialog| {
+                dialog.holds_mac_simulation()
+                    && !(fiscal_notice_resumable && dialog == CityInfoDialog::FiscalCrisis)
+            })
         {
             return GameClockAdvance::default();
         }
@@ -729,12 +747,18 @@ impl ViewerState {
             // second calendar step in the same frame.
             GameClockAdvance { days: 1, months: 1 }
         } else if self.mac_loop_scheduler.january_budget_review_pending {
+            if self.mac_loop_scheduler.january_budget_review_open_pending
+                && self.city_info_dialog.is_none()
+            {
+                return GameClockAdvance::default();
+            }
             if self.city_info_dialog.is_some_and(|dialog| {
                 dialog == CityInfoDialog::Budget || dialog.holds_mac_simulation()
             }) {
                 return GameClockAdvance::default();
             }
             self.mac_loop_scheduler.january_budget_review_pending = false;
+            self.mac_loop_scheduler.january_budget_review_open_pending = false;
             self.mac_loop_scheduler.january_budget_review_started_at = None;
             self.finish_mac_january_budget_review();
             if let Some(notice) = self.mac_loop_scheduler.fiscal_notice.as_mut() {
@@ -775,17 +799,52 @@ impl ViewerState {
                         days: 1,
                         months: u32::from(start.month() != self.game_clock.month()),
                     };
-                    if advance.months == 1
-                        && self.game_clock.month() == 1
-                        && self
-                            .mac_annual_budget_due(self.game_clock.year(), self.game_clock.month())
-                        && !mac_auto_budget_enabled_for_city(&self.city)
-                    {
+                    let mac_annual_review_due = !mac_auto_budget_enabled_for_city(&self.city)
+                        && ((advance.months == 1
+                            && self.game_clock.month() == 1
+                            && self.mac_annual_budget_due(
+                                self.game_clock.year(),
+                                self.game_clock.month(),
+                            ))
+                            || (self.game_clock.month() == 12
+                                && self.game_clock.day() == crate::game_clock::DAYS_PER_MONTH - 1
+                                && self.mac_annual_budget_due(
+                                    self.game_clock.year().saturating_add(1),
+                                    1,
+                                )));
+                    if mac_annual_review_due {
+                        if self.game_clock.month() == 12 {
+                            // CODE 14 enters the annual review on the final
+                            // December day. Return that day's completed phase
+                            // at the December age, then show January while
+                            // holding settlement and CODE 3 until review return.
+                            // The native annual worker publishes January's
+                            // saved date after the review closes.
+                            self.apply_game_clock_advance(start, advance);
+                            self.game_clock = self.game_clock.wrapping_add_days(1);
+                            self.mac_loop_scheduler.january_budget_review_pending = true;
+                            self.mac_loop_scheduler.january_budget_review_open_pending = true;
+                            self.mac_loop_scheduler.january_budget_review_started_at = None;
+                            self.mac_loop_scheduler.finish_dispatch();
+                            return advance;
+                        }
+                        // The January-rollover fallback persists the January
+                        // display date before showing the review. Normal live
+                        // year boundaries enter through the deferred
+                        // December branch above.
+                        self.city.set_saved_date_and_day(
+                            crate::city::CityDate {
+                                year: self.game_clock.year(),
+                                month: self.game_clock.month(),
+                            },
+                            self.game_clock.day(),
+                        );
                         self.query_status_pinned = false;
                         self.mac_loop_scheduler.january_budget_review_pending = true;
+                        self.mac_loop_scheduler.january_budget_review_open_pending = false;
                         self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
                         self.open_january_budget_review();
-                        return GameClockAdvance::default();
+                        return advance;
                     }
                     self.apply_game_clock_advance(start, advance);
                     if let Some(notice) = self.mac_loop_scheduler.fiscal_notice.as_mut() {

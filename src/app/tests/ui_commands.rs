@@ -1602,8 +1602,8 @@ fn graphs_dialog_hit_tests_scale_radios_only_for_graphs() {
 fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
-    let tax = budget_tax_adjust_rect(dialog, 1, true);
-    let service = budget_service_funding_adjust_rect(dialog, 7, false);
+    let tax = budget_window::win95_group_adjust_rect(dialog, 0, true).unwrap();
+    let service = budget_window::win95_group_adjust_rect(dialog, 7, false).unwrap();
     let auto_budget = budget_auto_budget_rect(dialog);
     let issue_bond = budget_bond_button_rect(dialog, true);
     let repay_bond = budget_bond_button_rect(dialog, false);
@@ -1614,9 +1614,8 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
             window_size,
             CityInfoDialog::Budget
         ),
-        Some(CityInfoDialogAction::AdjustBudgetTax {
-            tax_index: 1,
-            delta: BUDGET_TAX_STEP
+        Some(CityInfoDialogAction::AdjustWin95PropertyTaxes {
+            delta: BUDGET_TAX_STEP.signum()
         })
     );
     assert_eq!(
@@ -1625,8 +1624,7 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
             window_size,
             CityInfoDialog::Budget
         ),
-        Some(CityInfoDialogAction::AdjustBudgetFunding {
-            service_index: 7,
+        Some(CityInfoDialogAction::AdjustWin95TransitFunding {
             delta: -BUDGET_FUNDING_STEP
         })
     );
@@ -1699,7 +1697,7 @@ fn industry_dialog_hit_tests_tax_controls_only_for_industry() {
             delta: -BUDGET_TAX_STEP
         })
     );
-    // This screen point overlaps a Budget service button in Budget's own,
+    // This screen point overlaps the grouped Police button in Budget's own,
     // independently scaled layout. Hit testing must follow the active dialog.
     assert_eq!(
         city_info_dialog_hit_test(
@@ -1708,8 +1706,8 @@ fn industry_dialog_hit_tests_tax_controls_only_for_industry() {
             CityInfoDialog::Budget
         ),
         Some(CityInfoDialogAction::AdjustBudgetFunding {
-            service_index: 1,
-            delta: BUDGET_FUNDING_STEP
+            service_index: 0,
+            delta: BUDGET_FUNDING_STEP,
         })
     );
 }
@@ -9159,42 +9157,46 @@ fn budget_window_controls_hit_their_visible_positions_at_every_scale() {
         let page = city_info_dialog_rect_for(dialog, window);
         let center = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
         for increase in [false, true] {
-            for tax_index in 0..BUDGET_TAX_COUNT {
+            let delta = if increase {
+                BUDGET_FUNDING_STEP
+            } else {
+                -BUDGET_FUNDING_STEP
+            };
+            for tax_index in 0..2 {
+                let point = center(
+                    budget_window::win95_zone_tax_adjust_rect(page, tax_index, increase).unwrap(),
+                );
                 assert_eq!(
-                    city_info_dialog_hit_test(
-                        center(budget_tax_adjust_rect(page, tax_index, increase)),
-                        window,
-                        dialog
-                    ),
+                    city_info_dialog_hit_test(point, window, dialog),
                     Some(CityInfoDialogAction::AdjustBudgetTax {
                         tax_index,
                         delta: if increase {
                             BUDGET_TAX_STEP
                         } else {
                             -BUDGET_TAX_STEP
-                        }
+                        },
                     })
                 );
             }
-            for service_index in 0..BUDGET_SERVICE_COUNT {
+            for group_index in [0, 3, 4, 5, 6, 7] {
+                let point = center(
+                    budget_window::win95_group_adjust_rect(page, group_index, increase).unwrap(),
+                );
+                let expected = match group_index {
+                    0 => CityInfoDialogAction::AdjustWin95PropertyTaxes {
+                        delta: delta.signum(),
+                    },
+                    3..=5 => CityInfoDialogAction::AdjustBudgetFunding {
+                        service_index: group_index - 3,
+                        delta,
+                    },
+                    6 => CityInfoDialogAction::AdjustWin95EducationFunding { delta },
+                    7 => CityInfoDialogAction::AdjustWin95TransitFunding { delta },
+                    _ => unreachable!(),
+                };
                 assert_eq!(
-                    city_info_dialog_hit_test(
-                        center(budget_service_funding_adjust_rect(
-                            page,
-                            service_index,
-                            increase
-                        )),
-                        window,
-                        dialog
-                    ),
-                    Some(CityInfoDialogAction::AdjustBudgetFunding {
-                        service_index,
-                        delta: if increase {
-                            BUDGET_FUNDING_STEP
-                        } else {
-                            -BUDGET_FUNDING_STEP
-                        }
-                    })
+                    city_info_dialog_hit_test(point, window, dialog),
+                    Some(expected)
                 );
             }
         }

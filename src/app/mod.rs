@@ -348,8 +348,8 @@ use dialogs::{
 use dialogs::{
     ArcologyDialogAction, CityInfoDialogAction, POWER_PLANT_CHOICES, PowerPlantDialogAction,
     arcology_cancel_rect, arcology_card_rect, arcology_dialog_rect, arcology_info_rect,
-    budget_auto_budget_rect, budget_bond_button_rect, budget_service_funding_adjust_rect,
-    budget_tax_adjust_rect, city_info_close_rect, city_info_dialog_hit_test, city_info_dialog_rect,
+    budget_auto_budget_rect, budget_bond_button_rect, city_info_close_rect,
+    city_info_dialog_hit_test, city_info_dialog_rect,
     city_info_dialog_rect_for, city_map_cell_color, city_map_cell_rect_for_tile,
     city_map_panel_rect_and_cell, city_map_tile_for_point, graph_legend_rect,
     graph_panel_xgrp_series, graph_scale_rect, industry_tax_adjust_rect, ordinance_row_rect,

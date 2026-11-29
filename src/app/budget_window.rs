@@ -56,6 +56,49 @@ pub(super) struct Content<'a> {
     pub mac_layout: bool,
 }
 
+#[derive(Clone, Copy)]
+struct Win95Row {
+    label: &'static str,
+    setting: Option<u32>,
+    year_to_date: Option<i64>,
+    annual: i64,
+}
+
+fn win95_rows(entries: &[Entry; BUDGET_TOTAL_COUNT]) -> [Win95Row; 8] {
+    let combine = |label: &'static str, range: std::ops::Range<usize>, rounding: i64| {
+        let selected = &entries[range.clone()];
+        let settings: Vec<u32> = selected.iter().filter_map(|entry| entry.setting).collect();
+        let setting = (!settings.is_empty()).then(|| {
+            ((settings.iter().map(|&value| i64::from(value)).sum::<i64>() + rounding)
+                / settings.len() as i64) as u32
+        });
+        Win95Row {
+            label,
+            setting,
+            year_to_date: selected
+                .iter()
+                .all(|entry| entry.year_to_date.is_some())
+                .then(|| {
+                    selected
+                        .iter()
+                        .map(|entry| entry.year_to_date.unwrap())
+                        .sum()
+                }),
+            annual: selected.iter().map(|entry| entry.annual).sum(),
+        }
+    };
+    [
+        combine("Property Taxes", 0..3, 1),
+        combine("City Ordinances", 3..4, 0),
+        combine("Bond Payments", 4..5, 0),
+        combine("Police Department", 5..6, 0),
+        combine("Fire Department", 6..7, 0),
+        combine("Health & Welfare", 7..8, 0),
+        combine("Education", 8..10, 0),
+        combine("Transit Authority", 10..BUDGET_TOTAL_COUNT, 3),
+    ]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct MacCashflowSummary {
     year_to_date: i64,
@@ -298,23 +341,41 @@ fn area(page: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
 pub(super) fn close_rect(page: FloatRect) -> FloatRect {
     area(page, 888.0, 24.0, 84.0, 34.0)
 }
-fn row_y(index: usize) -> f32 {
-    231.0 + index as f32 * 25.5
+fn win95_row_y(index: usize) -> f32 {
+    234.0 + index as f32 * 48.0
 }
-fn adjust_rect(page: FloatRect, row: usize, increase: bool) -> FloatRect {
+fn adjust_rect_at(page: FloatRect, y: f32, increase: bool) -> FloatRect {
     area(
         page,
         if increase { 540.0 } else { 426.0 },
-        row_y(row) - 1.0,
+        y - 1.0,
         24.0,
         22.0,
     )
 }
-pub(super) fn tax_adjust_rect(page: FloatRect, index: usize, increase: bool) -> FloatRect {
-    adjust_rect(page, index, increase)
+pub(super) fn win95_group_adjust_rect(
+    page: FloatRect,
+    group_index: usize,
+    increase: bool,
+) -> Option<FloatRect> {
+    if !matches!(group_index, 0 | 3 | 4 | 5 | 6 | 7) {
+        return None;
+    }
+    Some(adjust_rect_at(page, win95_row_y(group_index), increase))
 }
-pub(super) fn service_adjust_rect(page: FloatRect, index: usize, increase: bool) -> FloatRect {
-    adjust_rect(page, BUDGET_SERVICE_ROW_START + index, increase)
+pub(super) fn win95_zone_tax_adjust_rect(
+    page: FloatRect,
+    tax_index: usize,
+    increase: bool,
+) -> Option<FloatRect> {
+    let x = match (tax_index, increase) {
+        (0, false) => 264.0,
+        (0, true) => 290.0,
+        (1, false) => 358.0,
+        (1, true) => 384.0,
+        _ => return None,
+    };
+    Some(area(page, x, win95_row_y(0) - 1.0, 22.0, 22.0))
 }
 pub(super) fn auto_rect(page: FloatRect) -> FloatRect {
     area(page, 28.0, 716.0, 210.0, 36.0)
@@ -469,11 +530,11 @@ impl Canvas<'_> {
         let label_x = x + (w - typeface::width(label, size)) * 0.5;
         self.text(label, label_x, y + 9.0, w - 8.0, size * 7.2, color, false);
     }
-    fn adjust(&mut self, row: usize, increase: bool, enabled: bool) {
-        let rect = adjust_rect(self.page, row, increase);
+    fn adjust_at(&mut self, y: f32, increase: bool, enabled: bool) {
+        let rect = adjust_rect_at(self.page, y, increase);
         self.button(rect, "", false, enabled);
         let x = if increase { 540.0 } else { 426.0 };
-        let y = row_y(row) - 1.0;
+        let y = y - 1.0;
         let color = if enabled { INK } else { LINE };
         // Geometry avoids missing '+' glyphs in the legacy menu font fallback.
         self.rect(x + 7.0, y + 10.0, 10.0, 1.5, color);
@@ -556,35 +617,54 @@ pub(super) fn draw(
     c.text("RATE / FUNDING", 421.0, 199.0, 145.0, 14.0, INK, false);
     c.text("YEAR TO DATE", 584.0, 199.0, 151.0, 14.0, INK, true);
     c.text("ANNUAL BUDGET", 766.0, 199.0, 192.0, 14.0, INK, true);
-    for (index, row) in content.entries.iter().enumerate() {
-        let y = row_y(index);
+    let rows = win95_rows(content.entries);
+    for (index, row) in rows.iter().enumerate() {
+        let y = win95_row_y(index);
         c.rect(
             28.0,
-            y - 5.0,
+            y - 7.0,
             944.0,
-            25.5,
+            38.0,
             if index % 2 == 0 {
                 WHITE
             } else {
                 [0.86, 0.88, 0.86, 1.0]
             },
         );
-        if index == BUDGET_SERVICE_ROW_START || index == BUDGET_TAX_COUNT {
-            c.rect(28.0, y - 5.0, 944.0, 1.0, LINE);
+        if index == 1 || index == 3 || index == 6 || index == 7 {
+            c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
         }
-        c.text(row.label, 42.0, y, 360.0, 19.0, INK, false);
+        c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
+        if index == 0 {
+            for (tax_index, x, short_name) in [(0, 220.0, "R"), (1, 315.0, "C")] {
+                let setting = content.entries[tax_index].setting.unwrap_or(DEFAULT_TAX_RATE);
+                c.text(
+                    &format!("{short_name} {setting}%"),
+                    x,
+                    y + 2.0,
+                    42.0,
+                    17.0,
+                    MUTED,
+                    false,
+                );
+                for increase in [false, true] {
+                    let rect = win95_zone_tax_adjust_rect(page, tax_index, increase).unwrap();
+                    c.button(rect, "", false, true);
+                    let center_x = rect.x + rect.w * 0.5;
+                    let center_y = rect.y + rect.h * 0.5;
+                    c.rect(center_x - 4.0, center_y - 0.75, 8.0, 1.5, INK);
+                    if increase {
+                        c.rect(center_x - 0.75, center_y - 4.0, 1.5, 8.0, INK);
+                    }
+                }
+            }
+        }
         if let Some(setting) = row.setting {
-            c.adjust(index, false, setting > 0);
-            c.adjust(
-                index,
-                true,
-                setting
-                    < if index < BUDGET_TAX_COUNT {
-                        MAX_TAX_RATE
-                    } else {
-                        100
-                    },
-            );
+            // PE group handlers gate each underlying rate independently, so
+            // the displayed average cannot determine whether the whole group
+            // has reached either bound.
+            c.adjust_at(y, false, true);
+            c.adjust_at(y, true, true);
             let value = format!("{setting}%");
             let width = typeface::width(&value, 19.0 / 7.2);
             c.text(
@@ -592,7 +672,7 @@ pub(super) fn draw(
                 452.0 + (86.0 - width) * 0.5,
                 y,
                 86.0,
-                19.0,
+                21.0,
                 INK,
                 false,
             );
@@ -606,7 +686,7 @@ pub(super) fn draw(
             584.0,
             y,
             151.0,
-            19.0,
+            21.0,
             row.year_to_date.map(cash_color).unwrap_or(MUTED),
             true,
         );
@@ -615,7 +695,7 @@ pub(super) fn draw(
             766.0,
             y,
             192.0,
-            19.0,
+            21.0,
             cash_color(row.annual),
             true,
         );
@@ -1797,6 +1877,45 @@ mod tests {
     }
 
     #[test]
+    fn win95_rows_aggregate_the_eight_native_budget_categories() {
+        let entries = std::array::from_fn(|index| Entry {
+            label: LABELS[index],
+            setting: Some(index as u32),
+            year_to_date: Some(index as i64),
+            mac_ytd_pre_month_division: None,
+            mac_estimate_pre_month_division: None,
+            annual: index as i64 * 10,
+        });
+
+        let rows = win95_rows(&entries);
+        assert_eq!(
+            rows.map(|row| row.label),
+            [
+                "Property Taxes",
+                "City Ordinances",
+                "Bond Payments",
+                "Police Department",
+                "Fire Department",
+                "Health & Welfare",
+                "Education",
+                "Transit Authority",
+            ]
+        );
+        assert_eq!(
+            (rows[0].setting, rows[0].year_to_date, rows[0].annual),
+            (Some(1), Some(3), 30)
+        );
+        assert_eq!(
+            (rows[6].setting, rows[6].year_to_date, rows[6].annual),
+            (Some(8), Some(17), 170)
+        );
+        assert_eq!(
+            (rows[7].setting, rows[7].year_to_date, rows[7].annual),
+            (Some(13), Some(75), 750)
+        );
+    }
+
+    #[test]
     fn budget_window_content_and_controls_fit_small_and_retina_windows() {
         let entries = std::array::from_fn(|i| Entry {
             label: LABELS[i],
@@ -1839,9 +1958,9 @@ mod tests {
                         && solid.y + solid.h <= window.1 as f32
                 );
             }
-            for row in 0..BUDGET_TOTAL_COUNT {
-                let left = adjust_rect(page, row, false);
-                let right = adjust_rect(page, row, true);
+            for row in [0, 3, 4, 5, 6, 7] {
+                let left = win95_group_adjust_rect(page, row, false).unwrap();
+                let right = win95_group_adjust_rect(page, row, true).unwrap();
                 assert!(left.x + left.w < right.x && right.x + right.w < page.x + page.w);
             }
         }
@@ -1864,7 +1983,7 @@ mod tests {
         ));
         assert!(!point_in_float_rect(
             Vec2::new(329.0, 228.0),
-            service_adjust_rect(page_rect((640, 480)), 0, false)
+            win95_group_adjust_rect(page_rect((640, 480)), 3, false).unwrap()
         ));
     }
 

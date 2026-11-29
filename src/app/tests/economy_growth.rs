@@ -92,6 +92,106 @@ fn win95_budget_dialog_keeps_service_adjustments_independent() {
 }
 
 #[test]
+fn win95_budget_group_buttons_match_native_property_education_and_transit_actions() {
+    let mut city = City::new_blank("/tmp/win95-budget-groups.sc2", "Groups").unwrap();
+    ensure_budget_misc_defaults_before_extension(&mut city);
+    for (index, rate) in [20, 0, 6].into_iter().enumerate() {
+        let row = budget_row_misc_offset_for_city(&city, index, 0).unwrap();
+        city.set_budget_misc_u32_values(row, &[1234, rate, 5678]);
+    }
+    for index in 0..INDUSTRY_COUNT {
+        city.set_misc_u32_at(industry_tax_misc_offset(index).unwrap(), 6);
+    }
+    for (index, funding) in [(3, 99), (4, 99)] {
+        set_budget_funding_for_test(&mut city, index, funding);
+    }
+    for (index, funding) in [0, 4, 99, 100, 210, 3].into_iter().enumerate() {
+        set_budget_funding_for_test(&mut city, 5 + index, funding);
+        let row_offset = budget_service_misc_offset_for_city(&city, 5 + index, 0).unwrap();
+        let mut values = city.budget_misc_u32_values(row_offset, BUDGET_SERVICE_MISC_STRIDE);
+        values[BUDGET_SERVICE_CURRENT_FIELD] = 120 + index as u32;
+        values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD] = 900 + index as u32;
+        city.set_budget_misc_u32_values(row_offset, &values);
+    }
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    assert_eq!(
+        (5..11)
+            .map(|index| budget_service_funding_raw_for_city(&state.city, index))
+            .collect::<Vec<_>>(),
+        [0, 4, 99, 100, 210, 3]
+    );
+
+    assert!(state.adjust_win95_budget_property_taxes(1));
+    assert_eq!(raw_tax_rate_for_city(&state.city, 0), 20);
+    assert_eq!(raw_tax_rate_for_city(&state.city, 1), 1);
+    assert!(industry_stats_for_city(&state.city)
+        .iter()
+        .all(|industry| industry.tax == 7));
+    assert_eq!(raw_tax_rate_for_city(&state.city, 2), 7);
+    for tax_index in 0..3 {
+        let offset = budget_row_misc_offset_for_city(&state.city, tax_index, 0).unwrap();
+        let values = state.city.budget_misc_u32_values(offset, 3);
+        assert_eq!((values[0], values[2]), (1234, 5678));
+    }
+
+    assert!(state.adjust_win95_budget_funding_group(3..5, 5, false));
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 3), 104);
+    assert_eq!(budget_service_funding_raw_for_city(&state.city, 4), 100);
+
+    assert!(state.adjust_win95_budget_funding_group(5..11, -5, true));
+    assert_eq!(
+        (5..11)
+            .map(|index| {
+                let offset =
+                    budget_service_funding_misc_offset_for_city(&state.city, index).unwrap();
+                state.city.budget_misc_u32_at(offset).unwrap() as i32
+            })
+            .collect::<Vec<_>>(),
+        [0, -1, 94, 95, 205, -2]
+    );
+    for index in 0..6 {
+        let offset = budget_service_misc_offset_for_city(&state.city, 5 + index, 0).unwrap();
+        let values = state
+            .city
+            .budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        assert_eq!(values[BUDGET_SERVICE_CURRENT_FIELD], 120 + index as u32);
+        assert_eq!(values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], 900 + index as u32);
+    }
+
+    let path = std::env::temp_dir().join(format!(
+        "citygame-win95-budget-groups-{}.sc2",
+        std::process::id()
+    ));
+    state.city.save(&path).unwrap();
+    let reloaded = City::load(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(budget_service_funding_raw_for_city(&reloaded, 3), 104);
+    assert_eq!(budget_service_funding_raw_for_city(&reloaded, 4), 100);
+    assert_eq!(
+        (5..11)
+            .map(|index| {
+                let offset =
+                    budget_service_funding_misc_offset_for_city(&reloaded, index).unwrap();
+                reloaded.budget_misc_u32_at(offset).unwrap() as i32
+            })
+            .collect::<Vec<_>>(),
+        [0, -1, 94, 95, 205, -2]
+    );
+    for index in 0..6 {
+        let offset = budget_service_misc_offset_for_city(&reloaded, 5 + index, 0).unwrap();
+        let values = reloaded.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        assert_eq!(values[BUDGET_SERVICE_CURRENT_FIELD], 120 + index as u32);
+        assert_eq!(values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], 900 + index as u32);
+    }
+    assert!(
+        industry_stats_for_city(&reloaded)
+            .iter()
+            .all(|industry| industry.tax == 7)
+    );
+}
+
+#[test]
 fn mac_budget_dialog_preserves_zeroed_rows_during_edits() {
     let mut city = City::new_blank("/tmp/mac-budget-zeroes.sc2", "Zeroes").unwrap();
     city.kind = CityFileKind::MacCity;

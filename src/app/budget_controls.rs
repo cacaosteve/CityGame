@@ -88,6 +88,131 @@ impl ViewerState {
         changed
     }
 
+    pub(super) fn adjust_win95_budget_property_taxes(&mut self, delta: i32) -> bool {
+        let step = delta.signum();
+        if step == 0 {
+            return false;
+        }
+
+        let mut changed = false;
+        for tax_index in 0..2 {
+            let Some(offset) = tax_rate_misc_offset_for_city(&self.city, tax_index) else {
+                continue;
+            };
+            let current = self
+                .city
+                .budget_misc_u32_at(offset)
+                .unwrap_or(DEFAULT_TAX_RATE) as i32;
+            if (step > 0 && current < MAX_TAX_RATE as i32) || (step < 0 && current > 0) {
+                let next = current.wrapping_add(step);
+                let next = if tax_index == 0 {
+                    next.clamp(0, MAX_TAX_RATE as i32)
+                } else {
+                    next
+                };
+                self.set_win95_budget_tax_rate(tax_index, next as u32);
+                changed = true;
+            } else if tax_index == 0 {
+                // The native residential-rate arm applies its final clamp even
+                // when the prior-value gate prevented a one-point step.
+                let next = current.clamp(0, MAX_TAX_RATE as i32) as u32;
+                if next != current as u32 {
+                    self.set_win95_budget_tax_rate(tax_index, next);
+                    changed = true;
+                }
+            }
+        }
+
+        let industry_average_offset = tax_rate_misc_offset_for_city(&self.city, 2);
+        if let Some(offset) = industry_average_offset {
+            let average = self
+                .city
+                .budget_misc_u32_at(offset)
+                .unwrap_or(DEFAULT_TAX_RATE) as i32;
+            if (step > 0 && average < MAX_TAX_RATE as i32) || (step < 0 && average > 0) {
+                ensure_industry_misc_defaults_before_extension(&mut self.city);
+                let mut sum = 0i32;
+                for index in 0..super::INDUSTRY_COUNT {
+                    let Some(rate_offset) = industry_tax_misc_offset(index) else {
+                        continue;
+                    };
+                    let current = self
+                        .city
+                        .misc_u32_at(rate_offset)
+                        .unwrap_or(DEFAULT_TAX_RATE) as i32;
+                    let next = current.wrapping_add(step).clamp(0, MAX_TAX_RATE as i32);
+                    self.city.set_misc_u32_at(rate_offset, next as u32);
+                    sum += next;
+                }
+                self.set_win95_budget_tax_rate(2, ((sum + 6) / 11) as u32);
+                changed = true;
+            }
+        }
+
+        if changed {
+            self.city.mark_all_dirty();
+        }
+        changed
+    }
+
+    pub(super) fn adjust_win95_budget_funding_group(
+        &mut self,
+        service_indices: std::ops::Range<usize>,
+        delta: i32,
+        transport_group: bool,
+    ) -> bool {
+        if delta == 0 {
+            return false;
+        }
+        let mut changed = false;
+        for service_index in service_indices {
+            let Some(offset) =
+                budget_service_funding_misc_offset_for_city(&self.city, service_index)
+            else {
+                continue;
+            };
+            let current = self.city.budget_misc_u32_at(offset).unwrap_or(100) as i32;
+            let may_step = if delta > 0 {
+                current < 100
+            } else {
+                current > 0
+            };
+            let stepped = if may_step {
+                current.wrapping_add(delta)
+            } else {
+                current
+            };
+            let next = if !transport_group && service_index == 4 {
+                stepped.clamp(0, 100) as u32
+            } else {
+                stepped as u32
+            };
+            if next == current as u32 {
+                continue;
+            }
+            // Native group handlers change only the saved funding dword. Keep
+            // current counts, month history, and year-to-date byte-for-byte.
+            self.city.set_budget_misc_u32_values(offset, &[next]);
+            changed = true;
+        }
+        if changed {
+            // The PE group button changes only the saved funding DWORDs; its
+            // redraw/export path does not rebuild current costs or accrual.
+            self.city.mark_all_dirty();
+        }
+        changed
+    }
+
+    fn set_win95_budget_tax_rate(&mut self, tax_index: usize, funding: u32) {
+        ensure_budget_misc_defaults_before_extension(&mut self.city);
+        if let Some(offset) = tax_rate_misc_offset_for_city(&self.city, tax_index) {
+            // PE FUN_00418330 changes the tax funding fields and its industry
+            // helper, then recalculates dialog totals. It does not rebuild the
+            // saved current/YTD/history fields.
+            self.city.set_budget_misc_u32_values(offset, &[funding]);
+        }
+    }
+
     pub(super) fn adjust_budget_tax_rate(&mut self, tax_index: usize, delta: i32) -> bool {
         if tax_rate_misc_offset_for_city(&self.city, tax_index).is_none() {
             return false;

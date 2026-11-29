@@ -300,11 +300,29 @@ pub(super) fn apply_city_info_dialog_action(
                 state.update_window_title(video, window.id());
             }
         }
+        CityInfoDialogAction::AdjustWin95PropertyTaxes { delta } => {
+            if state.adjust_win95_budget_property_taxes(delta) {
+                state.play_click_sound(sound);
+                state.update_window_title(video, window.id());
+            }
+        }
         CityInfoDialogAction::AdjustBudgetFunding {
             service_index,
             delta,
         } => {
             if state.adjust_budget_service_funding_from_dialog(service_index, delta) {
+                state.play_click_sound(sound);
+                state.update_window_title(video, window.id());
+            }
+        }
+        CityInfoDialogAction::AdjustWin95EducationFunding { delta } => {
+            if state.adjust_win95_budget_funding_group(3..5, delta, false) {
+                state.play_click_sound(sound);
+                state.update_window_title(video, window.id());
+            }
+        }
+        CityInfoDialogAction::AdjustWin95TransitFunding { delta } => {
+            if state.adjust_win95_budget_funding_group(5..11, delta, true) {
                 state.play_click_sound(sound);
                 state.update_window_title(video, window.id());
             }
@@ -583,39 +601,48 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         if point_in_float_rect(screen, budget_bond_button_rect(dialog, false)) {
             return Some(CityInfoDialogAction::RepayBond);
         }
-        for tax_index in 0..BUDGET_TAX_COUNT {
-            if point_in_float_rect(screen, budget_tax_adjust_rect(dialog, tax_index, false)) {
-                return Some(CityInfoDialogAction::AdjustBudgetTax {
-                    tax_index,
-                    delta: -BUDGET_TAX_STEP,
-                });
-            }
-            if point_in_float_rect(screen, budget_tax_adjust_rect(dialog, tax_index, true)) {
-                return Some(CityInfoDialogAction::AdjustBudgetTax {
-                    tax_index,
-                    delta: BUDGET_TAX_STEP,
-                });
+        for tax_index in 0..2 {
+            for increase in [false, true] {
+                if budget_window::win95_zone_tax_adjust_rect(dialog, tax_index, increase)
+                    .is_some_and(|rect| point_in_float_rect(screen, rect))
+                {
+                    return Some(CityInfoDialogAction::AdjustBudgetTax {
+                        tax_index,
+                        delta: if increase {
+                            BUDGET_TAX_STEP
+                        } else {
+                            -BUDGET_TAX_STEP
+                        },
+                    });
+                }
             }
         }
-        for service_index in 0..BUDGET_SERVICE_COUNT {
-            if point_in_float_rect(
-                screen,
-                budget_service_funding_adjust_rect(dialog, service_index, false),
-            ) {
-                return Some(CityInfoDialogAction::AdjustBudgetFunding {
-                    service_index,
-                    delta: -BUDGET_FUNDING_STEP,
-                });
+        for (group_index, increase) in [0, 3, 4, 5, 6, 7]
+            .into_iter()
+            .flat_map(|group_index| [(group_index, false), (group_index, true)])
+        {
+            if !budget_window::win95_group_adjust_rect(dialog, group_index, increase)
+                .is_some_and(|rect| point_in_float_rect(screen, rect))
+            {
+                continue;
             }
-            if point_in_float_rect(
-                screen,
-                budget_service_funding_adjust_rect(dialog, service_index, true),
-            ) {
-                return Some(CityInfoDialogAction::AdjustBudgetFunding {
-                    service_index,
-                    delta: BUDGET_FUNDING_STEP,
-                });
-            }
+            let delta = if increase {
+                BUDGET_FUNDING_STEP
+            } else {
+                -BUDGET_FUNDING_STEP
+            };
+            return Some(match group_index {
+                0 => CityInfoDialogAction::AdjustWin95PropertyTaxes {
+                    delta: delta.signum(),
+                },
+                3..=5 => CityInfoDialogAction::AdjustBudgetFunding {
+                    service_index: group_index - 3,
+                    delta,
+                },
+                6 => CityInfoDialogAction::AdjustWin95EducationFunding { delta },
+                7 => CityInfoDialogAction::AdjustWin95TransitFunding { delta },
+                _ => unreachable!("only native budget control groups are listed"),
+            });
         }
     }
     if active_dialog == CityInfoDialog::Industry {

@@ -257,22 +257,6 @@ pub(super) fn graph_scale_rect(dialog: FloatRect, scale_index: usize) -> FloatRe
     }
 }
 
-pub(super) fn budget_tax_adjust_rect(
-    dialog: FloatRect,
-    tax_index: usize,
-    increase: bool,
-) -> FloatRect {
-    budget_window::tax_adjust_rect(dialog, tax_index, increase)
-}
-
-pub(super) fn budget_service_funding_adjust_rect(
-    dialog: FloatRect,
-    service_index: usize,
-    increase: bool,
-) -> FloatRect {
-    budget_window::service_adjust_rect(dialog, service_index, increase)
-}
-
 pub(super) fn budget_auto_budget_rect(dialog: FloatRect) -> FloatRect {
     budget_window::auto_rect(dialog)
 }

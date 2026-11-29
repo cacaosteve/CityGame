@@ -3646,6 +3646,35 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires private R19 AutoDebt January 2013 and 2014 CODE 3 captures"]
+    fn mac_r19_autodebt_annual_code3_xmic_matches_native_workers_2013_2014() {
+        let root = std::path::PathBuf::from(
+            std::env::var_os("CITYGAME_MAC_R19_AGE33900_CODE3_DIR")
+                .expect("CITYGAME_MAC_R19_AGE33900_CODE3_DIR must point to R19 annual fixtures"),
+        );
+        assert_mac_r19_annual_xmic_boundary(
+            &root,
+            33900,
+            2013,
+            211_495,
+            0x5f43_24fa,
+            0xf9ef,
+            0x0e22_28e0,
+            0xe82b,
+        );
+        assert_mac_r19_annual_xmic_boundary(
+            &root,
+            34200,
+            2014,
+            219_181,
+            0x27a5_dbf8,
+            0x0a4f,
+            0x420f_7f21,
+            0x149e,
+        );
+    }
+
+    #[test]
     #[ignore = "requires private R23 Flint annual CODE 3 export-162 boundary captures"]
     fn mac_r23_flint_annual_code3_xmic_matches_native_workers_1975_through_1978() {
         let root = std::path::PathBuf::from(

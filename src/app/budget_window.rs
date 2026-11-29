@@ -363,20 +363,6 @@ pub(super) fn win95_group_adjust_rect(
     }
     Some(adjust_rect_at(page, win95_row_y(group_index), increase))
 }
-pub(super) fn win95_zone_tax_adjust_rect(
-    page: FloatRect,
-    tax_index: usize,
-    increase: bool,
-) -> Option<FloatRect> {
-    let x = match (tax_index, increase) {
-        (0, false) => 264.0,
-        (0, true) => 290.0,
-        (1, false) => 358.0,
-        (1, true) => 384.0,
-        _ => return None,
-    };
-    Some(area(page, x, win95_row_y(0) - 1.0, 22.0, 22.0))
-}
 pub(super) fn auto_rect(page: FloatRect) -> FloatRect {
     area(page, 28.0, 716.0, 210.0, 36.0)
 }
@@ -635,30 +621,6 @@ pub(super) fn draw(
             c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
         }
         c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
-        if index == 0 {
-            for (tax_index, x, short_name) in [(0, 220.0, "R"), (1, 315.0, "C")] {
-                let setting = content.entries[tax_index].setting.unwrap_or(DEFAULT_TAX_RATE);
-                c.text(
-                    &format!("{short_name} {setting}%"),
-                    x,
-                    y + 2.0,
-                    42.0,
-                    17.0,
-                    MUTED,
-                    false,
-                );
-                for increase in [false, true] {
-                    let rect = win95_zone_tax_adjust_rect(page, tax_index, increase).unwrap();
-                    c.button(rect, "", false, true);
-                    let center_x = rect.x + rect.w * 0.5;
-                    let center_y = rect.y + rect.h * 0.5;
-                    c.rect(center_x - 4.0, center_y - 0.75, 8.0, 1.5, INK);
-                    if increase {
-                        c.rect(center_x - 0.75, center_y - 4.0, 1.5, 8.0, INK);
-                    }
-                }
-            }
-        }
         if let Some(setting) = row.setting {
             // PE group handlers gate each underlying rate independently, so
             // the displayed average cannot determine whether the whole group

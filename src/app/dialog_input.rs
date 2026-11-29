@@ -601,22 +601,6 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         if point_in_float_rect(screen, budget_bond_button_rect(dialog, false)) {
             return Some(CityInfoDialogAction::RepayBond);
         }
-        for tax_index in 0..2 {
-            for increase in [false, true] {
-                if budget_window::win95_zone_tax_adjust_rect(dialog, tax_index, increase)
-                    .is_some_and(|rect| point_in_float_rect(screen, rect))
-                {
-                    return Some(CityInfoDialogAction::AdjustBudgetTax {
-                        tax_index,
-                        delta: if increase {
-                            BUDGET_TAX_STEP
-                        } else {
-                            -BUDGET_TAX_STEP
-                        },
-                    });
-                }
-            }
-        }
         for (group_index, increase) in [0, 3, 4, 5, 6, 7]
             .into_iter()
             .flat_map(|group_index| [(group_index, false), (group_index, true)])

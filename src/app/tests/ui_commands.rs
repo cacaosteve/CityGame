@@ -1653,14 +1653,14 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
         Some(CityInfoDialogAction::RepayBond)
     );
     // Different dialogs can place their own controls at the same screen point.
-    // The ordinances dialog must never dispatch a budget-tax action there.
+    // The ordinances dialog must never dispatch a Property Taxes action there.
     assert!(!matches!(
         city_info_dialog_hit_test(
             Vec2::new(tax.x + 8.0, tax.y + 8.0),
             window_size,
             CityInfoDialog::Ordinances
         ),
-        Some(CityInfoDialogAction::AdjustBudgetTax { .. })
+        Some(CityInfoDialogAction::AdjustWin95PropertyTaxes { .. })
     ));
     assert_eq!(
         city_info_dialog_hit_test(
@@ -9162,22 +9162,6 @@ fn budget_window_controls_hit_their_visible_positions_at_every_scale() {
             } else {
                 -BUDGET_FUNDING_STEP
             };
-            for tax_index in 0..2 {
-                let point = center(
-                    budget_window::win95_zone_tax_adjust_rect(page, tax_index, increase).unwrap(),
-                );
-                assert_eq!(
-                    city_info_dialog_hit_test(point, window, dialog),
-                    Some(CityInfoDialogAction::AdjustBudgetTax {
-                        tax_index,
-                        delta: if increase {
-                            BUDGET_TAX_STEP
-                        } else {
-                            -BUDGET_TAX_STEP
-                        },
-                    })
-                );
-            }
             for group_index in [0, 3, 4, 5, 6, 7] {
                 let point = center(
                     budget_window::win95_group_adjust_rect(page, group_index, increase).unwrap(),

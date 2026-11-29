@@ -12847,6 +12847,7 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     });
     city.set_mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
     city.set_city_funds(20_000);
+    stamp_complete_building_for_test(&mut city, 10, 10, 210, 3);
     set_budget_funding_for_city_test(&mut city, 0, 100);
     assert!(!mac_auto_budget_enabled_for_city(&city));
 
@@ -12910,17 +12911,10 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     // next annual boundary must settle the edited funding without reopening it.
     state.toggle_auto_budget();
     assert!(mac_auto_budget_enabled_for_city(&state.city));
-    let police_current = budget_service_misc_offset_for_city(&state.city, 0, 0)
-        .expect("Mac Police current row");
     state.traffic.set_speed(GameSpeed::Cheetah);
     let mut visited_months = vec![(state.game_clock.year(), state.game_clock.month())];
     let mut saw_december_accrual = false;
     for _ in 0..100_000 {
-        // The blank fixture has no Police station to rebuild this current
-        // expense from, so supply it as deterministic city input per frame.
-        // Calendar advancement, monthly accrual, and annual settlement all
-        // remain owned by the normal frame scheduler.
-        state.city.set_budget_misc_u32_values(police_current, &[1]);
         state.advance_frame_simulation(Duration::from_millis(20));
         let date = (state.game_clock.year(), state.game_clock.month());
         if visited_months.last() != Some(&date) {

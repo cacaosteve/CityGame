@@ -848,6 +848,26 @@ fn mac_r23_flint_age22603_native_entry_root_ff_replay() {
 fn mac_r24_flint_age22602_native_entry_default_root_replay() {
     use crate::mac_random::{MacAppLfsrRng, MacGameLcgRng, MacToolboxRng};
 
+    #[derive(Debug)]
+    struct NativeRouteCall {
+        args: [u16; 5],
+        root_cost: u8,
+        qd_start: u32,
+        qd_end: u32,
+        success: bool,
+    }
+
+    fn qd_draw_distance(start: u32, target: u32) -> usize {
+        let mut rng = MacToolboxRng::new(start);
+        for draws in 0..=20_000 {
+            if rng.seed() == target {
+                return draws;
+            }
+            rng.random_i16();
+        }
+        panic!("QuickDraw endpoint {target:08x} not reached from {start:08x}");
+    }
+
     let input = std::env::var("CITYGAME_R24_FLINT_ROUTE_ENTRY_CGMS")
         .expect("path to the extracted R24 route-entry CGMS snapshot");
     let bytes = std::fs::read(input).expect("read R24 native route-entry CGMS");
@@ -856,20 +876,46 @@ fn mac_r24_flint_age22602_native_entry_default_root_replay() {
     let native_return = std::fs::read(native_return_path).expect("read R24 native return CGMS");
     let native_routes_path = std::env::var("CITYGAME_R24_FLINT_ROUTE_CALLS")
         .expect("path to the R24 native route-call CSV");
-    let native_routes = std::fs::read_to_string(native_routes_path)
-        .expect("read R24 native route-call CSV");
-    let root_costs = native_routes
-        .lines()
-        .skip(1)
-        .filter_map(|line| {
-            let mut fields = line.split(',');
-            (fields.next()? == "route-entry")
-                .then(|| u8::from_str_radix(fields.nth(26)?, 16).ok())
-                .flatten()
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(root_costs.len(), 294, "captured R24 route-call count");
-    assert!(root_costs.iter().all(|&value| value == 0));
+    let native_routes =
+        std::fs::read_to_string(native_routes_path).expect("read R24 native route-call CSV");
+    let mut native_calls = Vec::new();
+    let mut pending_entry = None;
+    for line in native_routes.lines().skip(1) {
+        let fields = line.split(',').collect::<Vec<_>>();
+        match fields[0] {
+            "route-entry" => {
+                assert!(pending_entry.is_none(), "nested R24 route entry");
+                let stack_hex = fields[25].as_bytes();
+                assert_eq!(stack_hex.len() % 2, 0, "R24 stack snapshot hex length");
+                let stack = stack_hex
+                    .chunks_exact(2)
+                    .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+                    .collect::<Vec<_>>();
+                let args = std::array::from_fn(|index| {
+                    u16::from_be_bytes([stack[4 + index * 2], stack[5 + index * 2]])
+                });
+                let root_cost = u8::from_str_radix(fields[27], 16).unwrap();
+                let qd_start = u32::from_str_radix(fields[22], 16).unwrap();
+                pending_entry = Some((args, root_cost, qd_start));
+            }
+            "route-return" => {
+                let (args, root_cost, qd_start) = pending_entry
+                    .take()
+                    .expect("R24 route return without entry");
+                native_calls.push(NativeRouteCall {
+                    args,
+                    root_cost,
+                    qd_start,
+                    qd_end: u32::from_str_radix(fields[22], 16).unwrap(),
+                    success: u32::from_str_radix(fields[4], 16).unwrap() & 0xff == 0xff,
+                });
+            }
+            other => panic!("unexpected R24 route trace row kind {other:?}"),
+        }
+    }
+    assert!(pending_entry.is_none(), "unterminated R24 route entry");
+    assert_eq!(native_calls.len(), 294, "captured R24 route-call count");
+    assert!(native_calls.iter().all(|call| call.root_cost == 0));
 
     let base_city = crate::city::city_from_cgms_v4_for_test(&bytes).expect("decode R24 CGMS");
     let mut state = test_state(base_city);
@@ -882,8 +928,53 @@ fn mac_r24_flint_age22602_native_entry_default_root_replay() {
     let (_, calls) = super::super::budget::with_mac_transit_test_route_trace(|| {
         state.sim_calendar_mac_rci_scan_phase(0)
     });
-    assert_eq!(calls.len(), root_costs.len());
+    assert_eq!(calls.len(), native_calls.len());
     assert!(calls.iter().all(|call| call.root_cost == 0));
+    for (index, (local, native)) in calls.iter().zip(&native_calls).enumerate() {
+        assert_eq!(
+            [
+                local.x as u16,
+                local.y as u16,
+                local.zone_category as u16,
+                local.coefficient as u16,
+                local.cost_limit as u16
+            ],
+            native.args,
+            "R24 native route arguments at call {index}"
+        );
+        assert_eq!(
+            local.root_cost, native.root_cost,
+            "R24 root byte at call {index}"
+        );
+        assert_eq!(
+            local.quickdraw_seed_start, native.qd_start,
+            "R24 route-entry QuickDraw seed at call {index}"
+        );
+        assert_eq!(
+            local.quickdraw_seed_end, native.qd_end,
+            "R24 route-return QuickDraw seed at call {index}"
+        );
+        assert_eq!(
+            local.random_draws,
+            qd_draw_distance(native.qd_start, native.qd_end),
+            "R24 route-local QuickDraw draws at call {index}"
+        );
+        assert_eq!(
+            !local.route.is_empty(),
+            native.success,
+            "R24 route result at call {index}"
+        );
+        if index > 0 {
+            assert_eq!(
+                qd_draw_distance(native_calls[index - 1].qd_end, native.qd_start),
+                qd_draw_distance(
+                    calls[index - 1].quickdraw_seed_end,
+                    local.quickdraw_seed_start
+                ),
+                "R24 between-call QuickDraw draws before call {index}"
+            );
+        }
+    }
 
     let local_return = crate::city::cgms_v4_from_city_for_test(&state.city)
         .expect("encode CityGame R24 worker return");

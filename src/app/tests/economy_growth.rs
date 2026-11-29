@@ -12866,7 +12866,11 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     state.game_clock = GameClock::new_with_day(1900, 12, 24);
 
     let advance = state.advance_frame_simulation(Duration::from_millis(20));
-    assert_eq!(advance, GameClockAdvance::default());
+    assert_eq!(
+        advance,
+        GameClockAdvance { days: 1, months: 1 },
+        "the final December calendar phase returns before review publication"
+    );
     assert_eq!(state.game_clock, GameClock::new(1901, 1));
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
 

@@ -3502,6 +3502,9 @@ mod tests {
             for (field, offset) in [96usize, 100, 104].into_iter().enumerate() {
                 values[field] = native_u32(start + offset);
             }
+            for field in 3..BUDGET_SERVICE_MISC_STRIDE {
+                values[field] = native_u32(start + (field - 3) * 4);
+            }
             city.set_budget_misc_u32_values(0x077c + row * BUDGET_SERVICE_MISC_STRIDE * 4, &values);
         }
         city.set_saved_date(crate::city::CityDate { year, month: 1 });
@@ -3568,7 +3571,15 @@ mod tests {
             &native_cgms[..20 + 12 * 128 * 128],
             "R19 January {year} CODE 3 map planes"
         );
-        let xthg_start = 20 + 12 * 128 * 128 + 1_200 * 4;
+        let misc_start = 20 + 12 * 128 * 128;
+        let xthg_start = misc_start + 1_200 * 4;
+        if year >= 2013 {
+            assert_eq!(
+                &actual_cgms[misc_start..xthg_start],
+                &native_cgms[misc_start..xthg_start],
+                "R19 January {year} CODE 3 MISC"
+            );
+        }
         assert_eq!(
             &actual_cgms[xthg_start..],
             &native_cgms[xthg_start..],
@@ -3607,6 +3618,13 @@ mod tests {
             &native_cgms[..20 + 12 * 128 * 128],
             "R19 January {year} map planes after CityGame save/reload"
         );
+        if year >= 2013 {
+            assert_eq!(
+                &reloaded_cgms[misc_start..xthg_start],
+                &native_cgms[misc_start..xthg_start],
+                "R19 January {year} MISC after CityGame save/reload"
+            );
+        }
         assert_eq!(
             &reloaded_cgms[xthg_start..],
             &native_cgms[xthg_start..],
@@ -3785,6 +3803,25 @@ mod tests {
             0x983d,
             0x1156_cd40,
             0x2b8f,
+        );
+    }
+
+    #[test]
+    #[ignore = "requires private R19 AutoDebt January 2019 CODE 3 capture"]
+    fn mac_r19_autodebt_annual_code3_xmic_matches_native_worker_2019() {
+        let root = std::path::PathBuf::from(
+            std::env::var_os("CITYGAME_MAC_R19_AGE33900_CODE3_DIR")
+                .expect("CITYGAME_MAC_R19_AGE33900_CODE3_DIR must point to R19 annual fixtures"),
+        );
+        assert_mac_r19_annual_xmic_boundary(
+            &root,
+            35700,
+            2019,
+            263_292,
+            0x6413_82b7,
+            0xe2d5,
+            0x1ab1_6e51,
+            0xde5f,
         );
     }
 

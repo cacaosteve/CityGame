@@ -53,17 +53,15 @@ fn win95_sampled_paused_cycles_then_pending_calendar() {
     state.pe_process_lfsr = Win95Lfsr::new(open["lfsr_raw"].as_u64().unwrap() as u16);
     state.pe_process_game_rand = Win95GameRand::new(open["game_lcg_raw"].as_u64().unwrap() as u32);
     state.traffic.set_speed(GameSpeed::Paused);
-    // Synthetic priming to the first observed cycle and pending latch.
-    assert_eq!(
-        state
-            .advance_frame_simulation(Duration::from_millis(1800))
-            .days,
-        0
-    );
-    for _ in 0..transitions {
+    // Replay the measured sampler intervals rather than approximating each
+    // observed cycle transition as an exact 200 ms delivery. The capture
+    // brackets state reads; it does not record the native WM_TIMER messages.
+    for pair in observations.windows(2) {
+        let elapsed_ns = pair[1]["start_ns"].as_u64().unwrap()
+            - pair[0]["start_ns"].as_u64().unwrap();
         assert_eq!(
             state
-                .advance_frame_simulation(Duration::from_millis(200))
+                .advance_frame_simulation(Duration::from_nanos(elapsed_ns))
                 .days,
             0
         );

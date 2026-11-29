@@ -106,7 +106,7 @@ pub(in crate::app) fn mac_budget_year_end_delta_for_city(city: &City) -> i32 {
 /// rows before it refreshes row 3's ordinance current value. The row book uses
 /// signed 32-bit longwords, so both multiplication and accumulation wrap.
 pub(in crate::app) fn mac_budget_month_snapshot_and_accrue(city: &mut City, month_index: usize) {
-    let (history_current, history_funding) = pe_budget_month_history_fields(month_index);
+    let (history_current, history_funding) = mac_budget_month_history_fields(month_index);
     for row_index in 0..BUDGET_TOTAL_COUNT {
         let Some(offset) = budget_row_misc_offset_for_city(city, row_index, 0) else {
             continue;
@@ -124,6 +124,14 @@ pub(in crate::app) fn mac_budget_month_snapshot_and_accrue(city: &mut City, mont
             accumulator.wrapping_add(current.wrapping_mul(funding)) as u32;
         city.set_budget_misc_u32_values(offset, &values);
     }
+}
+
+/// Mac CODE 4 keeps the twelve monthly current-cost values together, followed
+/// by the twelve monthly funding values. The PE row book interleaves each
+/// month’s pair, so the shared PE slot helper cannot be used for Mac saves.
+pub(in crate::app) fn mac_budget_month_history_fields(month_index: usize) -> (usize, usize) {
+    let month_index = month_index.min(11);
+    (3 + month_index, 15 + month_index)
 }
 
 /// CODE 8 export 237 entry publishes the six-counter sum and scalar with

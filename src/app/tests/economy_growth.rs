@@ -9030,16 +9030,30 @@ fn new_city_budget_reset_selects_engine_table_and_respects_save_layout() {
             "row {row} funding"
         );
     }
+    let police = budget_row_misc_offset_for_city(&native_mac, BUDGET_SERVICE_ROW_START, 0)
+        .expect("Mac police row");
+    native_mac.set_budget_misc_u32_values(police, &[11, 23]);
     mac_budget_month_snapshot_and_accrue(&mut native_mac, 0);
-    let (history_current, history_funding) = pe_budget_month_history_fields(0);
+    let (history_current, history_funding) = mac_budget_month_history_fields(0);
     for row in BUDGET_SERVICE_ROW_START..BUDGET_TOTAL_COUNT {
         let offset =
             budget_row_misc_offset_for_city(&native_mac, row, 0).expect("Mac budget row offset");
         let values = native_mac.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
-        assert_eq!(values[history_current], 100, "row {row} Mac month current");
-        assert_eq!(values[history_funding], 100, "row {row} Mac month funding");
+        let expected = if row == BUDGET_SERVICE_ROW_START {
+            (11, 23, 253)
+        } else {
+            (100, 100, 10_000)
+        };
         assert_eq!(
-            values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], 10_000,
+            values[history_current], expected.0,
+            "row {row} Mac month current"
+        );
+        assert_eq!(
+            values[history_funding], expected.1,
+            "row {row} Mac month funding"
+        );
+        assert_eq!(
+            values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], expected.2,
             "row {row} Mac YTD"
         );
     }
@@ -12723,6 +12737,13 @@ fn pe_budget_month_history_slots_match_fun_004734a0() {
     assert_eq!(pe_budget_month_history_fields(0), (3, 4));
     assert_eq!(pe_budget_month_history_fields(2), (7, 8));
     assert_eq!(pe_budget_month_history_fields(11), (25, 26));
+}
+
+#[test]
+fn mac_budget_month_history_slots_match_native_row_book() {
+    assert_eq!(mac_budget_month_history_fields(0), (3, 15));
+    assert_eq!(mac_budget_month_history_fields(2), (5, 17));
+    assert_eq!(mac_budget_month_history_fields(11), (14, 26));
 }
 
 #[test]

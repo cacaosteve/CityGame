@@ -277,20 +277,27 @@ pub(super) fn drain_commands(
                     state.set_pe_external_modal(false);
                 }
             }
-            AppCommand::OpenPath(path)
-            | AppCommand::OpenConfirmedCityPath(path)
-            | AppCommand::OpenTitlePath(path)
-            | AppCommand::OpenTitleDialogPath(path)
-            | AppCommand::OpenScenarioPath(path)
-            | AppCommand::OpenTitleScenarioPath(path) => {
-                if let Err(error) = open_city_document_with_title_tail(
+            command @ (AppCommand::OpenPath(_)
+            | AppCommand::OpenConfirmedCityPath(_)
+            | AppCommand::OpenTitlePath(_)
+            | AppCommand::OpenTitleDialogPath(_)
+            | AppCommand::OpenScenarioPath(_)
+            | AppCommand::OpenTitleScenarioPath(_)) => {
+                let path = match &command {
+                    AppCommand::OpenPath(path)
+                    | AppCommand::OpenConfirmedCityPath(path)
+                    | AppCommand::OpenTitlePath(path)
+                    | AppCommand::OpenTitleDialogPath(path)
+                    | AppCommand::OpenScenarioPath(path)
+                    | AppCommand::OpenTitleScenarioPath(path) => path,
+                    _ => unreachable!("matched a city-open command"),
+                };
+                if let Err(error) = open_city_document_for_command(
                     state,
-                    &path,
+                    &command,
+                    classic_cty_conversion_approved,
                     renderer.size(),
                     pixel_scale(window, renderer.size()),
-                    title_dialog_open,
-                    scenario_open,
-                    classic_cty_conversion_approved,
                     |state| update_mac_city_music(state, city_music, asset_profile),
                     |state| state.update_window_title(video, window.id()),
                 ) {
@@ -1473,6 +1480,47 @@ mod music_open_tests {
     use std::cell::RefCell;
 
     #[test]
+    fn title_picker_selection_loads_city_through_title_open_tail() {
+        let root =
+            std::env::temp_dir().join(format!("citygame-title-open-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("AutoDebt.sc2");
+        let mut city = crate::city::City::new_blank(&path, "AutoDebt Title Open").unwrap();
+        city.save(&path).unwrap();
+
+        let selected = AppCommand::OpenTitleDialogPath(path.clone());
+        let prepared = crate::app::title_flow::prepare_title_city_open(
+            selected,
+            crate::engine_fidelity::EngineFidelity::Mac68k,
+        )
+        .unwrap();
+        let crate::app::title_flow::TitleCityOpenPreparation::Ready(command) = prepared else {
+            panic!("fixture should not require classic CTY confirmation");
+        };
+        let mut state = crate::app::tests::test_state(
+            crate::city::City::new_blank(root.join("current.sc2"), "Before Open").unwrap(),
+        );
+        let callbacks = RefCell::new(Vec::new());
+
+        open_city_document_for_command(
+            &mut state,
+            &command,
+            false,
+            (640, 480),
+            1.0,
+            |_: &mut ViewerState| callbacks.borrow_mut().push("music"),
+            |state: &ViewerState| {
+                assert_eq!(state.city.name, "AutoDebt Title Open");
+                callbacks.borrow_mut().push("finish");
+            },
+        )
+        .unwrap();
+
+        assert_eq!(*callbacks.borrow(), ["music", "finish", "music"]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn invalid_city_open_skips_completion_and_returns_to_title_after_replacement() {
         let root =
             std::env::temp_dir().join(format!("citygame-invalid-open-{}", std::process::id()));
@@ -2113,6 +2161,45 @@ fn open_direct_city_document(
         false,
         false,
         false,
+        music_callback,
+        finish,
+    )
+}
+
+pub(crate) fn open_city_document_for_command(
+    state: &mut ViewerState,
+    command: &AppCommand,
+    classic_cty_conversion_approved: bool,
+    size: (u32, u32),
+    scale: f32,
+    music_callback: impl FnMut(&mut ViewerState),
+    finish: impl FnOnce(&ViewerState),
+) -> Result<()> {
+    let (path, title_tail, scenario_open, command_approved_classic_cty) = match command {
+        AppCommand::OpenPath(path)
+        | AppCommand::OpenConfirmedCityPath(path)
+        | AppCommand::OpenTitlePath(path)
+        | AppCommand::OpenTitleDialogPath(path) => (
+            path,
+            matches!(command, AppCommand::OpenTitleDialogPath(_)),
+            false,
+            false,
+        ),
+        AppCommand::OpenScenarioPath(path) => (path, false, true, false),
+        AppCommand::OpenTitleScenarioPath(path) => (path, true, true, false),
+        AppCommand::OpenConfirmedClassicCityPath { path, title_tail } => {
+            (path, *title_tail, false, true)
+        }
+        _ => anyhow::bail!("not a city document open command"),
+    };
+    open_city_document_with_title_tail(
+        state,
+        path,
+        size,
+        scale,
+        title_tail,
+        scenario_open,
+        classic_cty_conversion_approved || command_approved_classic_cty,
         music_callback,
         finish,
     )

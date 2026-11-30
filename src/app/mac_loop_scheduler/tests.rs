@@ -8214,6 +8214,40 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         std::env::var_os("CITYGAME_MAC_R19_TRACE_DIR")
             .expect("set CITYGAME_MAC_R19_TRACE_DIR to the frozen R19 capture directory"),
     );
+    let title_events = std::path::PathBuf::from(
+        std::env::var_os("CITYGAME_MAC_R19_TITLE_OPEN_EVENTS")
+            .expect("set CITYGAME_MAC_R19_TITLE_OPEN_EVENTS to the audited title/open event rows"),
+    );
+    let title_event_rows = std::fs::read_to_string(&title_events)
+        .expect("read audited R19 title/open events")
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields = line.split(',').collect::<Vec<_>>();
+            let sequence = fields.first()?.parse::<u32>().ok()?;
+            matches!(sequence, 38_863 | 39_443 | 39_444 | 39_789 | 39_790).then(|| {
+                (
+                    sequence,
+                    fields[1].parse::<u32>().unwrap(),
+                    fields[2].parse::<u32>().unwrap(),
+                    u16::from_str_radix(fields[4], 16).unwrap(),
+                    fields[6].parse::<i16>().unwrap(),
+                    fields[7].parse::<i16>().unwrap(),
+                )
+            })
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        title_event_rows,
+        [
+            (38_863, 27_767, 27_768, 1, 476, 322),
+            (39_443, 28_628, 28_628, 1, 237, 225),
+            (39_444, 28_631, 28_631, 2, 237, 225),
+            (39_789, 29_085, 29_086, 1, 446, 294),
+            (39_790, 29_087, 29_088, 2, 446, 294),
+        ],
+        "captured Load Saved City, AutoDebt row, and Open-button semantics"
+    );
     let replay_end_tick = std::env::var("CITYGAME_MAC_R19_REPLAY_END_TICK")
         .map(|tick| tick.parse::<u32>().expect("R19 replay end TickCount"))
         .unwrap_or(31_001);
@@ -8263,9 +8297,36 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             .expect("captured R19 title palette TickCount")
     });
     startup.install(&mut state);
-    state
-        .load_city(std::path::Path::new(&source), (640, 480), 1.0)
-        .unwrap();
+    let selected_command = crate::app::AppCommand::OpenTitleDialogPath(source.clone().into());
+    let prepared =
+        crate::app::title_flow::prepare_title_city_open(selected_command, EngineFidelity::Mac68k)
+            .expect("captured title-picker city passes the production preflight");
+    let crate::app::title_flow::TitleCityOpenPreparation::Ready(selected_command) = prepared else {
+        panic!("native AutoDebt save does not need classic CTY conversion");
+    };
+    let mut music_ticks = [29_097, 29_103].into_iter();
+    crate::app::runtime::open_city_document_for_command(
+        &mut state,
+        &selected_command,
+        false,
+        (640, 480),
+        1.0,
+        |state| {
+            state.mac_music_callback(
+                music_ticks
+                    .next()
+                    .expect("captured title-open music callback TickCount"),
+                true,
+            );
+        },
+        |_| {},
+    )
+    .expect("production title command opens the selected AutoDebt city");
+    assert_eq!(
+        music_ticks.next(),
+        None,
+        "title open consumes two callbacks"
+    );
     // Optional private inputs let this diagnostic exercise CODE 7's actual
     // paper paint without placing original Mac resources in the public repo.
     if let Some(settings) = std::env::var_os("CITYGAME_MAC_R19_ASSET_SETTINGS") {
@@ -8280,10 +8341,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         );
     }
     state.traffic.set_speed(GameSpeed::Llama);
-    // Captured CODE 5 music callbacks occur before CODE 2's first calendar
-    // sample. The app LFSR is unchanged; QuickDraw and game LCG remain live.
-    state.mac_music_callback(29_097, true);
-    state.mac_music_callback(29_103, true);
+    // Captured CODE 5 callbacks ran in the production title-open tail above.
     state.mac_loop_scheduler.start_captured_clock(29_103);
     assert_eq!(
         (

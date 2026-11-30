@@ -62,6 +62,8 @@ pub(super) fn win95_document_randoms_from_tick_source(
 }
 
 mod commands;
+#[cfg(test)]
+pub(super) use commands::open_city_document_for_command;
 pub(super) use commands::show_win95_city_open_errors;
 mod input;
 mod presentation;

@@ -741,23 +741,18 @@ pub(super) fn run_title_screen(
                 | AppCommand::OpenTitleScenarioPath(path) => path,
                 _ => unreachable!(),
             };
-            let is_city_open = !matches!(&command, AppCommand::OpenTitleScenarioPath(_));
-            match preflight_title_city(&path, fidelity, is_city_open) {
-                Ok(needs_classic_cty_confirmation) => {
-                    if needs_classic_cty_confirmation && !confirm_classic_cty_conversion(window) {
-                        continue;
-                    }
+            match prepare_title_city_open(command.clone(), fidelity) {
+                Ok(TitleCityOpenPreparation::Ready(accepted_command)) => {
                     // The title has no city to replace; the runtime must not
                     // ask to save the placeholder city for a Finder open.
-                    let accepted_command = if needs_classic_cty_confirmation {
-                        AppCommand::OpenConfirmedClassicCityPath {
-                            path: path.clone(),
-                            title_tail: matches!(command, AppCommand::OpenTitleDialogPath(_)),
-                        }
-                    } else {
-                        approve_title_open(command)
-                    };
                     push_command(accepted_command);
+                    enter_game = true;
+                }
+                Ok(TitleCityOpenPreparation::NeedsClassicCtyConfirmation { path, title_tail }) => {
+                    if !confirm_classic_cty_conversion(window) {
+                        continue;
+                    }
+                    push_command(AppCommand::OpenConfirmedClassicCityPath { path, title_tail });
                     enter_game = true;
                 }
                 Err(error) => {
@@ -826,6 +821,33 @@ fn preflight_title_city(
         }
         Err(error) => Err(error),
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum TitleCityOpenPreparation {
+    Ready(AppCommand),
+    NeedsClassicCtyConfirmation {
+        path: std::path::PathBuf,
+        title_tail: bool,
+    },
+}
+
+pub(super) fn prepare_title_city_open(
+    command: AppCommand,
+    fidelity: EngineFidelity,
+) -> Result<TitleCityOpenPreparation> {
+    let (path, is_city_open) = match &command {
+        AppCommand::OpenTitlePath(path) | AppCommand::OpenTitleDialogPath(path) => (path, true),
+        AppCommand::OpenTitleScenarioPath(path) => (path, false),
+        _ => unreachable!("only title open commands are prepared here"),
+    };
+    if preflight_title_city(path, fidelity, is_city_open)? {
+        return Ok(TitleCityOpenPreparation::NeedsClassicCtyConfirmation {
+            path: path.clone(),
+            title_tail: matches!(command, AppCommand::OpenTitleDialogPath(_)),
+        });
+    }
+    Ok(TitleCityOpenPreparation::Ready(approve_title_open(command)))
 }
 
 pub(super) fn confirm_classic_cty_conversion(window: &sdl3::video::Window) -> bool {
@@ -1115,5 +1137,27 @@ mod title_open_tests {
         assert_eq!(take_title_open_command(&mut queue), Some(scenario));
         assert_eq!(queue.pop_front(), Some(ordinary));
         assert_eq!(take_title_open_command(&mut queue), None);
+    }
+
+    #[test]
+    fn selected_title_city_is_preflighted_and_keeps_the_dialog_open_origin() {
+        let path = std::env::temp_dir().join(format!(
+            "citygame-title-selection-{}.sc2",
+            std::process::id()
+        ));
+        let mut city = City::new_blank(&path, "Title Selection Fixture").unwrap();
+        city.save(&path).unwrap();
+
+        let selected = AppCommand::OpenTitleDialogPath(path.clone());
+        let mut queue = std::collections::VecDeque::from([selected]);
+        let selected = take_title_open_command(&mut queue).expect("picker result command");
+        let prepared = prepare_title_city_open(selected, EngineFidelity::Mac68k).unwrap();
+
+        assert_eq!(
+            prepared,
+            TitleCityOpenPreparation::Ready(AppCommand::OpenTitleDialogPath(path.clone()))
+        );
+        assert!(queue.is_empty());
+        let _ = std::fs::remove_file(path);
     }
 }

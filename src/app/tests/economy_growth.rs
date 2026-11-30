@@ -12740,10 +12740,10 @@ fn pe_budget_month_history_slots_match_fun_004734a0() {
 }
 
 #[test]
-fn mac_budget_month_history_slots_match_native_row_book() {
-    assert_eq!(mac_budget_month_history_fields(0), (3, 15));
-    assert_eq!(mac_budget_month_history_fields(2), (5, 17));
-    assert_eq!(mac_budget_month_history_fields(11), (14, 26));
+fn mac_budget_month_history_slots_match_serialized_misc_pairs() {
+    assert_eq!(mac_budget_month_history_fields(0), (3, 4));
+    assert_eq!(mac_budget_month_history_fields(2), (7, 8));
+    assert_eq!(mac_budget_month_history_fields(11), (25, 26));
 }
 
 #[test]

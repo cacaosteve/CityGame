@@ -11812,12 +11812,12 @@ fn mac_january_budget_keeps_saved_tax_bases_and_refreshes_bond_count() {
             .city
             .budget_misc_u32_values(tax, BUDGET_SERVICE_MISC_STRIDE);
         assert_eq!(&tax_values[..4], &[4_380, 5, 21_900, 4_380]);
-        assert_eq!(tax_values[15], 5, "January tax funding snapshot");
+        assert_eq!(tax_values[4], 5, "January tax funding snapshot");
         let bond_values = state
             .city
             .budget_misc_u32_values(bonds, BUDGET_SERVICE_MISC_STRIDE);
         assert_eq!(&bond_values[..4], &[2, 4, 4, 1]);
-        assert_eq!(bond_values[15], 4, "January bond funding snapshot");
+        assert_eq!(bond_values[4], 4, "January bond funding snapshot");
         let mayor = state.city.microsim_at(18).unwrap();
         assert_eq!(
             (mayor.stat0, mayor.stat1, mayor.stat2, mayor.stat3),
@@ -11899,14 +11899,14 @@ fn mac_rail_upkeep_first_enters_history_after_the_current_rebuild() {
         let february = state
             .city
             .budget_misc_u32_values(row, BUDGET_SERVICE_MISC_STRIDE);
-        assert_eq!((february[4], february[16]), (0, 100));
+        assert_eq!((february[5], february[6]), (0, 100));
 
         state.sim_calendar_day0_budget_and_date_at(1900, 3, 0);
         assert_eq!(state.city.budget_misc_u32_values(row, 3), [2, 100, 200]);
         let march = state
             .city
             .budget_misc_u32_values(row, BUDGET_SERVICE_MISC_STRIDE);
-        assert_eq!((march[5], march[17]), (2, 100));
+        assert_eq!((march[7], march[8]), (2, 100));
     }
 }
 

@@ -126,12 +126,12 @@ pub(in crate::app) fn mac_budget_month_snapshot_and_accrue(city: &mut City, mont
     }
 }
 
-/// Mac CODE 4 keeps the twelve monthly current-cost values together, followed
-/// by the twelve monthly funding values. The PE row book interleaves each
-/// month’s pair, so the shared PE slot helper cannot be used for Mac saves.
+/// Mac MISC serializes each monthly current/funding pair consecutively after
+/// the row's three live values. The live Quadra document uses separate current
+/// and funding blocks, but CityGame retains the serialized MISC row directly.
 pub(in crate::app) fn mac_budget_month_history_fields(month_index: usize) -> (usize, usize) {
     let month_index = month_index.min(11);
-    (3 + month_index, 15 + month_index)
+    (3 + 2 * month_index, 4 + 2 * month_index)
 }
 
 /// CODE 8 export 237 entry publishes the six-counter sum and scalar with

@@ -12978,7 +12978,12 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     let values = state
         .city
         .budget_misc_u32_values(police, BUDGET_SERVICE_MISC_STRIDE);
-    assert_eq!(values[4], 95, "January snapshots the edited funding");
+    let (_, january_funding_field) = mac_budget_month_history_fields(0);
+    assert_eq!(
+        values[january_funding_field],
+        95,
+        "January snapshots the edited funding"
+    );
 
     let save_path = std::env::temp_dir().join(format!(
         "citygame-mac-edited-auto-budget-{}.city",
@@ -12994,7 +12999,9 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     let reloaded_police = budget_service_misc_offset_for_city(&reloaded, 0, 0)
         .expect("reloaded Mac Police budget row");
     assert_eq!(
-        reloaded.budget_misc_u32_values(reloaded_police, BUDGET_SERVICE_MISC_STRIDE)[4],
+        reloaded
+            .budget_misc_u32_values(reloaded_police, BUDGET_SERVICE_MISC_STRIDE)
+            [january_funding_field],
         95,
         "January funding history survives Mac save/reload"
     );

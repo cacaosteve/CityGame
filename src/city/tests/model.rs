@@ -1770,6 +1770,27 @@ fn mac_national_event_preserves_native_draw_and_story_order() {
 }
 
 #[test]
+fn mac_national_economy_queues_tax_stories_from_the_event() {
+    let mut city = City::new_blank("/tmp/mac-national-story-queue.sc2", "National").unwrap();
+    city.kind = CityFileKind::MacCity;
+    city.pe_dw_national_population = 4_999_999;
+    city.pe_dw_national_value = 2_650_000;
+    city.pe_w_national_tax = 3;
+    city.pe_w_national_trend = 1;
+
+    // This real Toolbox stream selects the event, raises tax to four, then
+    // lowers it back to three at prosperity 53. The later equal-priority
+    // story is inserted before the earlier one by CODE 7 export 234.
+    let mut rng = crate::mac_random::MacToolboxRng::new(232);
+    city.advance_mac_national_economy_month(&mut rng);
+
+    assert_eq!(city.pe_w_national_tax, 3);
+    assert_eq!(city.pe_w_national_trend, 1);
+    assert_eq!(city.mac_story_record(0)[..3], [10, 200, 3]);
+    assert_eq!(city.mac_story_record(1)[..3], [9, 200, 4]);
+}
+
+#[test]
 fn mac_national_prosperity_multiplies_before_dividing() {
     assert_eq!(mac_national_prosperity(2_650_000, 4_999_999), Some(53));
     assert_eq!(pe_national_prosperity(2_650_000, 4_999_999), 52);

@@ -488,6 +488,9 @@ impl City {
                 misc_word_to_saved_dword(event.trend, self.kind),
             );
         }
+        for (selector, parameter) in event.stories {
+            self.queue_mac_newspaper_story(selector, parameter as u8);
+        }
     }
 
     pub(super) fn advance_mac_national_metric_drift_month(&mut self) {

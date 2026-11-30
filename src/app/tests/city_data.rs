@@ -3868,6 +3868,25 @@ fn test_fnv1a64(bytes: &[u8]) -> u64 {
     })
 }
 
+fn win95_document_tick_word_from_manifest(manifest: &serde_json::Value) -> Option<i16> {
+    manifest
+        .get("document_tick_word")
+        .and_then(serde_json::Value::as_i64)
+        .map(|word| i16::try_from(word).expect("document TickCount word must fit a signed WORD"))
+}
+
+#[test]
+fn win95_bayview_manifest_document_tick_word_preserves_signed_low_word() {
+    let positive = serde_json::json!({ "document_tick_word": 6943 });
+    assert_eq!(
+        win95_document_tick_word_from_manifest(&positive),
+        Some(6943)
+    );
+
+    let negative = serde_json::json!({ "document_tick_word": -1 });
+    assert_eq!(win95_document_tick_word_from_manifest(&negative), Some(-1));
+}
+
 /// Reaches the annual Statue interval through CityGame's regular Cheetah frame
 /// scheduler, including timed actor ticks. It starts at a captured post-open
 /// boundary and is not an unseeded launch-to-year replay.
@@ -3906,7 +3925,9 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
             .expect("load Win95 DATA_USA archive for newspaper paint"),
         ));
     }
-    if let Ok(tick) = std::env::var("CITYGAME_WIN95_DOCUMENT_TICK_WORD") {
+    if let Some(tick) = win95_document_tick_word_from_manifest(&opened) {
+        state.pe_document_tick_word = Some(tick);
+    } else if let Ok(tick) = std::env::var("CITYGAME_WIN95_DOCUMENT_TICK_WORD") {
         state.pe_document_tick_word = Some(tick.parse().expect("parse document TickCount word"));
     }
     if state.city_info_dialog

@@ -1788,6 +1788,17 @@ fn mac_national_economy_queues_tax_stories_from_the_event() {
     assert_eq!(city.pe_w_national_trend, 1);
     assert_eq!(city.mac_story_record(0)[..3], [10, 200, 3]);
     assert_eq!(city.mac_story_record(1)[..3], [9, 200, 4]);
+
+    let save_path = std::env::temp_dir().join(format!(
+        "mac-national-story-queue-{}.city",
+        std::process::id()
+    ));
+    city.save(&save_path).unwrap();
+    let reloaded = City::load(&save_path).unwrap();
+    std::fs::remove_file(save_path).unwrap();
+    assert_eq!(reloaded.kind, CityFileKind::MacCity);
+    assert_eq!(reloaded.mac_story_record(0)[..3], [10, 200, 3]);
+    assert_eq!(reloaded.mac_story_record(1)[..3], [9, 200, 4]);
 }
 
 #[test]

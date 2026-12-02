@@ -6541,6 +6541,80 @@ fn win95_captured_clocks_new_city_generation_matches_native_planes() {
 }
 
 #[test]
+#[ignore = "requires private Win95 live-capture files and original bootstrap city"]
+fn win95_captured_clocks_new_city_generation_matches_native_crt_at_worker_return() {
+    let capture = std::path::PathBuf::from(
+        std::env::var_os("CITYGAME_WIN95_CAPTURE_DIR")
+            .expect("CITYGAME_WIN95_CAPTURE_DIR must point to the private live capture"),
+    );
+    let bootstrap = std::path::PathBuf::from(
+        std::env::var_os("CITYGAME_WIN95_BOOTSTRAP_CITY")
+            .expect("CITYGAME_WIN95_BOOTSTRAP_CITY must point to an original bootstrap city"),
+    );
+    // The native probe records these CRT values at FUN_00410950 return. Build
+    // the production title setup only through apply_new_city_start_flow so the
+    // later neighbor-rank reseed and newspaper UI cannot obscure that boundary.
+    for (snapshot, view_tick, document_tick, expected_crt, expected_game_lcg) in [
+        (
+            "newcity-generated",
+            0x9478_u64,
+            0x11970_u64,
+            3_060_508_189,
+            2_661_696_527,
+        ),
+        (
+            "generator-result",
+            0x33ccf_u64,
+            0x3eb09_u64,
+            883_620_328,
+            3_083_102_840,
+        ),
+    ] {
+        let native_manifest: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(capture.join(snapshot).join("manifest.json")).unwrap(),
+        )
+        .unwrap();
+        let native_crt = native_manifest["crt_tls_candidates"][0]["holdrand"]
+            .as_u64()
+            .unwrap() as u32;
+        let native_game_lcg = native_manifest["game_lcg_raw"].as_u64().unwrap() as u32;
+        assert_eq!(native_crt, expected_crt, "{snapshot} capture CRT");
+        assert_eq!(
+            native_game_lcg, expected_game_lcg,
+            "{snapshot} capture game LCG"
+        );
+        let (lfsr, game_rand) =
+            super::super::runtime::win95_view_randoms_from_tick_source(|| view_tick);
+        let (_, crt, tables) =
+            super::super::runtime::win95_document_randoms_from_tick_source(|| document_tick);
+        let mut state = ViewerState::load_default_from_path_with_process_rng(
+            bootstrap.clone(),
+            Some(crt),
+            Some(game_rand),
+            Some(lfsr),
+            Some(tables),
+        )
+        .unwrap();
+        assert!(state.engine_fidelity.uses_win95());
+        state
+            .new_city_with_setup(Some(20_000), Some(1900), Some(1), true)
+            .unwrap();
+        state.city.name = "New City".into();
+        state
+            .city
+            .pe_initialize_new_city_neighbors_40e250(&mut state.pe_process_crt);
+        state.apply_new_city_start_flow(title_screen::NewCityStartFlow::GenerateAndPlay, 0);
+
+        assert_eq!(state.pe_process_crt.seed(), expected_crt, "{snapshot} CRT");
+        assert_eq!(
+            state.pe_process_game_rand.state(),
+            expected_game_lcg,
+            "{snapshot} game LCG"
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires private Win95 native generated-city capture"]
 fn win95_native_generated_city_survives_citygame_save_reload() {
     let capture = std::path::PathBuf::from(

@@ -5275,6 +5275,90 @@ fn mac_r20_flint_title_and_city_open_rng_match_first_calendar_boundary() {
 }
 
 #[test]
+#[ignore = "requires the private R20 Flint city and full startup/open RNG trace"]
+fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
+    use std::path::PathBuf;
+
+    let city_path = PathBuf::from(
+        std::env::var_os("CITYGAME_MAC_R20_FLINT_CITY")
+            .expect("CITYGAME_MAC_R20_FLINT_CITY must point to the original Flint.city"),
+    );
+    let trace_root = PathBuf::from(
+        std::env::var_os("CITYGAME_MAC_R20_FLINT_TRACE_DIR")
+            .expect("CITYGAME_MAC_R20_FLINT_TRACE_DIR must point to the R20 capture"),
+    );
+    let clock = std::fs::read_to_string(trace_root.join("gdb-clock.csv"))
+        .expect("read captured R20 startup and city-loop clocks");
+    let row = |site: &str| -> (u32, (u32, u32, u16)) {
+        let fields = clock
+            .lines()
+            .skip(1)
+            .map(|line| line.split(',').collect::<Vec<_>>())
+            .find(|fields| fields.get(1).copied() == Some(site))
+            .unwrap_or_else(|| panic!("missing R20 clock site {site}"));
+        (
+            fields[2].parse().expect("captured TickCount"),
+            (
+                u32::from_str_radix(fields[6], 16).expect("QuickDraw seed"),
+                u32::from_str_radix(fields[7], 16).expect("game LCG state"),
+                u16::from_str_radix(fields[8], 16).expect("app LFSR state"),
+            ),
+        )
+    };
+    let (app_seed_tick, _) = row("CODE15.app_lfsr_seed_gateway");
+    let (game_seed_tick, _) = row("CODE15.game_lcg_seed_gateway");
+    let (quickdraw_seed_tick, _) = row("CODE15.quickdraw_seed_gateway");
+    let (title_tick, _) = row("relocated_0049cee4");
+    let (city_loop_tick, native_rng) = row("CODE2.calendar_start");
+
+    let mut startup_ticks = [app_seed_tick, game_seed_tick, quickdraw_seed_tick].into_iter();
+    let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
+        startup_ticks
+            .next()
+            .expect("captured CODE 15 startup TickCount")
+    });
+    startup.initialize_newspaper(title_tick);
+    startup.initialize_palette(|| title_tick);
+
+    let mut state = test_state(City::new_blank("/tmp/mac-r20-title-open-rng.sc2", "Blank").unwrap());
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    startup.install(&mut state);
+    let selected_command = crate::app::AppCommand::OpenTitleDialogPath(city_path.into());
+    let prepared = crate::app::title_flow::prepare_title_city_open(
+        selected_command,
+        EngineFidelity::Mac68k,
+    )
+    .expect("captured title-picker city passes the production preflight");
+    let crate::app::title_flow::TitleCityOpenPreparation::Ready(selected_command) = prepared else {
+        panic!("native Flint save does not need classic CTY conversion");
+    };
+    let mut music_ticks = [city_loop_tick, city_loop_tick].into_iter();
+    crate::app::runtime::open_city_document_for_command(
+        &mut state,
+        &selected_command,
+        false,
+        (640, 480),
+        1.0,
+        |state| {
+            state.mac_music_callback(
+                music_ticks.next().expect("captured R20 title/open music callback TickCount"),
+                true,
+            );
+        },
+        |_| {},
+    )
+    .expect("production title command opens the selected Flint city");
+    assert_eq!(music_ticks.next(), None, "title open consumes two callbacks");
+
+    let actual_rng = (
+        state.mac_process_rng.seed(),
+        state.mac_game_rng.state(),
+        state.mac_app_lfsr.state(),
+    );
+    assert_eq!(actual_rng, native_rng, "R20 RNG at the first city-loop entry");
+}
+
+#[test]
 #[ignore = "requires the private R20 Flint city and CODE 2 TickCount/EventRecord traces"]
 fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     use std::io::{BufRead, BufReader, Write};

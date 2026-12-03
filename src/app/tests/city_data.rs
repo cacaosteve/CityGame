@@ -19,11 +19,9 @@ fn win95_sampled_paused_cycles_then_pending_calendar() {
     assert_eq!(observations[0]["cycle_after"], 1);
     assert_eq!(observations.last().unwrap()["cycle_after"], 6);
     assert_eq!(observations.last().unwrap()["speed"], 2);
-    assert!(
-        observations[..observations.len() - 1]
-            .iter()
-            .all(|row| row["speed"] == 1)
-    );
+    assert!(observations[..observations.len() - 1]
+        .iter()
+        .all(|row| row["speed"] == 1));
     let mut cycle = 1_u64;
     let mut transitions = 0;
     for row in &observations[1..] {
@@ -57,8 +55,8 @@ fn win95_sampled_paused_cycles_then_pending_calendar() {
     // observed cycle transition as an exact 200 ms delivery. The capture
     // brackets state reads; it does not record the native WM_TIMER messages.
     for pair in observations.windows(2) {
-        let elapsed_ns = pair[1]["start_ns"].as_u64().unwrap()
-            - pair[0]["start_ns"].as_u64().unwrap();
+        let elapsed_ns =
+            pair[1]["start_ns"].as_u64().unwrap() - pair[0]["start_ns"].as_u64().unwrap();
         assert_eq!(
             state
                 .advance_frame_simulation(Duration::from_nanos(elapsed_ns))
@@ -3906,7 +3904,10 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
         "f7a51b6244328bddcc85c2db4d205716b504eb9b6cc51b2f1556adaece96e5bb"
     );
     assert_eq!(
-        format!("{:x}", sha2::Sha256::digest(std::fs::read(&city_path).unwrap())),
+        format!(
+            "{:x}",
+            sha2::Sha256::digest(std::fs::read(&city_path).unwrap())
+        ),
         "b2730e4fc6c8577d529d33ce75dd6d57c6217fb6b7e6442c870d13d127fd4678"
     );
     assert_eq!(opened["city_days"], 41_661);
@@ -3930,9 +3931,7 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
     } else if let Ok(tick) = std::env::var("CITYGAME_WIN95_DOCUMENT_TICK_WORD") {
         state.pe_document_tick_word = Some(tick.parse().expect("parse document TickCount word"));
     }
-    if state.city_info_dialog
-        == Some(CityInfoDialog::Newspaper(NewspaperEdition::Subscription))
-    {
+    if state.city_info_dialog == Some(CityInfoDialog::Newspaper(NewspaperEdition::Subscription)) {
         state.close_city_info_dialog();
     }
     assert_eq!(state.city.city_age_days(), Some(41_661));
@@ -4022,10 +4021,7 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
         let lfsr_after_scheduler = state.pe_process_lfsr.state();
         let crt_after_scheduler = state.pe_process_crt.seed();
         let game_after_scheduler = state.pe_process_game_rand.state();
-        if matches!(
-            state.city_info_dialog,
-            Some(CityInfoDialog::Newspaper(_))
-        ) {
+        if matches!(state.city_info_dialog, Some(CityInfoDialog::Newspaper(_))) {
             // Match the actual presentation entrypoint: native PE newspaper
             // workers run on first paint, not merely when the modal opens.
             state.prepare_pe_newspaper_first_paint();
@@ -4190,18 +4186,9 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
         let native_row = (
             native_after_xmic[offset],
             native_after_xmic[offset + 1],
-            u16::from_le_bytes([
-                native_after_xmic[offset + 2],
-                native_after_xmic[offset + 3],
-            ]),
-            u16::from_le_bytes([
-                native_after_xmic[offset + 4],
-                native_after_xmic[offset + 5],
-            ]),
-            u16::from_le_bytes([
-                native_after_xmic[offset + 6],
-                native_after_xmic[offset + 7],
-            ]),
+            u16::from_le_bytes([native_after_xmic[offset + 2], native_after_xmic[offset + 3]]),
+            u16::from_le_bytes([native_after_xmic[offset + 4], native_after_xmic[offset + 5]]),
+            u16::from_le_bytes([native_after_xmic[offset + 6], native_after_xmic[offset + 7]]),
         );
         println!(
             "Bayview day41788 XMIC slot={slot} CityGame=({}, {}, {}, {}, {}) native={native_row:?}",
@@ -4213,7 +4200,10 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
     let offset = statue_slot * 8;
     let native_after_xthg = std::fs::read(capture.join("day41788/xthg-records.bin")).unwrap();
     let citygame_after_xthg = crate::win95_overlay::encode_xthg_records(
-        state.city.traffic_overlays().expect("Bayview XTHG after Cheetah run"),
+        state
+            .city
+            .traffic_overlays()
+            .expect("Bayview XTHG after Cheetah run"),
     )
     .unwrap();
     let actor_slots_differ: Vec<usize> = (0..40)
@@ -4246,7 +4236,10 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
     );
     let native_stat2 =
         u16::from_le_bytes([native_after_xmic[offset + 4], native_after_xmic[offset + 5]]);
-    assert_eq!(actual.stat2, 5, "current CityGame Cheetah checkpoint result");
+    assert_eq!(
+        actual.stat2, 5,
+        "current CityGame Cheetah checkpoint result"
+    );
     assert_eq!(native_stat2, 32, "native post-boundary Statue result");
     assert_ne!(
         actual.stat2, native_stat2,
@@ -4280,7 +4273,10 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
 fn win95_bayview_single_things_pass_matches_native_actor_and_rng_endpoint() {
     let city_path = PathBuf::from(std::env::var_os("CITYGAME_WIN95_BAYVIEW_CITY").unwrap());
     assert_eq!(
-        format!("{:x}", sha2::Sha256::digest(std::fs::read(&city_path).unwrap())),
+        format!(
+            "{:x}",
+            sha2::Sha256::digest(std::fs::read(&city_path).unwrap())
+        ),
         "b2730e4fc6c8577d529d33ce75dd6d57c6217fb6b7e6442c870d13d127fd4678"
     );
     let mut state = test_state(City::new_blank("unused.sc2", "Bootstrap").unwrap());
@@ -5320,15 +5316,14 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
     startup.initialize_newspaper(title_tick);
     startup.initialize_palette(|| title_tick);
 
-    let mut state = test_state(City::new_blank("/tmp/mac-r20-title-open-rng.sc2", "Blank").unwrap());
+    let mut state =
+        test_state(City::new_blank("/tmp/mac-r20-title-open-rng.sc2", "Blank").unwrap());
     state.engine_fidelity = EngineFidelity::Mac68k;
     startup.install(&mut state);
     let selected_command = crate::app::AppCommand::OpenTitleDialogPath(city_path.into());
-    let prepared = crate::app::title_flow::prepare_title_city_open(
-        selected_command,
-        EngineFidelity::Mac68k,
-    )
-    .expect("captured title-picker city passes the production preflight");
+    let prepared =
+        crate::app::title_flow::prepare_title_city_open(selected_command, EngineFidelity::Mac68k)
+            .expect("captured title-picker city passes the production preflight");
     let crate::app::title_flow::TitleCityOpenPreparation::Ready(selected_command) = prepared else {
         panic!("native Flint save does not need classic CTY conversion");
     };
@@ -5341,21 +5336,30 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
         1.0,
         |state| {
             state.mac_music_callback(
-                music_ticks.next().expect("captured R20 title/open music callback TickCount"),
+                music_ticks
+                    .next()
+                    .expect("captured R20 title/open music callback TickCount"),
                 true,
             );
         },
         |_| {},
     )
     .expect("production title command opens the selected Flint city");
-    assert_eq!(music_ticks.next(), None, "title open consumes two callbacks");
+    assert_eq!(
+        music_ticks.next(),
+        None,
+        "title open consumes two callbacks"
+    );
 
     let actual_rng = (
         state.mac_process_rng.seed(),
         state.mac_game_rng.state(),
         state.mac_app_lfsr.state(),
     );
-    assert_eq!(actual_rng, native_rng, "R20 RNG at the first city-loop entry");
+    assert_eq!(
+        actual_rng, native_rng,
+        "R20 RNG at the first city-loop entry"
+    );
 }
 
 #[test]
@@ -5375,10 +5379,46 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         std::env::var_os("CITYGAME_MAC_R20_FLINT_CODE3_CAPTURE_DIR")
             .expect("CITYGAME_MAC_R20_FLINT_CODE3_CAPTURE_DIR must point to R20 CODE 3 fixtures"),
     );
+    let route_capture_only = std::env::var_os("CITYGAME_MAC_R20_FLINT_ROUTE_CAPTURE_ONLY")
+        .is_some_and(|value| value == "1");
+    let native_open = if route_capture_only {
+        let clock = std::fs::read_to_string(trace_root.join("gdb-clock.csv"))
+            .expect("read native R20 startup and city-loop boundaries");
+        let native_row = |site: &str| {
+            let fields = clock
+                .lines()
+                .skip(1)
+                .map(|line| line.split(',').collect::<Vec<_>>())
+                .find(|fields| fields.get(1).copied() == Some(site))
+                .unwrap_or_else(|| panic!("missing native R20 clock site {site}"));
+            (
+                fields[2].parse::<u32>().expect("native TickCount"),
+                (
+                    u32::from_str_radix(fields[6], 16).expect("native QuickDraw seed"),
+                    u32::from_str_radix(fields[7], 16).expect("native game LCG"),
+                    u16::from_str_radix(fields[8], 16).expect("native app LFSR"),
+                ),
+            )
+        };
+        let (app_seed_tick, _) = native_row("CODE15.app_lfsr_seed_gateway");
+        let (game_seed_tick, _) = native_row("CODE15.game_lcg_seed_gateway");
+        let (quickdraw_seed_tick, _) = native_row("CODE15.quickdraw_seed_gateway");
+        let (title_tick, _) = native_row("relocated_0049cee4");
+        let (city_loop_tick, city_loop_rng) = native_row("CODE2.calendar_start");
+        Some((
+            [app_seed_tick, game_seed_tick, quickdraw_seed_tick],
+            title_tick,
+            city_loop_tick,
+            city_loop_rng,
+        ))
+    } else {
+        None
+    };
+    let replay_start_tick = native_open.map_or(3_571, |(_, _, tick, _)| tick);
     let replay_end_tick = std::env::var("CITYGAME_MAC_R20_FLINT_REPLAY_END_TICK")
         .ok()
         .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(5751);
+        .unwrap_or(if route_capture_only { 53_705 } else { 5_751 });
     let capture_u32 = |name: &str, relative: usize| {
         let ram = std::fs::read(code3_root.join(name)).expect("R20 native RAM boundary");
         let a5 = u32::from_be_bytes(ram[0x904..0x908].try_into().unwrap()) as usize;
@@ -5406,27 +5446,82 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let native_return_age = capture_u32("code3-export162-return-age22500-tick5746.ram", 0xefa4);
     let native_return_funds =
         capture_u32("code3-export162-return-age22500-tick5746.ram", 0xefac) as i32;
-    let mut ticks = [3163, 3165, 3165].into_iter();
-    let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
-        ticks.next().expect("captured CODE 15 startup TickCount")
-    });
-    startup.initialize_newspaper(3173);
-
     let mut state =
         test_state(City::new_blank("/tmp/mac-r20-flint-calendar.sc2", "Blank").unwrap());
     state.engine_fidelity = EngineFidelity::Mac68k;
-    startup.install(&mut state);
-    state.load_city(&city_path, (640, 480), 1.0).unwrap();
+    if let Some((startup_ticks, title_tick, city_loop_tick, native_rng)) = native_open {
+        let mut startup_ticks = startup_ticks.into_iter();
+        let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
+            startup_ticks
+                .next()
+                .expect("captured CODE 15 startup TickCount")
+        });
+        startup.initialize_newspaper(title_tick);
+        startup.initialize_palette(|| title_tick);
+        startup.install(&mut state);
+        let selected_command =
+            crate::app::AppCommand::OpenTitleDialogPath(city_path.clone().into());
+        let prepared = crate::app::title_flow::prepare_title_city_open(
+            selected_command,
+            EngineFidelity::Mac68k,
+        )
+        .expect("native Flint save passes production title-open preflight");
+        let crate::app::title_flow::TitleCityOpenPreparation::Ready(selected_command) = prepared
+        else {
+            panic!("native Flint save does not need classic CTY conversion");
+        };
+        let mut music_ticks = [city_loop_tick, city_loop_tick].into_iter();
+        crate::app::runtime::open_city_document_for_command(
+            &mut state,
+            &selected_command,
+            false,
+            (640, 480),
+            1.0,
+            |state| {
+                state.mac_music_callback(
+                    music_ticks
+                        .next()
+                        .expect("captured title/open music TickCount"),
+                    true,
+                );
+            },
+            |_| {},
+        )
+        .expect("production title command opens the selected Flint city");
+        assert_eq!(music_ticks.next(), None, "city open consumes two callbacks");
+        assert_eq!(
+            (
+                state.mac_process_rng.seed(),
+                state.mac_game_rng.state(),
+                state.mac_app_lfsr.state()
+            ),
+            native_rng,
+            "native first city-loop RNG"
+        );
+    } else {
+        let mut ticks = [3163, 3165, 3165].into_iter();
+        let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
+            ticks.next().expect("captured CODE 15 startup TickCount")
+        });
+        startup.initialize_newspaper(3173);
+        startup.install(&mut state);
+        state.load_city(&city_path, (640, 480), 1.0).unwrap();
+        state.mac_music_callback(3565, true);
+        state.mac_music_callback(3571, true);
+    }
     assert_eq!(
-        state.city.mac_state_misc_u32_at(0x0ff0).map(|value| value as u8),
+        state
+            .city
+            .mac_state_misc_u32_at(0x0ff0)
+            .map(|value| value as u8),
         Some(0),
         "R20 Flint source save has native Auto-Budget disabled"
     );
-    state.mac_music_callback(3565, true);
-    state.mac_music_callback(3571, true);
-    assert_eq!(state.mac_process_rng.seed(), 0x17fc_b8f5);
-    assert_eq!(state.mac_game_rng.state(), 0x398a_31a0);
-    assert_eq!(state.mac_app_lfsr.state(), 0x0c5b);
+    if !route_capture_only {
+        assert_eq!(state.mac_process_rng.seed(), 0x17fc_b8f5);
+        assert_eq!(state.mac_game_rng.state(), 0x398a_31a0);
+        assert_eq!(state.mac_app_lfsr.state(), 0x0c5b);
+    }
     eprintln!(
         "R20 CityGame open date={:?} speed={:?}",
         state.game_clock,
@@ -5438,7 +5533,9 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     // calendar sample sites at equal ticks; it never uses native worker
     // entries or outcomes. CityGame's own deadlines gate the dispatches and
     // CityGame generates the random draws.
-    state.mac_loop_scheduler.start_captured_clock(3571);
+    state
+        .mac_loop_scheduler
+        .start_captured_clock(replay_start_tick);
     let mut phase_rng_trace = std::fs::File::create("/tmp/r20-citygame-phase-rng.csv")
         .expect("create R20 CityGame phase RNG trace");
     writeln!(
@@ -5476,13 +5573,13 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         ) else {
             continue;
         };
-        if matches!(what, 1 | 2) && (3571..=replay_end_tick).contains(&when) {
+        if matches!(what, 1 | 2) && (replay_start_tick..=replay_end_tick).contains(&when) {
             input_events.push((when, what, h, v));
         }
     }
     input_events.sort_by_key(|event| event.0);
     let mut next_input = 0;
-    let mut last_frame_tick = 3571_u32;
+    let mut last_frame_tick = replay_start_tick;
     let mut calendar_ticks = Vec::new();
     let mut actor_check_ticks = Vec::new();
     let mut native_calendar_refresh_ticks = std::collections::HashMap::new();
@@ -5505,7 +5602,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         let Ok(tick) = fields[2].parse::<u32>() else {
             continue;
         };
-        if !(3571..=replay_end_tick).contains(&tick) {
+        if !(replay_start_tick..=replay_end_tick).contains(&tick) {
             continue;
         }
         match fields[1] {
@@ -5552,6 +5649,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         }
     }
     let mut pointer_down = false;
+    let mut speed_menu_down = false;
     let mut poll_count = 0_u32;
     let cgms_map_and_traffic_end = 20 + 9 * 128 * 128 + 2 * 128 * 128 + 128 * 128;
     let cgms_xthg_start = cgms_map_and_traffic_end + 1200 * 4;
@@ -5580,21 +5678,18 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     replay_ticks.extend(input_events.iter().map(|event| event.0));
     replay_ticks.sort_unstable();
     replay_ticks.dedup();
-    let replay_last_tick = replay_ticks.last().copied().unwrap_or(3571);
+    let replay_last_tick = replay_ticks.last().copied().unwrap_or(replay_start_tick);
     let calendar_ticks: std::collections::HashSet<_> = calendar_ticks.into_iter().collect();
     let actor_check_ticks: std::collections::HashSet<_> = actor_check_ticks.into_iter().collect();
-    let event_ticks: std::collections::HashSet<_> =
-        input_events.iter().map(|event| event.0).collect();
     let diagnostic_calendar_first_tick = std::env::var("CITYGAME_MAC_R20_CALENDAR_FIRST_TICK")
         .ok()
         .and_then(|value| value.parse::<u32>().ok());
     let use_captured_sample_order = std::env::var_os("CITYGAME_MAC_R20_CAPTURED_SAMPLE_ORDER")
         .is_some_and(|value| value == "1");
-    let refresh_calendar_from_native_sample_b = std::env::var_os(
-        "CITYGAME_MAC_R20_CALENDAR_REFRESH_FROM_NATIVE_SAMPLE_B",
-    )
-    .is_some_and(|value| value == "1");
-    if refresh_calendar_from_native_sample_b {
+    let refresh_calendar_from_native_sample_b =
+        std::env::var_os("CITYGAME_MAC_R20_CALENDAR_REFRESH_FROM_NATIVE_SAMPLE_B")
+            .is_some_and(|value| value == "1");
+    if refresh_calendar_from_native_sample_b && !route_capture_only {
         assert_eq!(
             native_calendar_refresh_ticks.get(&4_284),
             Some(&4_285),
@@ -5604,18 +5699,26 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let boundary_snapshot_age = std::env::var("CITYGAME_MAC_R20_SNAPSHOT_AGE")
         .ok()
         .and_then(|value| value.parse::<u32>().ok());
-    let boundary_snapshot_dir = std::env::var_os("CITYGAME_MAC_R20_SNAPSHOT_DIR")
-        .map(PathBuf::from);
+    let boundary_snapshot_tick = std::env::var("CITYGAME_MAC_R20_SNAPSHOT_TICK")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok());
+    let boundary_snapshot_dir =
+        std::env::var_os("CITYGAME_MAC_R20_SNAPSHOT_DIR").map(PathBuf::from);
     let route_trace_output =
         std::env::var_os("CITYGAME_MAC_R20_ROUTE_TRACE_OUTPUT").map(PathBuf::from);
+    let route_capture_age = std::env::var("CITYGAME_MAC_R20_ROUTE_CAPTURE_AGE")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(22_602);
     let route_root_cost_override = std::env::var("CITYGAME_MAC_R20_ROUTE_ROOT_COST_BYTE")
         .ok()
         .and_then(|value| u8::from_str_radix(value.trim_start_matches("0x"), 16).ok());
     let route_root_cost_sequence = std::env::var_os("CITYGAME_MAC_R20_ROUTE_ROOT_COST_SEQUENCE")
         .map(PathBuf::from)
         .map(|path| {
-            let contents = std::fs::read_to_string(&path)
-                .unwrap_or_else(|error| panic!("read native R20 root-byte sequence {path:?}: {error}"));
+            let contents = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+                panic!("read native R20 root-byte sequence {path:?}: {error}")
+            });
             let mut lines = contents.lines();
             let header = lines.next().expect("native route trace has a header");
             let root_byte_column = header
@@ -5628,16 +5731,21 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     if fields.first().copied() != Some("route-entry") {
                         return None;
                     }
-                    Some(u8::from_str_radix(
-                        fields
-                            .get(root_byte_column)
-                            .expect("route entry has a root byte"),
-                        16,
+                    Some(
+                        u8::from_str_radix(
+                            fields
+                                .get(root_byte_column)
+                                .expect("route entry has a root byte"),
+                            16,
+                        )
+                        .expect("route root byte is hexadecimal"),
                     )
-                    .expect("route root byte is hexadecimal"))
                 })
                 .collect();
-            assert!(!sequence.is_empty(), "native route trace has no route entries");
+            assert!(
+                !sequence.is_empty(),
+                "native route trace has no route entries"
+            );
             sequence
         });
     let expected_route_qd = std::env::var("CITYGAME_MAC_R20_ROUTE_EXPECTED_QD")
@@ -5654,11 +5762,15 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let capture_boundary_snapshot = |state: &super::super::ViewerState,
                                      tick: u32,
                                      boundary: &str| {
-        let Some((age, dir)) = boundary_snapshot_age.zip(boundary_snapshot_dir.as_ref()) else {
+        let Some(dir) = boundary_snapshot_dir.as_ref() else {
             return;
         };
         let city_age = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
-        let stem = format!("age{age}-tick{tick}-{boundary}-cityage{city_age}");
+        if boundary_snapshot_age.is_none() && boundary_snapshot_tick != Some(tick) {
+            return;
+        }
+        let label_age = boundary_snapshot_age.unwrap_or(city_age);
+        let stem = format!("age{label_age}-tick{tick}-{boundary}-cityage{city_age}");
         let cgms = crate::city::cgms_v4_from_city_for_test(&state.city).unwrap();
         let cgms_path = dir.join(format!("{stem}.cgms"));
         std::fs::write(&cgms_path, cgms).expect("write R20 boundary CGMS");
@@ -5782,6 +5894,26 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 ticks_duration(tick.wrapping_sub(last_frame_tick)),
                 || ticks_duration(refresh_tick.wrapping_sub(tick)),
             );
+            if route_capture_only && tick == 15_254 {
+                eprintln!(
+                    "R20 post-budget actor tick={tick} scheduler_tick={} wait={actor_wait_ticks} app_mode={:?} modal={:?} military_base={} phase21_continuation={} jan_pending={} jan_open_pending={} fiscal_notice={} mode={} speed={:?} pending_action={} timers={:?} qd={:08x} game={:08x} app={:04x}",
+                    state.mac_loop_scheduler.current_tick(),
+                    state.mode,
+                    state.city_info_dialog,
+                    state.military_base_dialog.is_some(),
+                    state.mac_loop_scheduler.mac_phase21_event_continuation.is_some(),
+                    state.mac_loop_scheduler.january_budget_review_pending,
+                    state.mac_loop_scheduler.january_budget_review_open_pending,
+                    state.mac_loop_scheduler.fiscal_notice.is_some(),
+                    state.city.mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET).unwrap_or(0),
+                    state.traffic.speed(),
+                    state.city.mac_pending_action(),
+                    state.mac_loop_scheduler.actor_timer_diagnostics(),
+                    state.mac_process_rng.seed(),
+                    state.mac_game_rng.state(),
+                    state.mac_app_lfsr.state(),
+                );
+            }
             if (6000..=6150).contains(&tick) {
                 eprintln!(
                     "R20 phase audit actor-check tick={tick} refresh={refresh_tick} wait={actor_wait_ticks} last_frame_before={} timer={actor_timer_before:?}->{:?} age={} qd={:08x} game={:08x} app={:04x}",
@@ -5834,7 +5966,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 )
                 .unwrap();
             }
-            if tick == 5748 {
+            if !route_capture_only && tick == 5748 {
                 assert_eq!(
                     state.mac_process_rng.seed(),
                     0x5780_b143,
@@ -5872,11 +6004,21 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             }
             last_frame_tick = tick;
         }
+        let mut budget_review_returned_at_tick = false;
         while input_events
             .get(next_input)
             .is_some_and(|event| event.0 <= tick)
         {
             let (_, what, h, v) = input_events[next_input];
+            if route_capture_only && what == 1 && (h, v) == (104, 7) {
+                // The captured Speed-menu MouseDown opens the menu; the
+                // subsequent release at the Cheetah row is the actual choice.
+                speed_menu_down = true;
+            }
+            if route_capture_only && what == 2 && speed_menu_down && (h, v) == (113, 69) {
+                state.traffic.set_speed(GameSpeed::Cheetah);
+                speed_menu_down = false;
+            }
             if what == 1 && (h, v) == (461, 122) {
                 eprintln!(
                     "R20 captured Done MouseDown occurrence_tick={tick} date={:?} modal={:?} pending={} qd={:08x} game={:08x} app={:04x}",
@@ -5886,6 +6028,27 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     state.mac_process_rng.seed(),
                     state.mac_game_rng.state(),
                     state.mac_app_lfsr.state(),
+                );
+            }
+            if route_capture_only
+                && what == 2
+                && state.city_info_dialog == Some(CityInfoDialog::Budget)
+            {
+                // In this saved R20 capture the only event returned while the
+                // January review is open is the user's confirmed Done click.
+                // TrackControl consumed its MouseDown, so the Toolbox stream
+                // contains only this MouseUp and its Point is not a screen
+                // coordinate. Close the review at the captured release.
+                state.close_city_info_dialog();
+                pointer_down = false;
+                budget_review_returned_at_tick = true;
+                eprintln!("R20 confirmed budget Done release at TickCount {tick}");
+            }
+            if route_capture_only && what == 2 && (h, v) == (113, 69) {
+                assert_eq!(
+                    state.traffic.speed(),
+                    GameSpeed::Cheetah,
+                    "captured Speed-menu release must be applied to the R20 replay"
                 );
             }
             match what {
@@ -5903,6 +6066,41 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             }
             next_input += 1;
         }
+        if budget_review_returned_at_tick && !calendar_ticks.contains(&tick) {
+            // The native budget TrackControl returns into CODE 4/CODE 3 and
+            // then the actor sweep before the next CODE 2 calendar sample.
+            // A captured MouseUp occurrence is therefore a synchronous
+            // continuation point, not a synthetic calendar poll.
+            let advance = state
+                .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+                    ticks_duration(tick.wrapping_sub(last_frame_tick)),
+                    actor_wait_ticks,
+                    pointer_down,
+                    || std::time::Duration::ZERO,
+                );
+            citygame_calendar_input_ticks
+                .extend(std::iter::repeat(tick).take(advance.days as usize));
+            previous_rng = (
+                state.mac_process_rng.seed(),
+                state.mac_game_rng.state(),
+                state.mac_app_lfsr.state(),
+            );
+            last_frame_tick = tick.wrapping_add(actor_wait_ticks);
+            eprintln!(
+                "R20 budget-return continuation tick={tick} age={} days={} date={:?} modal={:?} jan_pending={} jan_open_pending={} fiscal_notice={} qd={:08x} game={:08x} app={:04x}",
+                state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
+                advance.days,
+                state.game_clock,
+                state.city_info_dialog,
+                state.mac_loop_scheduler.january_budget_review_pending,
+                state.mac_loop_scheduler.january_budget_review_open_pending,
+                state.mac_loop_scheduler.fiscal_notice.is_some(),
+                state.mac_process_rng.seed(),
+                state.mac_game_rng.state(),
+                state.mac_app_lfsr.state(),
+            );
+            continue;
+        }
         if let Some(advance) = diagnostic_calendar_advance {
             citygame_calendar_input_ticks
                 .extend(std::iter::repeat(tick).take(advance.days as usize));
@@ -5917,11 +6115,28 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             }
             continue;
         }
-        if !calendar_ticks.contains(&tick) && !event_ticks.contains(&tick) {
+        // EventRecord.when is the occurrence time, not a CODE 2 calendar
+        // sample. Events are applied above at that captured time, but an
+        // event-only timestamp must not synthesize another calendar poll.
+        // It still advances the virtual TickCount clock so later actor and
+        // calendar deadlines are evaluated against the captured timeline.
+        if !calendar_ticks.contains(&tick) {
+            if !actor_check_ticks.contains(&tick) {
+                state.mac_loop_scheduler.advance_captured_elapsed(ticks_duration(
+                    tick.wrapping_sub(last_frame_tick),
+                ));
+                if route_capture_only {
+                    assert_eq!(
+                        state.mac_loop_scheduler.current_tick(),
+                        tick,
+                        "event-only captured timestamp must advance replay TickCount without dispatching a worker",
+                    );
+                }
+            }
             last_frame_tick = tick.wrapping_add(actor_wait_ticks);
             continue;
         }
-        if tick == 5742 {
+        if !route_capture_only && tick == 5742 {
             let native_entry = std::fs::read(
                 code3_root.join("r20-live-inputs-code3-export162-entry-age22500-tick5746.cgms"),
             )
@@ -5938,7 +6153,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 "Flint traffic overlays before native CODE 3"
             );
         }
-        if tick == 18403 {
+        if !route_capture_only && tick == 18403 {
             let native_xmic = std::fs::read(
                 code3_root
                     .join("r20-live-inputs-code3-export162-entry-age22800-tick18397-xmic.bin"),
@@ -6024,11 +6239,19 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         let calendar_elapsed_ticks = tick.wrapping_sub(last_frame_tick);
         let budget_pending_before = state.mac_loop_scheduler.january_budget_review_pending;
         let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+        let run_state_before = state
+            .city
+            .mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET)
+            .unwrap_or(0);
+        let selector_before = state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0);
+        let flag_before = state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0);
+        let pending_action_before = state.city.mac_pending_action();
         if boundary_snapshot_age.is_some_and(|age| age_before < age && age_before + 1 >= age) {
             capture_boundary_snapshot(&state, tick, "calendar-before");
         }
-        let capture_route_trace =
-            route_trace_output.is_some() && !route_trace_written && age_before == 22_602;
+        let capture_route_trace = route_trace_output.is_some()
+            && !route_trace_written
+            && age_before == route_capture_age;
         let mut finish_calendar_phase = || {
             state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
                 ticks_duration(tick.wrapping_sub(last_frame_tick)),
@@ -6121,23 +6344,51 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             );
         }
         let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+        if boundary_snapshot_tick == Some(tick) {
+            capture_boundary_snapshot(&state, tick, "requested-tick");
+        }
+        if route_capture_only {
+            let run_state_after = state
+                .city
+                .mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET)
+                .unwrap_or(0);
+            let selector_after = state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0);
+            let flag_after = state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0);
+            if (run_state_before, selector_before, flag_before)
+                != (run_state_after, selector_after, flag_after)
+            {
+                eprintln!(
+                    "R20 route replay action transition tick={tick} age={age_before}->{age_after} mode={run_state_before}->{run_state_after} selector={selector_before}->{selector_after} flag={flag_before}->{flag_after} pending={pending_action_before}->{} qd={:08x} game={:08x} app={:04x}",
+                    state.city.mac_pending_action(),
+                    state.mac_process_rng.seed(),
+                    state.mac_game_rng.state(),
+                    state.mac_app_lfsr.state(),
+                );
+            }
+        }
         if capture_route_trace && !route_calls.is_empty() {
-            assert_eq!(age_after, 22_603, "R20 CODE 14 return age");
-            assert_eq!(state.mac_game_rng.state(), 0x2b8c_7286);
-            assert_eq!(state.mac_app_lfsr.state(), 0xa92c);
-            match route_root_cost_override {
-                None if route_root_cost_sequence.is_none() => assert_eq!(
-                    state.mac_process_rng.seed(),
-                    0x7245_56b8,
-                    "R20 route diagnostic with the production zero-root approximation"
-                ),
-                Some(0xff) => assert_eq!(
-                    state.mac_process_rng.seed(),
-                    0x503e_bea3,
-                    "R20 all-0xff root-byte sensitivity diagnostic; matches native QD endpoint"
-                ),
-                None => {}
-                Some(_) => {}
+            assert_eq!(
+                age_after,
+                route_capture_age + 1,
+                "R20 CODE 14 return age for the selected route capture",
+            );
+            if !route_capture_only {
+                assert_eq!(state.mac_game_rng.state(), 0x2b8c_7286);
+                assert_eq!(state.mac_app_lfsr.state(), 0xa92c);
+                match route_root_cost_override {
+                    None if route_root_cost_sequence.is_none() => assert_eq!(
+                        state.mac_process_rng.seed(),
+                        0x7245_56b8,
+                        "R20 route diagnostic with the production zero-root approximation"
+                    ),
+                    Some(0xff) => assert_eq!(
+                        state.mac_process_rng.seed(),
+                        0x503e_bea3,
+                        "R20 all-0xff root-byte sensitivity diagnostic; matches native QD endpoint"
+                    ),
+                    None => {}
+                    Some(_) => {}
+                }
             }
             if let Some(expected_qd) = expected_route_qd {
                 assert_eq!(
@@ -6183,7 +6434,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             )
             .unwrap();
         }
-        if tick == 18403 {
+        if !route_capture_only && tick == 18403 {
             let native_funds =
                 capture_u32("code3-export162-return-age22800-tick18398.ram", 0xefac) as i32;
             let native_xmic = std::fs::read(
@@ -6263,15 +6514,14 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 state.mac_loop_scheduler.january_budget_review_pending,
             );
         }
-        if tick == 30601 {
+        if !route_capture_only && tick == 30601 {
             let entry_ram =
                 std::fs::read(code3_root.join("code3-export162-entry-age23100-tick30595.ram"))
                     .expect("R20 January 1977 native CODE 3 entry RAM");
             let entry_a5 = u32::from_be_bytes(entry_ram[0x904..0x908].try_into().unwrap()) as usize;
             let auto_budget_offset = entry_a5 + 0xd606 - 0x1_0000;
             assert_eq!(
-                entry_ram[auto_budget_offset],
-                0,
+                entry_ram[auto_budget_offset], 0,
                 "native ffffd606 Auto-Budget byte at the January 1977 boundary"
             );
             let budget_suppression_gate_offset = entry_a5 + 0x8c7e - 0x1_0000;
@@ -6335,7 +6585,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             );
         }
         citygame_calendar_input_ticks.extend(std::iter::repeat(tick).take(advance.days as usize));
-        if tick == 5742 {
+        if !route_capture_only && tick == 5742 {
             assert_eq!(
                 state.mac_process_rng.seed(),
                 0x5a42_b2f2,
@@ -6399,7 +6649,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 state.mac_game_rng.state(),
                 state.mac_app_lfsr.state(),
             );
-            if tick <= 5751 {
+            if !route_capture_only && tick <= 5751 {
                 assert_eq!(
                     state.city.city_funds(),
                     native_review_funds,
@@ -6465,11 +6715,13 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             native_calendar_dispatch_ticks[index],
         )
     });
-    assert_eq!(
-        first_calendar_boundary_alignment,
-        Some((48, 4_284, Some(4_285), 4_286)),
-        "keep CityGame sample-A input, native sample B, and CODE 14 worker entry distinct"
-    );
+    if !route_capture_only {
+        assert_eq!(
+            first_calendar_boundary_alignment,
+            Some((48, 4_284, Some(4_285), 4_286)),
+            "keep CityGame sample-A input, native sample B, and CODE 14 worker entry distinct"
+        );
+    }
     eprintln!(
         "R20 calendar boundaries CityGame_inputs={} Quadra_worker_entries={} first_unaligned_boundary=(index,sample_a,sample_b,native_worker) {:?}",
         citygame_calendar_input_ticks.len(),
@@ -6505,8 +6757,14 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         );
     } else {
         eprintln!(
-            "R20 extended replay end tick={replay_end_tick} last_capture_tick={replay_last_tick} last_frame={last_frame_tick} date={:?} qd={:08x} game={:08x} app={:04x} modal={:?} pending={}",
+            "R20 extended replay end tick={replay_end_tick} last_capture_tick={replay_last_tick} last_frame={last_frame_tick} date={:?} age={} run_state={} active_selector={} active_flag={} pending_action={} speed={:?} qd={:08x} game={:08x} app={:04x} modal={:?} pending={}",
             state.game_clock,
+            state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
+            state.city.mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET).unwrap_or(0),
+            state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
+            state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0),
+            state.city.mac_pending_action(),
+            state.traffic.speed(),
             state.mac_process_rng.seed(),
             state.mac_game_rng.state(),
             state.mac_app_lfsr.state(),
@@ -6519,6 +6777,12 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     && state.city_info_dialog == Some(CityInfoDialog::Budget)),
             "replay ended before target TickCount outside a captured January modal"
         );
+        if route_capture_only && route_trace_output.is_some() {
+            assert!(
+                route_trace_written,
+                "route-capture replay must reach and emit the target CODE 14 route pass"
+            );
+        }
         if replay_end_tick == 30_601 {
             assert_eq!(
                 state.city_info_dialog,

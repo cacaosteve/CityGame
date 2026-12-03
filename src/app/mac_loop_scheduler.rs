@@ -151,6 +151,12 @@ impl MacLoopScheduler {
     }
 
     #[cfg(test)]
+    pub(super) fn advance_captured_elapsed(&mut self, elapsed: Duration) -> u32 {
+        assert!(!self.live_clock);
+        self.advance_elapsed(elapsed)
+    }
+
+    #[cfg(test)]
     pub(super) fn install_palette(&mut self, palette: palette::MacPaletteSchedule, tick: u32) {
         self.palette = Some(palette);
         self.palette_tick_origin = tick.wrapping_sub(self.current_tick());

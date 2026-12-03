@@ -1,6 +1,48 @@
 use super::*;
 use sha2::Digest;
 
+fn captured_event_poll_return_ticks(
+    rows: impl Iterator<Item = String>,
+    start_tick: u32,
+    end_tick: u32,
+) -> Vec<u32> {
+    let mut ticks = Vec::new();
+    for line in rows {
+        let fields: Vec<_> = line.split(',').collect();
+        let (Some(event_mask), Some(tick_return)) = (fields.get(6), fields.get(2)) else {
+            continue;
+        };
+        let (Ok(_event_mask), Ok(tick_return)) = (
+            u16::from_str_radix(event_mask, 16),
+            tick_return.parse::<u32>(),
+        ) else {
+            continue;
+        };
+        if (start_tick..=end_tick).contains(&tick_return) {
+            ticks.push(tick_return);
+        }
+    }
+    ticks.sort_unstable();
+    ticks.dedup();
+    ticks
+}
+
+#[test]
+fn captured_event_poll_returns_are_clock_inputs_independent_of_event_when() {
+    let rows = [
+        "1,100,101,0,pc,ptr,ffff,0000,00000000,100,0,0".to_owned(),
+        "2,101,103,0,pc,ptr,ffff,0001,00000000,102,0,0".to_owned(),
+        "3,105,106,0,pc,ptr,ffff,0000,00000000,105,0,0".to_owned(),
+        "4,110,111,0,pc,ptr,ffff,0000,00000000,110,0,0".to_owned(),
+        "malformed".to_owned(),
+    ];
+
+    assert_eq!(
+        captured_event_poll_return_ticks(rows.into_iter(), 101, 106),
+        [101, 103, 106]
+    );
+}
+
 #[test]
 #[ignore = "requires private Win95 sampled scheduler capture"]
 fn win95_sampled_paused_cycles_then_pending_calendar() {
@@ -5578,6 +5620,16 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         }
     }
     input_events.sort_by_key(|event| event.0);
+    let poll_return_file = std::fs::File::open(trace_root.join("toolbox-event-records-v2.csv"))
+        .expect("R20 GetNextEvent return TickCount capture");
+    let poll_return_ticks = captured_event_poll_return_ticks(
+        BufReader::new(poll_return_file)
+            .lines()
+            .skip(1)
+            .map(|line| line.expect("read R20 GetNextEvent capture row")),
+        replay_start_tick,
+        replay_end_tick,
+    );
     let mut next_input = 0;
     let mut last_frame_tick = replay_start_tick;
     let mut calendar_ticks = Vec::new();
@@ -5667,6 +5719,8 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         state.mac_game_rng.state(),
         state.mac_app_lfsr.state(),
     );
+    let mut budget_timeout_return_ticks = Vec::new();
+    let mut expected_budget_timeout_poll = None;
 
     // A Toolbox MouseUp's EventRecord.when records when the physical release
     // happened, even when GetNextEvent does not return that record until a
@@ -5676,11 +5730,13 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let mut replay_ticks = calendar_ticks.clone();
     replay_ticks.extend(actor_check_ticks.iter().copied());
     replay_ticks.extend(input_events.iter().map(|event| event.0));
+    replay_ticks.extend(poll_return_ticks.iter().copied());
     replay_ticks.sort_unstable();
     replay_ticks.dedup();
     let replay_last_tick = replay_ticks.last().copied().unwrap_or(replay_start_tick);
     let calendar_ticks: std::collections::HashSet<_> = calendar_ticks.into_iter().collect();
     let actor_check_ticks: std::collections::HashSet<_> = actor_check_ticks.into_iter().collect();
+    let poll_return_ticks: std::collections::HashSet<_> = poll_return_ticks.into_iter().collect();
     let diagnostic_calendar_first_tick = std::env::var("CITYGAME_MAC_R20_CALENDAR_FIRST_TICK")
         .ok()
         .and_then(|value| value.parse::<u32>().ok());
@@ -6116,12 +6172,99 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             continue;
         }
         // EventRecord.when is the occurrence time, not a CODE 2 calendar
-        // sample. Events are applied above at that captured time, but an
-        // event-only timestamp must not synthesize another calendar poll.
-        // It still advances the virtual TickCount clock so later actor and
-        // calendar deadlines are evaluated against the captured timeline.
+        // sample. A captured GetNextEvent return is an actual app-loop poll,
+        // though, so use its TickCount to evaluate the modal timeout. The poll
+        // does not itself synthesize another simulation frame; if CityGame's
+        // own timeout expires here, run its pending annual continuation.
         if !calendar_ticks.contains(&tick) {
-            if !actor_check_ticks.contains(&tick) {
+            if poll_return_ticks.contains(&tick) {
+                if !actor_check_ticks.contains(&tick) {
+                    state
+                        .mac_loop_scheduler
+                        .advance_captured_elapsed(ticks_duration(
+                            tick.wrapping_sub(last_frame_tick),
+                        ));
+                }
+                assert_eq!(
+                    state.mac_loop_scheduler.current_tick(),
+                    tick,
+                    "captured GetNextEvent return must advance replay TickCount",
+                );
+                poll_count += 1;
+                let budget_timeout_due = !pointer_down
+                    && state.mac_loop_scheduler.january_budget_review_pending
+                    && state
+                        .mac_loop_scheduler
+                        .january_budget_review_started_at
+                        .is_some_and(|started_at| {
+                            tick.wrapping_sub(started_at)
+                                >= super::super::mac_loop_scheduler::
+                                    MAC_JANUARY_BUDGET_REVIEW_TIMEOUT_TICKS
+                        })
+                    && state.city_info_dialog == Some(CityInfoDialog::Budget);
+                if budget_timeout_due {
+                    let timeout_start = state
+                        .mac_loop_scheduler
+                        .january_budget_review_started_at
+                        .expect("pending January review has a timeout start");
+                    let first_eligible_poll = poll_return_ticks
+                        .iter()
+                        .copied()
+                        .filter(|poll_tick| {
+                            let elapsed = poll_tick.wrapping_sub(timeout_start);
+                            elapsed < (1 << 31)
+                                && elapsed
+                                    >= super::super::mac_loop_scheduler::
+                                        MAC_JANUARY_BUDGET_REVIEW_TIMEOUT_TICKS
+                        })
+                        .min()
+                        .expect("capture has a poll after the current review timeout");
+                    assert_eq!(
+                        tick, first_eligible_poll,
+                        "timeout continuation must use the first eligible captured poll"
+                    );
+                    expected_budget_timeout_poll = Some(first_eligible_poll);
+                    budget_timeout_return_ticks.push(tick);
+                    let age_before_poll = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                    if boundary_snapshot_tick == Some(tick) {
+                        capture_boundary_snapshot(&state, tick, "event-poll-timeout-before");
+                    }
+                    let advance = state
+                        .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+                            std::time::Duration::ZERO,
+                            0,
+                            pointer_down,
+                            || std::time::Duration::ZERO,
+                        );
+                    let age_after_poll = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                    if boundary_snapshot_age
+                        .is_some_and(|age| age_before_poll < age && age_after_poll >= age)
+                    {
+                        capture_boundary_snapshot(&state, tick, "event-poll-timeout-after");
+                    }
+                    if boundary_snapshot_tick == Some(tick) {
+                        capture_boundary_snapshot(&state, tick, "event-poll-timeout-after");
+                    }
+                    citygame_calendar_input_ticks
+                        .extend(std::iter::repeat(tick).take(advance.days as usize));
+                    previous_rng = (
+                        state.mac_process_rng.seed(),
+                        state.mac_game_rng.state(),
+                        state.mac_app_lfsr.state(),
+                    );
+                    eprintln!(
+                        "R20 budget timeout continuation TickCount={tick} date={:?} age={} days={} modal={:?} pending={} qd={:08x} game={:08x} app={:04x}",
+                        state.game_clock,
+                        age_after_poll,
+                        advance.days,
+                        state.city_info_dialog,
+                        state.mac_loop_scheduler.january_budget_review_pending,
+                        state.mac_process_rng.seed(),
+                        state.mac_game_rng.state(),
+                        state.mac_app_lfsr.state(),
+                    );
+                }
+            } else if !actor_check_ticks.contains(&tick) {
                 state.mac_loop_scheduler.advance_captured_elapsed(ticks_duration(
                     tick.wrapping_sub(last_frame_tick),
                 ));
@@ -6788,6 +6931,19 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 state.city_info_dialog,
                 Some(CityInfoDialog::Budget),
                 "without a captured 1977 Done input, CityGame remains in the correctly gated January review"
+            );
+        }
+        if route_capture_only && replay_end_tick == 69_974 {
+            let first_eligible_poll =
+                expected_budget_timeout_poll.expect("R20 January 1976 review timeout was reached");
+            assert_eq!(budget_timeout_return_ticks, [first_eligible_poll]);
+            assert_eq!(first_eligible_poll, 69_930);
+            assert_eq!(state.game_clock.year(), 1976);
+            assert_eq!(state.game_clock.month(), 1);
+            assert_eq!(state.city.mac_state_misc_u32_at(0x10), Some(22_801));
+            assert_eq!(
+                state.mac_loop_scheduler.january_budget_review_pending, false,
+                "captured modal timeout resumes the annual continuation",
             );
         }
     }

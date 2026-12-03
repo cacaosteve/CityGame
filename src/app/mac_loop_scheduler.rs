@@ -34,7 +34,7 @@ const MAC_EARTHQUAKE_FIRST_FRAME_TICKS: u32 = 2;
 // TickCount ticks; a second annual boundary had a 5,180-tick CODE 7 gap. The
 // current nominal timeout is 4,800 ticks, with adjacent annual work accounting
 // for the remainder of the observed dispatch gaps.
-const MAC_JANUARY_BUDGET_REVIEW_TIMEOUT_TICKS: u32 = 4_800;
+pub(super) const MAC_JANUARY_BUDGET_REVIEW_TIMEOUT_TICKS: u32 = 4_800;
 const MAC_STORY_WINDOW_TIMEOUT_TICKS: u32 = 3_600;
 
 /// CODE 2's post-event 0x26..0xb2 admission. The adaptive actor timer and

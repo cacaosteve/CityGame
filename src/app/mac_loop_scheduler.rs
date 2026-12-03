@@ -825,8 +825,16 @@ impl ViewerState {
                             self.apply_game_clock_advance(start, advance);
                             self.game_clock = self.game_clock.wrapping_add_days(1);
                             self.mac_loop_scheduler.january_budget_review_pending = true;
-                            self.mac_loop_scheduler.january_budget_review_open_pending = true;
-                            self.mac_loop_scheduler.january_budget_review_started_at = None;
+                            self.city.set_saved_date_and_day(
+                                crate::city::CityDate {
+                                    year: self.game_clock.year(),
+                                    month: self.game_clock.month(),
+                                },
+                                self.game_clock.day(),
+                            );
+                            self.mac_loop_scheduler.january_budget_review_open_pending = false;
+                            self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
+                            self.open_january_budget_review();
                             self.mac_loop_scheduler.finish_dispatch();
                             return advance;
                         }

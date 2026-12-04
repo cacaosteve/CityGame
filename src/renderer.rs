@@ -286,6 +286,7 @@ impl<'window> Renderer<'window> {
             power_preference: wgpu::PowerPreference::HighPerformance,
             force_fallback_adapter: false,
             compatible_surface: Some(&surface),
+            apply_limit_buckets: false,
         }))
         .context("requesting wgpu adapter")?;
 
@@ -339,6 +340,7 @@ impl<'window> Renderer<'window> {
         let config = SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: surface_format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             width: width.max(1),
             height: height.max(1),
             present_mode,
@@ -388,7 +390,7 @@ impl<'window> Renderer<'window> {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Vertex::layout()],
+                buffers: &[Some(Vertex::layout())],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -447,7 +449,7 @@ impl<'window> Renderer<'window> {
                 module: &mac_world_shader,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Vertex::layout()],
+                buffers: &[Some(Vertex::layout())],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &mac_world_shader,
@@ -538,7 +540,7 @@ impl<'window> Renderer<'window> {
                 module: &ui_shader,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[UiVertex::layout()],
+                buffers: &[Some(UiVertex::layout())],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &ui_shader,
@@ -1092,7 +1094,7 @@ impl<'window> Renderer<'window> {
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
-        frame.present();
+        self.queue.present(frame);
         Ok(())
     }
 }

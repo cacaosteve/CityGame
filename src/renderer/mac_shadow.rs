@@ -63,7 +63,7 @@ pub(super) fn create_pipeline(
             module: &shader,
             entry_point: Some("vs_main"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Vertex::layout()],
+            buffers: &[Some(Vertex::layout())],
         },
         fragment: Some(wgpu::FragmentState {
             module: &shader,
@@ -984,7 +984,7 @@ mod tests {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[Vertex::layout()],
+                buffers: &[Some(Vertex::layout())],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -1033,7 +1033,7 @@ mod tests {
                 module: &mac_world_shader,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[Vertex::layout()],
+                buffers: &[Some(Vertex::layout())],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &mac_world_shader,

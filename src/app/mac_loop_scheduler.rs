@@ -706,6 +706,22 @@ impl ViewerState {
             self.advance_mac_earthquake_prelude(now, music_callback);
             return GameClockAdvance::default();
         }
+        if self.mac_loop_scheduler.january_budget_review_pending
+            && self.mac_loop_scheduler.january_budget_review_open_pending
+            && self.city_info_dialog.is_none()
+        {
+            self.city.set_saved_date_and_day(
+                crate::city::CityDate {
+                    year: self.game_clock.year(),
+                    month: self.game_clock.month(),
+                },
+                self.game_clock.day(),
+            );
+            self.mac_loop_scheduler.january_budget_review_open_pending = false;
+            self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
+            self.open_january_budget_review();
+            return GameClockAdvance::default();
+        }
         if !budget_pointer_down
             && self.mac_loop_scheduler.january_budget_review_pending
             && self
@@ -779,22 +795,6 @@ impl ViewerState {
             now = refreshed_now;
             match dispatch {
                 Some(MacLoopDispatch::Calendar) => {
-                    if self.mac_loop_scheduler.january_budget_review_pending
-                        && self.mac_loop_scheduler.january_budget_review_open_pending
-                        && self.city_info_dialog.is_none()
-                    {
-                        self.city.set_saved_date_and_day(
-                            crate::city::CityDate {
-                                year: self.game_clock.year(),
-                                month: self.game_clock.month(),
-                            },
-                            self.game_clock.day(),
-                        );
-                        self.mac_loop_scheduler.january_budget_review_open_pending = false;
-                        self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
-                        self.open_january_budget_review();
-                        return GameClockAdvance::default();
-                    }
                     let start = self.game_clock;
                     self.game_clock = start.wrapping_add_days(1);
                     let advance = GameClockAdvance {
@@ -825,16 +825,8 @@ impl ViewerState {
                             self.apply_game_clock_advance(start, advance);
                             self.game_clock = self.game_clock.wrapping_add_days(1);
                             self.mac_loop_scheduler.january_budget_review_pending = true;
-                            self.city.set_saved_date_and_day(
-                                crate::city::CityDate {
-                                    year: self.game_clock.year(),
-                                    month: self.game_clock.month(),
-                                },
-                                self.game_clock.day(),
-                            );
-                            self.mac_loop_scheduler.january_budget_review_open_pending = false;
-                            self.mac_loop_scheduler.january_budget_review_started_at = Some(now);
-                            self.open_january_budget_review();
+                            self.mac_loop_scheduler.january_budget_review_open_pending = true;
+                            self.mac_loop_scheduler.january_budget_review_started_at = None;
                             self.mac_loop_scheduler.finish_dispatch();
                             return advance;
                         }

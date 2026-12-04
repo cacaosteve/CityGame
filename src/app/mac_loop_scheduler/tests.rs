@@ -11601,6 +11601,7 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
         .city
         .mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET)
         .unwrap();
+    let app_before = state.mac_app_lfsr.state();
     let advance = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
         Duration::from_millis(200),
         0,
@@ -11614,26 +11615,27 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
     assert_eq!(
         state.city.saved_date(),
         Some(crate::city::CityDate {
-            year: 1911,
-            month: 1
+            year: 1910,
+            month: 12
         })
     );
     assert_eq!(
         state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET),
-        Some(age_before + 2),
-        "the December phase and January publication both advance the saved age before the review"
+        Some(age_before + 1),
+        "only the completed December phase is published before the review frame"
     );
     assert_eq!(
         state.city_info_dialog,
-        Some(CityInfoDialog::Budget),
-        "the annual review is already open when the rollover CODE 14 phase returns"
+        None,
+        "the annual review opens on the next outer frame, after the December return"
     );
     assert!(state.mac_loop_scheduler.january_budget_review_pending);
+    assert!(state.mac_loop_scheduler.january_budget_review_open_pending);
     assert!(
         state
             .mac_loop_scheduler
             .january_budget_review_started_at
-            .is_some()
+            .is_none()
     );
     assert_eq!(
         state
@@ -11643,9 +11645,7 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
         0xff,
         "annual CODE 3/publication remains suspended until the review returns"
     );
-    let mut expected_lfsr = state.mac_app_lfsr;
-    expected_lfsr.bounded(4);
-    assert_eq!(state.mac_app_lfsr.state(), expected_lfsr.state());
+    assert_eq!(state.mac_app_lfsr.state(), app_before);
 
     state.mac_loop_scheduler.deadline = 0;
     state.city.set_mac_pending_action(0);
@@ -11653,12 +11653,38 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
     let actor_timer_before = state.mac_loop_scheduler.actor_timer_diagnostics();
     let actor_wait = state.begin_mac_frame_actor_phase(Duration::ZERO);
     assert_eq!(actor_wait, 0);
-    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
-    assert_eq!(
+    assert_eq!(state.city_info_dialog, None);
+    assert_ne!(
         state.mac_loop_scheduler.actor_timer_diagnostics(),
         actor_timer_before,
-        "the annual review holds the actor sweep until its return"
+        "the native actor timer pass between December and the annual review runs"
     );
+
+    state.mac_loop_scheduler.deadline = 0;
+    let review_open = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+        Duration::ZERO,
+        0,
+        false,
+        || Duration::ZERO,
+    );
+    assert_eq!(review_open, GameClockAdvance::default());
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert!(!state.mac_loop_scheduler.january_budget_review_open_pending);
+    assert!(state.mac_loop_scheduler.january_budget_review_started_at.is_some());
+    assert_eq!(
+        state.city.saved_date(),
+        Some(crate::city::CityDate {
+            year: 1911,
+            month: 1
+        })
+    );
+    assert_eq!(
+        state.city.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET),
+        Some(age_before + 2)
+    );
+    let mut expected_lfsr = MacAppLfsrRng::new(app_before);
+    expected_lfsr.bounded(4);
+    assert_eq!(state.mac_app_lfsr.state(), expected_lfsr.state());
 
     let review_return = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
         Duration::from_secs(80),

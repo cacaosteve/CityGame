@@ -149,7 +149,7 @@ fn display_layers_start_checked_and_track_toggles() {
     state.sprite_cache.key = Some(state.sprite_cache_key((640, 480), 1.0));
     state.toggle_underground_view();
     assert!(state.show_underground);
-    assert!(!state.show_traffic);
+    assert!(state.show_traffic);
     assert!(state.sprite_cache.key.is_none());
     assert!(
         state
@@ -160,6 +160,7 @@ fn display_layers_start_checked_and_track_toggles() {
     state.sprite_cache.key = Some(state.sprite_cache_key((640, 480), 1.0));
     state.toggle_underground_view();
     assert!(!state.show_underground);
+    assert!(state.show_traffic);
     assert!(state.sprite_cache.key.is_none());
     assert!(
         !state

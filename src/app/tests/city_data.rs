@@ -1,6 +1,13 @@
 use super::*;
 use sha2::Digest;
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 fn captured_event_poll_return_ticks(
     rows: impl Iterator<Item = String>,
     start_tick: u32,
@@ -3946,10 +3953,7 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
         "f7a51b6244328bddcc85c2db4d205716b504eb9b6cc51b2f1556adaece96e5bb"
     );
     assert_eq!(
-        format!(
-            "{:x}",
-            sha2::Sha256::digest(std::fs::read(&city_path).unwrap())
-        ),
+        sha256_hex(&std::fs::read(&city_path).unwrap()),
         "b2730e4fc6c8577d529d33ce75dd6d57c6217fb6b7e6442c870d13d127fd4678"
     );
     assert_eq!(opened["city_days"], 41_661);
@@ -4315,10 +4319,7 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
 fn win95_bayview_single_things_pass_matches_native_actor_and_rng_endpoint() {
     let city_path = PathBuf::from(std::env::var_os("CITYGAME_WIN95_BAYVIEW_CITY").unwrap());
     assert_eq!(
-        format!(
-            "{:x}",
-            sha2::Sha256::digest(std::fs::read(&city_path).unwrap())
-        ),
+        sha256_hex(&std::fs::read(&city_path).unwrap()),
         "b2730e4fc6c8577d529d33ce75dd6d57c6217fb6b7e6442c870d13d127fd4678"
     );
     let mut state = test_state(City::new_blank("unused.sc2", "Bootstrap").unwrap());

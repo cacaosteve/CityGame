@@ -592,9 +592,6 @@ impl ViewerState {
         self.show_underground = enabled;
         self.menu_checks.show_underground = enabled;
         mac_menu::set_underground_view(enabled);
-        if self.show_underground {
-            self.show_traffic = false;
-        }
         if !self.engine_fidelity.uses_win95() {
             // The Mac view-mode switch redraws immediately. In underground
             // mode the redraw services the palette on every map diagonal;

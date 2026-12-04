@@ -1360,13 +1360,28 @@ fn state_app_commands_apply_runtime_side_effects_without_sdl() {
     );
     assert!(!state.show_traffic);
 
+    assert_eq!(
+        state.apply_state_app_command(&AppCommand::ToggleTraffic),
+        Some(AppCommandStateEffect {
+            log_traffic_stats: true,
+            ..Default::default()
+        })
+    );
+    assert!(state.show_traffic);
+
     assert!(!state.show_underground);
     assert_eq!(
         state.apply_state_app_command(&AppCommand::ToggleUnderground),
         Some(AppCommandStateEffect::default())
     );
     assert!(state.show_underground);
-    assert!(!state.show_traffic);
+    assert!(state.show_traffic);
+    assert_eq!(
+        state.apply_state_app_command(&AppCommand::ToggleUnderground),
+        Some(AppCommandStateEffect::default())
+    );
+    assert!(!state.show_underground);
+    assert!(state.show_traffic);
 
     state.query_is_inspect = true;
     assert_eq!(

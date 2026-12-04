@@ -508,11 +508,12 @@ where
     result
 }
 
-/// CODE 14 does not initialize the root node's cost byte; the reused stack slot
-/// can retain stores from prior QuickDraw, System, or Sound Manager work. It is
-/// read only after backtracking to that node. The caller-facing wrapper keeps
-/// the existing zero approximation until native stack history can be modeled
-/// across drawing, event dispatch, and sound servicing.
+/// Diagnostic-only starting cost for route-kernel sensitivity checks. The
+/// native worker initializes its cost accumulator (`D6`) to zero at entry
+/// (`0x28d94`). The separately sampled entry byte at `SP-0x612` aliases the
+/// indexed local cost array at `A6-0x60e`; that sample has not been shown to be
+/// a live root-cost input. Production calls therefore retain the native zero
+/// starting accumulator until instruction-level evidence proves otherwise.
 pub(in crate::app) fn mac_transit_route_search_with_root_cost<F, R>(
     x: usize,
     y: usize,

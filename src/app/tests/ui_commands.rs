@@ -3349,7 +3349,7 @@ fn visible_city_palette_buttons_apply_expected_runtime_actions() {
                 assert!(state.show_traffic);
                 assert!(!state.handle_ui_action_state(action), "{action:?}");
                 assert!(state.show_underground);
-                assert!(!state.show_traffic);
+                assert!(state.show_traffic);
                 assert_eq!(pop_command(), None);
             }
             UiAction::ToggleEditCoast

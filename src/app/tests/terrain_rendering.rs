@@ -9709,7 +9709,7 @@ fn default_city_pipe_eligible_tiles_have_visible_plumbing_in_all_rotations() {
 }
 
 #[test]
-fn selecting_underground_tools_switches_to_underground_view() {
+fn selecting_underground_tools_preserves_traffic_preference() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
     state.show_traffic = true;
@@ -9717,11 +9717,12 @@ fn selecting_underground_tools_switches_to_underground_view() {
     state.apply_selected_tool(EditTool::Pipes);
 
     assert!(state.show_underground);
-    assert!(!state.show_traffic);
+    assert!(state.show_traffic);
 
     state.apply_selected_tool(EditTool::Road);
 
     assert!(!state.show_underground);
+    assert!(state.show_traffic);
 }
 
 #[test]

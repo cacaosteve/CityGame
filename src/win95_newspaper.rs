@@ -1,7 +1,9 @@
 //! Recovered Win95 newspaper drawing workers.
 //!
-//! The original text and layout dispatcher are still being reconstructed. This
-//! module keeps the filler worker independent of the authored newspaper UI.
+//! Recovered Win95 paper-data, composition, and filler workers. The Win95
+//! newspaper first-paint path uses this compositor to feed CityGame's viewer;
+//! native paint invalidation, exact GDI metrics, and final window presentation
+//! remain separate fidelity work.
 
 #[derive(Debug)]
 pub(crate) struct PeArchiveOpenError {
@@ -1384,9 +1386,10 @@ pub(crate) fn pe_newspaper_columns_47aeb0(
 /// by zero. An empty or inverted vertical span returns an empty drawing.
 ///
 /// The shared CRT is advanced for the native line-group and short-line choices.
-/// The caller must invoke this at the original paint boundary with the actual
-/// newspaper rectangle; the standalone worker is not yet wired to the UI.
-#[allow(dead_code)]
+/// The current Win95 first-paint path invokes this with its composed article
+/// rectangles. Exact native `WM_PAINT`/`BeginPaint` clipping and GDI-derived
+/// geometry remain unverified; replace the estimated rectangles when those
+/// inputs are captured from the original.
 pub(crate) fn pe_newspaper_filler_47aca0(
     rect: NewspaperRect,
     crt: &mut Win95CrtRand,

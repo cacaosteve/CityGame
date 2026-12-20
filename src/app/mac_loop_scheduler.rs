@@ -44,6 +44,8 @@ pub(super) struct MacLoopScheduler {
     elapsed: Duration,
     live_clock: bool,
     clock_origin: u32,
+    /// TickCount spent in actor sweeps invoked synchronously from CODE 8.
+    nested_actor_wait_ticks: u32,
     deadline: u32,
     palette: Option<palette::MacPaletteSchedule>,
     palette_tick_origin: u32,
@@ -195,13 +197,21 @@ impl MacLoopScheduler {
     /// which stores `_TickCount() + 30` into the independent CODE 6 actor
     /// deadline (`ffff8cb2`). The event/SystemTask tail is not represented by
     /// this deadline update.
-    pub(super) fn defer_actor_sweep_for_xund_timing(&mut self) {
-        let now = if self.live_clock {
-            super::title_flow::mac_tick_count()
-        } else {
-            self.current_tick()
-        };
+    pub(super) fn defer_actor_sweep_for_xund_timing_at(&mut self, now: u32) {
         self.actor_deadline = now.wrapping_add(30);
+    }
+
+    pub(super) fn live_clock_enabled(&self) -> bool {
+        self.live_clock
+    }
+
+    pub(super) fn note_actor_action_point(&mut self, point: (i16, i16)) {
+        self.disaster_point = point;
+        self.pending_action_point = Some(point);
+    }
+
+    pub(super) fn note_nested_actor_wait_ticks(&mut self, ticks: u32) {
+        self.nested_actor_wait_ticks = self.nested_actor_wait_ticks.wrapping_add(ticks);
     }
 
     pub(super) fn set_viewport_size(&mut self, size: (u32, u32)) {
@@ -684,6 +694,9 @@ impl ViewerState {
         mut since_frame_start: impl FnMut() -> Duration,
         music_callback: &mut impl FnMut(&mut ViewerState),
     ) -> GameClockAdvance {
+        let actor_wait_ticks = actor_wait_ticks.wrapping_add(std::mem::take(
+            &mut self.mac_loop_scheduler.nested_actor_wait_ticks,
+        ));
         let mut now = self
             .mac_loop_scheduler
             .advance_elapsed(elapsed)
@@ -1250,7 +1263,7 @@ impl ViewerState {
         }
     }
 
-    fn mac_map_redraw_view(&self) -> Option<map_redraw::MacMapRedrawView> {
+    pub(super) fn mac_map_redraw_view(&self) -> Option<map_redraw::MacMapRedrawView> {
         if self.show_underground {
             return None;
         }
@@ -1362,7 +1375,7 @@ fn tick_mac_actors_with_tick_source(
     )
 }
 
-fn tick_mac_actors_with_tick_source_and_redraw(
+pub(super) fn tick_mac_actors_with_tick_source_and_redraw(
     city: &mut City,
     quickdraw: &mut MacToolboxRng,
     game_rng: &mut MacGameLcgRng,

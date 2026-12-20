@@ -120,9 +120,14 @@ impl ViewerState {
         if phase >= 16 {
             return;
         }
-        let (_, speed) = self.mac_scheduler_inputs();
+        let (run_state, speed) = self.mac_scheduler_inputs();
+        let native_zoom = (crate::traffic::traffic_shape_scale_band(self.zoom) / 500) as u16;
+        let redraw_view = self.mac_map_redraw_view();
         let scheduler = &mut self.mac_loop_scheduler;
-        let now = scheduler.current_tick();
+        let mut now = scheduler.current_tick();
+        let live_clock = scheduler.live_clock_enabled();
+        let mut virtual_wait_offset = 0_u32;
+        let mut actor_sounds = Vec::new();
         mac_budget_accumulate_monthly_rci_scan_partition_with_rngs_and_callbacks(
             &mut self.city,
             phase / 4,
@@ -131,15 +136,69 @@ impl ViewerState {
             &mut self.mac_game_rng,
             &mut self.mac_app_lfsr,
             &mut self.mac_kind2_sound_deadline,
-            &mut |callback| match callback {
+            &mut |callback, city, quickdraw, game_rng, app_lfsr, sound_deadline| match callback {
                 MacMonthlyScanCallback::PaletteColumn(_) => {
                     scheduler.advance_palette(speed, now);
                 }
-                MacMonthlyScanCallback::ActorDeadlineAfter30Ticks => {
-                    scheduler.defer_actor_sweep_for_xund_timing();
+                MacMonthlyScanCallback::ActorSweepAfterXund => {
+                    let Some(game_rng) = game_rng else {
+                        return;
+                    };
+                    let mut actor_check_tick = if live_clock {
+                        super::title_flow::mac_tick_count().wrapping_add(virtual_wait_offset)
+                    } else {
+                        now
+                    };
+                    if run_state == 2 {
+                        actor_check_tick = if live_clock {
+                            super::title_flow::mac_tick_count().wrapping_add(virtual_wait_offset)
+                        } else {
+                            now
+                        };
+                    }
+                    scheduler.defer_actor_sweep_for_xund_timing_at(actor_check_tick);
+                    let mut actor_tick = actor_check_tick;
+                    let mut actor_action_point = None;
+                    let sound_requests =
+                        super::mac_loop_scheduler::tick_mac_actors_with_tick_source_and_redraw(
+                            city,
+                            quickdraw,
+                            game_rng,
+                            app_lfsr,
+                            sound_deadline,
+                            native_zoom,
+                            &mut actor_tick,
+                            &mut actor_action_point,
+                            &mut |virtual_tick| {
+                                if live_clock {
+                                    super::title_flow::mac_tick_count()
+                                        .wrapping_add(virtual_tick.wrapping_sub(actor_check_tick))
+                                } else {
+                                    virtual_tick
+                                }
+                            },
+                            redraw_view,
+                            &mut |_| scheduler.advance_palette(speed, actor_check_tick),
+                        );
+                    if let Some(point) = actor_action_point {
+                        scheduler.note_actor_action_point(point);
+                    }
+                    let actor_wait_ticks = actor_tick.wrapping_sub(actor_check_tick);
+                    scheduler.note_nested_actor_wait_ticks(actor_wait_ticks);
+                    if live_clock {
+                        virtual_wait_offset =
+                            actor_tick.wrapping_sub(super::title_flow::mac_tick_count());
+                    } else {
+                        virtual_wait_offset = virtual_wait_offset.wrapping_add(actor_wait_ticks);
+                    }
+                    actor_sounds.extend(sound_requests);
+                    now = actor_tick;
                 }
             },
         );
+        for sound in actor_sounds {
+            self.queue_disaster_extra_sounds(sound, 1);
+        }
     }
 
     fn run_growth_tick_tile_sequence_for_phase(

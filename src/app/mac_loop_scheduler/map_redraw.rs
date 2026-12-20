@@ -16,7 +16,7 @@ pub(super) fn redraw_underground_palette(palette: &mut impl FnMut(usize)) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct MacMapRedrawView {
+pub(in crate::app) struct MacMapRedrawView {
     width: i32,
     height: i32,
     origin_x: i32,

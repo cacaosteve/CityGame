@@ -10,7 +10,7 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum MacMonthlyScanCallback {
     PaletteColumn(usize),
-    ActorDeadlineAfter30Ticks,
+    ActorSweepAfterXund,
 }
 
 /// Mac CODE 8 `export_241` work for one CODE 14 phases-3–18 map partition.
@@ -36,7 +36,7 @@ pub(in crate::app) fn mac_budget_accumulate_monthly_rci_scan_partition(
         None,
         &mut MacAppLfsrRng::new(MacAppLfsrRng::INITIAL_STATE),
         &mut kind2_sound_deadline,
-        &mut |_| {},
+        &mut |_, _, _, _, _, _| {},
     );
 }
 
@@ -101,7 +101,7 @@ pub(in crate::app) fn mac_budget_accumulate_monthly_rci_scan_partition_with_rngs
         game_rng,
         app_lfsr,
         kind2_sound_deadline,
-        &mut |callback| {
+        &mut |callback, _, _, _, _, _| {
             if let MacMonthlyScanCallback::PaletteColumn(x) = callback {
                 palette(x);
             }
@@ -117,7 +117,14 @@ pub(in crate::app) fn mac_budget_accumulate_monthly_rci_scan_partition_with_rngs
     game_rng: &mut MacGameLcgRng,
     app_lfsr: &mut MacAppLfsrRng,
     kind2_sound_deadline: &mut u32,
-    callback: &mut impl FnMut(MacMonthlyScanCallback),
+    callback: &mut impl FnMut(
+        MacMonthlyScanCallback,
+        &mut City,
+        &mut MacToolboxRng,
+        Option<&mut MacGameLcgRng>,
+        &mut MacAppLfsrRng,
+        &mut u32,
+    ),
 ) {
     mac_budget_accumulate_monthly_rci_scan_partition_inner(
         city,
@@ -139,7 +146,14 @@ fn mac_budget_accumulate_monthly_rci_scan_partition_inner(
     mut game_rng: Option<&mut MacGameLcgRng>,
     app_lfsr: &mut MacAppLfsrRng,
     kind2_sound_deadline: &mut u32,
-    callback: &mut impl FnMut(MacMonthlyScanCallback),
+    callback: &mut impl FnMut(
+        MacMonthlyScanCallback,
+        &mut City,
+        &mut MacToolboxRng,
+        Option<&mut MacGameLcgRng>,
+        &mut MacAppLfsrRng,
+        &mut u32,
+    ),
 ) {
     if x_residue >= 4 || y_residue >= 4 {
         return;
@@ -154,7 +168,14 @@ fn mac_budget_accumulate_monthly_rci_scan_partition_inner(
         // CODE 8 export 241 calls CODE 6 export 130 at these outer-column
         // boundaries, before examining the column's first tile.
         if x & 31 > 27 {
-            callback(MacMonthlyScanCallback::PaletteColumn(x));
+            callback(
+                MacMonthlyScanCallback::PaletteColumn(x),
+                city,
+                rng,
+                game_rng.as_deref_mut(),
+                app_lfsr,
+                kind2_sound_deadline,
+            );
         }
         for y in (y_residue..CITY_HEIGHT).step_by(4) {
             // CODE 8 runs export 208 before classifying unzoned developed tiles.
@@ -197,7 +218,16 @@ fn mac_budget_accumulate_monthly_rci_scan_partition_inner(
                 // non-special zone IDs 10..=15 reach the late XUND gate at
                 // `0x36bc6` (the 7/8/9 arms have already continued above).
                 if category >= 10 {
-                    mac_budget_process_late_xund_subway_gate(city, x, y, rng, callback);
+                    mac_budget_process_late_xund_subway_gate(
+                        city,
+                        x,
+                        y,
+                        rng,
+                        game_rng.as_deref_mut(),
+                        app_lfsr,
+                        kind2_sound_deadline,
+                        callback,
+                    );
                 }
                 continue;
             }
@@ -441,8 +471,9 @@ fn mac_budget_update_arcology_xmic_offset(city: &mut City, x: usize, y: usize) {
 
 /// CODE 8 `export_241` `0x36bc6..0x36c46` late XUND/subway-funding gate.
 /// The A5 LFSR helper is at its reconstructed zero fixed point in the Mac
-/// data image. Accepted XUND values other than `0x23` only enter
-/// TickCount/SystemTask helpers. The XUND-`0x23` cardinal portal arm, stock
+/// data image. Accepted XUND values other than `0x23` refresh the actor
+/// deadline and enter CODE 6 export 109 before the event-pump tail. The
+/// XUND-`0x23` cardinal portal arm, stock
 /// generic extent-1 selectors, the `0x51..=0x5c` bridge strip, and
 /// extent-2 topology selectors `0x49..=0x50`/`0x61..=0x6b`, and the table-
 /// backed generic extent-1/2/3/4 bands have bounded zero-render export-80 map
@@ -453,7 +484,17 @@ fn mac_budget_process_late_xund_subway_gate(
     x: usize,
     y: usize,
     rng: &mut MacToolboxRng,
-    callback: &mut impl FnMut(MacMonthlyScanCallback),
+    game_rng: Option<&mut MacGameLcgRng>,
+    app_lfsr: &mut MacAppLfsrRng,
+    kind2_sound_deadline: &mut u32,
+    callback: &mut impl FnMut(
+        MacMonthlyScanCallback,
+        &mut City,
+        &mut MacToolboxRng,
+        Option<&mut MacGameLcgRng>,
+        &mut MacAppLfsrRng,
+        &mut u32,
+    ),
 ) {
     let underground = city.underground_at(x, y);
     if !matches!(underground, 0x01..=0x0f | 0x1f | 0x20 | 0x22 | 0x23) {
@@ -469,10 +510,16 @@ fn mac_budget_process_late_xund_subway_gate(
         mac_destroy_building_export80(city, x, y, rng, false);
     } else {
         // CODE 8 `0x36c3a..0x36c46` calls CODE 2 `FUN_00000372` for an
-        // admitted non-portal XUND value. That helper defers the shared
-        // CODE 6 actor deadline to a fresh TickCount + 30; the classic
-        // SystemTask/GetNextEvent tail remains a separate runtime gap.
-        callback(MacMonthlyScanCallback::ActorDeadlineAfter30Ticks);
+        // admitted non-portal XUND value. That helper refreshes the actor
+        // deadline, calls CODE 6 export 109, then reaches the OS event tail.
+        callback(
+            MacMonthlyScanCallback::ActorSweepAfterXund,
+            city,
+            rng,
+            game_rng,
+            app_lfsr,
+            kind2_sound_deadline,
+        );
     }
 }
 

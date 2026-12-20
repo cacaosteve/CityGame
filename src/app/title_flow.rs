@@ -114,13 +114,35 @@ impl MacMusicSelector {
         request_and_tick: impl FnOnce(&mut C, u16) -> u32,
     ) -> Option<u16> {
         const SONG_OFFSETS: [u16; 9] = [0, 3, 4, 7, 8, 11, 12, 13, 18];
-        if !music_enabled || now < self.deadline {
+        let lcg_before = game.state();
+        if !music_enabled {
+            log::debug!(
+                target: "citygame::mac_music",
+                "callback now={now} music=off deadline={} lcg={lcg_before:08x}",
+                self.deadline,
+            );
+            return None;
+        }
+        if now < self.deadline {
+            log::debug!(
+                target: "citygame::mac_music",
+                "callback now={now} before-deadline={} lcg={lcg_before:08x}",
+                self.deadline,
+            );
             return None;
         }
         // CODE 5 draws before querying playback and recent-song history.
         let index = usize::from(game.bounded(9));
         let offset = SONG_OFFSETS[index];
-        if song_active(playback) || self.recent.contains(&offset) {
+        let active = song_active(playback);
+        let recent = self.recent.contains(&offset);
+        log::debug!(
+            target: "citygame::mac_music",
+            "callback now={now} deadline={} lcg={lcg_before:08x}->{:08x} index={index} offset={offset} active={active} recent={recent}",
+            self.deadline,
+            game.state(),
+        );
+        if active || recent {
             return None;
         }
         self.recent.rotate_left(1);
@@ -133,7 +155,13 @@ impl MacMusicSelector {
             .copied()
             .unwrap_or(self.caller_frame_high);
         let song = 10_000 + offset;
-        self.deadline = request_and_tick(playback, song).wrapping_add_signed(i32::from(delay));
+        let requested_at = request_and_tick(playback, song);
+        self.deadline = requested_at.wrapping_add_signed(i32::from(delay));
+        log::debug!(
+            target: "citygame::mac_music",
+            "selected song={song} requested_at={requested_at} delay={delay} next_deadline={}",
+            self.deadline,
+        );
         Some(song)
     }
 

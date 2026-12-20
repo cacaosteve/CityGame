@@ -5370,7 +5370,24 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
     let crate::app::title_flow::TitleCityOpenPreparation::Ready(selected_command) = prepared else {
         panic!("native Flint save does not need classic CTY conversion");
     };
-    let mut music_ticks = [city_loop_tick, city_loop_tick].into_iter();
+    let music_ticks = clock
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields = line.split(',').collect::<Vec<_>>();
+            (fields.get(1).copied() == Some("CODE13.quickdraw_seed_helper"))
+                .then(|| fields[2].parse::<u32>().expect("captured music callback TickCount"))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(music_ticks, [50_934, 50_980], "R30 music callback ticks");
+    assert!(music_ticks[0] < music_ticks[1]);
+    assert!(music_ticks[1] < city_loop_tick);
+    let mut music_ticks = music_ticks.into_iter();
+    let mut music_results = Vec::with_capacity(2);
+    // Model a live-player transition: the first due callback starts SONG
+    // 10018; the second callback arrives before the new deadline. The native
+    // trace captures the RNG result, but not the player's active bit.
+    let mut city_music_active = false;
     crate::app::runtime::open_city_document_for_command(
         &mut state,
         &selected_command,
@@ -5378,12 +5395,18 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
         (640, 480),
         1.0,
         |state| {
-            state.mac_music_callback(
-                music_ticks
-                    .next()
-                    .expect("captured R20 title/open music callback TickCount"),
-                true,
-            );
+            let now = music_ticks
+                .next()
+                .expect("captured R30 title/open music callback TickCount");
+            music_results.push(state.mac_music_callback_with_playback(
+                now,
+                &mut city_music_active,
+                |active| *active,
+                |active, _song| {
+                    *active = true;
+                    now
+                },
+            ));
         },
         |_| {},
     )
@@ -5392,6 +5415,11 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
         music_ticks.next(),
         None,
         "title open consumes two callbacks"
+    );
+    assert_eq!(
+        music_results,
+        [Some(10_018), None],
+        "the first callback starts the selected track and the second is deadline-gated"
     );
 
     let actual_rng = (

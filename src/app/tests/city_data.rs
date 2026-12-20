@@ -5429,7 +5429,30 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
     );
     assert_eq!(
         actual_rng, native_rng,
-        "R20 RNG at the first city-loop entry"
+        "native RNG at the first city-loop entry"
+    );
+
+    let (actor_check_tick, actor_entry_rng) = row("CODE2.actor_deadline_tick_return");
+    let (actor_refresh_tick, _) = row("CODE2.actor_timer_45tick_add");
+    let (actor_return_tick, native_actor_rng) = row("CODE2.export109_return");
+    assert_eq!(actor_entry_rng, native_rng, "R30 CODE 6 entry RNG");
+    state.mac_loop_scheduler.start_captured_clock(city_loop_tick);
+    let tick_duration = |ticks: u32| {
+        let nanos = (u64::from(ticks) * 1_000_000_000 + 59) / 60;
+        std::time::Duration::from_nanos(nanos)
+    };
+    let actor_wait_ticks = state.begin_mac_frame_actor_phase_with_tick_refresh(
+        tick_duration(actor_check_tick.wrapping_sub(city_loop_tick)),
+        || tick_duration(actor_refresh_tick.wrapping_sub(actor_check_tick)),
+    );
+    let actual_actor_rng = (
+        state.mac_process_rng.seed(),
+        state.mac_game_rng.state(),
+        state.mac_app_lfsr.state(),
+    );
+    assert_eq!(
+        actual_actor_rng, native_actor_rng,
+        "CityGame CODE 6 RNG at native return tick {actor_return_tick}; actor wait {actor_wait_ticks}"
     );
 }
 

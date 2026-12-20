@@ -5499,16 +5499,37 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         let (quickdraw_seed_tick, _) = native_row("CODE15.quickdraw_seed_gateway");
         let (title_tick, _) = native_row("relocated_0049cee4");
         let (city_loop_tick, city_loop_rng) = native_row("CODE2.calendar_start");
+        let music_callback_ticks = clock
+            .lines()
+            .skip(1)
+            .filter_map(|line| {
+                let fields = line.split(',').collect::<Vec<_>>();
+                (fields.get(1).copied() == Some("CODE13.quickdraw_seed_helper")).then(|| {
+                    fields[2]
+                        .parse::<u32>()
+                        .expect("captured music callback TickCount")
+                })
+            })
+            .filter(|tick| title_tick <= *tick && *tick < city_loop_tick)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            music_callback_ticks.len(),
+            2,
+            "native title/open contains two timed city-music callbacks before CODE 2"
+        );
         Some((
             [app_seed_tick, game_seed_tick, quickdraw_seed_tick],
             title_tick,
             city_loop_tick,
             city_loop_rng,
+            music_callback_ticks,
         ))
     } else {
         None
     };
-    let replay_start_tick = native_open.map_or(3_571, |(_, _, tick, _)| tick);
+    let replay_start_tick = native_open
+        .as_ref()
+        .map_or(3_571, |(_, _, tick, _, _)| *tick);
     let replay_end_tick = std::env::var("CITYGAME_MAC_R20_FLINT_REPLAY_END_TICK")
         .ok()
         .and_then(|value| value.parse::<u32>().ok())
@@ -5543,7 +5564,9 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let mut state =
         test_state(City::new_blank("/tmp/mac-r20-flint-calendar.sc2", "Blank").unwrap());
     state.engine_fidelity = EngineFidelity::Mac68k;
-    if let Some((startup_ticks, title_tick, city_loop_tick, native_rng)) = native_open {
+    if let Some((startup_ticks, title_tick, _, native_rng, music_callback_ticks)) =
+        native_open
+    {
         let mut startup_ticks = startup_ticks.into_iter();
         let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
             startup_ticks
@@ -5564,7 +5587,9 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         else {
             panic!("native Flint save does not need classic CTY conversion");
         };
-        let mut music_ticks = [city_loop_tick, city_loop_tick].into_iter();
+        let mut music_ticks = music_callback_ticks.into_iter();
+        let mut music_active = false;
+        let mut music_results = Vec::with_capacity(2);
         crate::app::runtime::open_city_document_for_command(
             &mut state,
             &selected_command,
@@ -5572,17 +5597,28 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             (640, 480),
             1.0,
             |state| {
-                state.mac_music_callback(
-                    music_ticks
-                        .next()
-                        .expect("captured title/open music TickCount"),
-                    true,
-                );
+                let now = music_ticks
+                    .next()
+                    .expect("captured title/open music TickCount");
+                music_results.push(state.mac_music_callback_with_playback(
+                    now,
+                    &mut music_active,
+                    |active| *active,
+                    |active, _song| {
+                        *active = true;
+                        now
+                    },
+                ));
             },
             |_| {},
         )
         .expect("production title command opens the selected Flint city");
         assert_eq!(music_ticks.next(), None, "city open consumes two callbacks");
+        assert_eq!(
+            music_results,
+            [Some(10_018), None],
+            "first captured callback starts the title track; the second is deadline-gated"
+        );
         assert_eq!(
             (
                 state.mac_process_rng.seed(),

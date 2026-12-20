@@ -190,6 +190,20 @@ impl MacLoopScheduler {
     pub(super) fn current_tick(&self) -> u32 {
         Self::sample_tick(self.live_clock, self.clock_origin, self.elapsed)
     }
+
+    /// CODE 8's accepted non-portal XUND path calls CODE 2 `FUN_00000372`,
+    /// which stores `_TickCount() + 30` into the independent CODE 6 actor
+    /// deadline (`ffff8cb2`). The event/SystemTask tail is not represented by
+    /// this deadline update.
+    pub(super) fn defer_actor_sweep_for_xund_timing(&mut self) {
+        let now = if self.live_clock {
+            super::title_flow::mac_tick_count()
+        } else {
+            self.current_tick()
+        };
+        self.actor_deadline = now.wrapping_add(30);
+    }
+
     pub(super) fn set_viewport_size(&mut self, size: (u32, u32)) {
         self.viewport_size = Some(size);
     }

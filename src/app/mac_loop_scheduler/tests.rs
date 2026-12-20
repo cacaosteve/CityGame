@@ -3737,6 +3737,131 @@ fn mac_saved_actor_sweep_matches_native_snapshot_on_both_layouts() {
     }
 }
 
+/// Compare the actual Mac actor worker against the retained R31 native CODE 6
+/// entry/return capture. The capture directory and source Flint save stay
+/// outside the repository because they are private research artifacts.
+#[test]
+#[ignore = "requires the retained R31 native CODE 6 capture and Flint.city"]
+fn mac_r31_code6_actor_worker_matches_native_entry_and_return() {
+    let capture_dir = std::path::PathBuf::from(
+        std::env::var("CITYGAME_MAC_R31_CODE6_CAPTURE_DIR")
+            .expect("set CITYGAME_MAC_R31_CODE6_CAPTURE_DIR to the retained R31 capture"),
+    );
+    let source_path = std::env::var("CITYGAME_MAC_R31_FLINT_CITY")
+        .expect("set CITYGAME_MAC_R31_FLINT_CITY to the original Flint.city save");
+    let read_meta = |label: &str| {
+        let path = capture_dir.join(format!("{label}.json"));
+        let bytes = std::fs::read(&path).unwrap_or_else(|error| {
+            panic!("read native CODE 6 metadata {}: {error}", path.display())
+        });
+        serde_json::from_slice::<serde_json::Value>(&bytes).expect("parse native CODE 6 metadata")
+    };
+    let entry = read_meta("code6-next-entry");
+    let returned = read_meta("code6-next-return");
+    assert_eq!(entry["city_age_counter"].as_u64(), Some(22_500));
+    assert_eq!(returned["city_age_counter"].as_u64(), Some(22_500));
+
+    let read_plane = |label: &str, plane: &str| {
+        let path = capture_dir.join(format!("{label}-{plane}-rows.bin"));
+        let bytes = std::fs::read(&path)
+            .unwrap_or_else(|error| panic!("read native CODE 6 plane {}: {error}", path.display()));
+        assert_eq!(bytes.len(), CITY_TILES, "{}", path.display());
+        bytes
+    };
+    let entry_xbld = read_plane("code6-next-entry", "xbld");
+    let entry_xtxt = read_plane("code6-next-entry", "xtxt");
+    let return_xbld = read_plane("code6-next-return", "xbld");
+    let return_xtxt = read_plane("code6-next-return", "xtxt");
+    let entry_xthg = std::fs::read(capture_dir.join("code6-next-entry-xthg.bin"))
+        .expect("read native CODE 6 entry XTHG");
+    let return_xthg = std::fs::read(capture_dir.join("code6-next-return-xthg.bin"))
+        .expect("read native CODE 6 return XTHG");
+    assert_eq!(
+        entry_xthg.len(),
+        XTHG_RECORD_COUNT * crate::win95_overlay::XTHG_RECORD_SIZE
+    );
+    assert_eq!(return_xthg.len(), entry_xthg.len());
+
+    let parse_hex = |meta: &serde_json::Value, key: &str| {
+        u32::from_str_radix(
+            meta[key].as_str().expect("native RNG metadata is a string"),
+            16,
+        )
+        .expect("parse native RNG metadata")
+    };
+    let mut quickdraw = MacToolboxRng::new(parse_hex(&entry, "quickdraw"));
+    let mut game_rng = MacGameLcgRng::new(parse_hex(&entry, "game_lcg"));
+    let mut app_lfsr = MacAppLfsrRng::new(
+        u16::from_str_radix(
+            entry["app_lfsr"]
+                .as_str()
+                .expect("native app LFSR metadata is a string"),
+            16,
+        )
+        .expect("parse native app LFSR metadata"),
+    );
+    let mut tick_count = entry["tickcount"].as_u64().expect("native TickCount") as u32;
+
+    let mut city = City::load(&source_path).expect("load original Flint.city save");
+    city.kind = crate::city::CityFileKind::MacCity;
+    // Native plane dumps use the same x-major tile order as CityGame's Mac
+    // actor map accessors, so install all captured cells before the worker.
+    for x in 0..CITY_WIDTH {
+        for y in 0..CITY_HEIGHT {
+            let index = x * CITY_HEIGHT + y;
+            city.set_building_without_mac_census(x, y, entry_xbld[index]);
+            city.set_text_overlay(x, y, entry_xtxt[index]);
+        }
+    }
+    for (slot, bytes) in entry_xthg
+        .chunks_exact(crate::win95_overlay::XTHG_RECORD_SIZE)
+        .enumerate()
+    {
+        city.mac_object_slot_records_mut()[slot] = Win95OverlayRecord::from_bytes(bytes);
+    }
+
+    tick_mac_actors_with_rng_and_clock(
+        &mut city,
+        &mut quickdraw,
+        &mut game_rng,
+        &mut app_lfsr,
+        &mut 0,
+        0,
+        &mut tick_count,
+        &mut None,
+    );
+
+    let actual_xthg = city
+        .traffic_overlays()
+        .expect("Mac actor table after sweep")
+        .iter()
+        .flat_map(|record| record.to_bytes())
+        .collect::<Vec<_>>();
+    let mut actual_xtxt = Vec::with_capacity(CITY_TILES);
+    let mut actual_xbld = Vec::with_capacity(CITY_TILES);
+    for x in 0..CITY_WIDTH {
+        for y in 0..CITY_HEIGHT {
+            actual_xtxt.push(city.text_overlay_at(x, y).unwrap_or(0));
+            actual_xbld.push(city.building_at(x, y));
+        }
+    }
+    assert_eq!(actual_xthg, return_xthg, "complete XTHG after CODE 6");
+    assert_eq!(actual_xtxt, return_xtxt, "complete XTXT after CODE 6");
+    assert_eq!(actual_xbld, return_xbld, "complete XBLD after CODE 6");
+    assert_eq!(quickdraw.seed(), parse_hex(&returned, "quickdraw"));
+    assert_eq!(game_rng.state(), parse_hex(&returned, "game_lcg"));
+    assert_eq!(
+        app_lfsr.state(),
+        u16::from_str_radix(
+            returned["app_lfsr"]
+                .as_str()
+                .expect("native app LFSR metadata is a string"),
+            16,
+        )
+        .expect("parse native return app LFSR metadata")
+    );
+}
+
 /// Optional native CODE 2 differential through the second scheduled actor
 /// sweep. The native snapshots are taken after the phase-3 scan partition,
 /// the second CODE 6 pass, and the phase-4 scan partition.

@@ -3747,6 +3747,22 @@ fn mac_r31_code6_actor_worker_matches_native_entry_and_return() {
         std::env::var("CITYGAME_MAC_R31_CODE6_CAPTURE_DIR")
             .expect("set CITYGAME_MAC_R31_CODE6_CAPTURE_DIR to the retained R31 capture"),
     );
+    assert_mac_code6_capture_matches_actor_worker(&capture_dir, 22_500);
+}
+
+/// Same comparison for R31c's later natural pass at age 23346, which adds a
+/// random-turn LFSR draw and a rejected QuickDraw train-sound gate.
+#[test]
+#[ignore = "requires the retained R31c native CODE 6 capture and Flint.city"]
+fn mac_r31c_late_code6_actor_worker_matches_native_entry_and_return() {
+    let capture_dir = std::path::PathBuf::from(
+        std::env::var("CITYGAME_MAC_R31C_CODE6_CAPTURE_DIR")
+            .expect("set CITYGAME_MAC_R31C_CODE6_CAPTURE_DIR to the retained R31c capture"),
+    );
+    assert_mac_code6_capture_matches_actor_worker(&capture_dir, 23_346);
+}
+
+fn assert_mac_code6_capture_matches_actor_worker(capture_dir: &std::path::Path, age: u64) {
     let source_path = std::env::var("CITYGAME_MAC_R31_FLINT_CITY")
         .expect("set CITYGAME_MAC_R31_FLINT_CITY to the original Flint.city save");
     let read_meta = |label: &str| {
@@ -3758,8 +3774,8 @@ fn mac_r31_code6_actor_worker_matches_native_entry_and_return() {
     };
     let entry = read_meta("code6-next-entry");
     let returned = read_meta("code6-next-return");
-    assert_eq!(entry["city_age_counter"].as_u64(), Some(22_500));
-    assert_eq!(returned["city_age_counter"].as_u64(), Some(22_500));
+    assert_eq!(entry["city_age_counter"].as_u64(), Some(age));
+    assert_eq!(returned["city_age_counter"].as_u64(), Some(age));
 
     let read_plane = |label: &str, plane: &str| {
         let path = capture_dir.join(format!("{label}-{plane}-rows.bin"));

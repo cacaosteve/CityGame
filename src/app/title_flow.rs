@@ -1055,6 +1055,27 @@ mod title_open_tests {
         }
     }
 
+    /// R36's natural Flint callback at TickCount 64918 started from zero
+    /// history and deadline. Its route-entry RAM at 84393 holds history
+    /// `[0, 0, 0, 7]` and deadline 74179: one commit of offset 7 whose delay is
+    /// read by song offset (9000), not by choice index (11000 would place the
+    /// request before the callback).
+    #[test]
+    fn mac_music_r36_callback_commits_offset_seven_with_offset_indexed_delay() {
+        let mut selector = MacMusicSelector::default();
+        let mut rng = MacGameLcgRng::new(0xe8d2_eae9);
+        assert_eq!(
+            selector.select(&mut rng, true, 64_918, false, |song| {
+                assert_eq!(song, 10_007);
+                65_179
+            }),
+            Some(10_007)
+        );
+        assert_eq!(rng.state(), 0x3e97_336e);
+        assert_eq!(selector.recent, [0, 0, 0, 7]);
+        assert_eq!(selector.deadline, 74_179);
+    }
+
     #[test]
     fn mac_music_last_delay_reads_signed_caller_frame_word() {
         let seed = (1..100_000)

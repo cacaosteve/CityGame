@@ -471,8 +471,9 @@ impl ViewerState {
         // idle controller consumes that signal before calendar pending work,
         // and calls the selected XTHG walk only when speed/mode/busy gates
         // admit it. The native 30/45 ms deadline is due by the next ordinary
-        // 200 ms pulse; direct command 0x1fd and exact GetTickCount phase are
-        // outside this portable adapter.
+        // 200 ms pulse. The frame's direct WM_COMMAND 0x1fd pulse has no
+        // in-image producer, and exact GetTickCount phase is outside this
+        // portable adapter.
         if self
             .pe_idle_scheduler
             .take_things_opportunity(timer_speed, mode, input_busy)

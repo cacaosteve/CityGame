@@ -5893,6 +5893,35 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             );
             sequence
         });
+    // Native route rows carry the post-increment age; key them by the
+    // dispatch's pre-increment age to match CityGame's calendar phase.
+    let route_fit_end_seeds = std::env::var_os("CITYGAME_MAC_R20_ROUTE_FIT_NATIVE_RETURNS")
+        .map(PathBuf::from)
+        .map(|path| {
+            // The observer occasionally logs one return twice; only a return
+            // that follows an entry closes a call.
+            let mut by_age = std::collections::HashMap::<u32, Vec<u32>>::new();
+            let mut entry_open = false;
+            for line in std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("read native R20 route returns {path:?}: {error}"))
+                .lines()
+            {
+                let fields: Vec<_> = line.split(',').collect();
+                match fields.get(1).copied() {
+                    Some("CODE14.export217_route") => {
+                        entry_open = true;
+                        continue;
+                    }
+                    Some("CODE14.export217_route.return") if entry_open => entry_open = false,
+                    _ => continue,
+                }
+                let age: u32 = fields[4].parse().expect("native route age");
+                by_age.entry(age - 1).or_default().push(
+                    u32::from_str_radix(fields[6], 16).expect("native route return QuickDraw seed"),
+                );
+            }
+            by_age
+        });
     let expected_route_qd = std::env::var("CITYGAME_MAC_R20_ROUTE_EXPECTED_QD")
         .ok()
         .and_then(|value| u32::from_str_radix(value.trim_start_matches("0x"), 16).ok());
@@ -6352,6 +6381,9 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                         state.mac_game_rng.state(),
                         state.mac_app_lfsr.state(),
                     );
+                    if boundary_snapshot_age == Some(age_after_poll) {
+                        capture_boundary_snapshot(&state, tick, "review-timeout-return");
+                    }
                 }
             } else if !actor_check_ticks.contains(&tick) {
                 state.mac_loop_scheduler.advance_captured_elapsed(ticks_duration(
@@ -6508,10 +6540,34 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 },
             )
         };
+        let pass_fit_seeds = route_fit_end_seeds
+            .as_ref()
+            .and_then(|by_age| by_age.get(&age_before));
         let (advance, route_calls, root_costs_consumed) = if capture_route_trace {
             let ((advance, consumed), route_calls) =
                 super::super::budget::with_mac_transit_test_route_trace(|| {
-                    if let Some(sequence) = route_root_cost_sequence.as_ref() {
+                    if let Some(seeds) = pass_fit_seeds {
+                        let (advance, matches) =
+                            super::super::budget::with_mac_transit_test_root_cost_fit(
+                                seeds.iter().copied(),
+                                finish_calendar_phase,
+                            );
+                        let output = route_trace_output
+                            .as_ref()
+                            .expect("route fit requires a route trace output")
+                            .with_extension("fit.csv");
+                        let mut csv = String::from("index,matching_roots,min,max\n");
+                        for (index, roots) in matches.iter().enumerate() {
+                            csv.push_str(&format!(
+                                "{index},{},{},{}\n",
+                                roots.len(),
+                                roots.first().map_or(String::new(), |r| format!("{r:02x}")),
+                                roots.last().map_or(String::new(), |r| format!("{r:02x}")),
+                            ));
+                        }
+                        std::fs::write(output, csv).expect("write R20 route root fit");
+                        (advance, Some(matches.len()))
+                    } else if let Some(sequence) = route_root_cost_sequence.as_ref() {
                         let (advance, consumed) =
                             super::super::budget::with_mac_transit_test_root_cost_sequence(
                                 sequence.iter().copied(),
@@ -6532,6 +6588,19 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     }
                 });
             (advance, route_calls, consumed)
+        } else if let Some(seeds) = pass_fit_seeds {
+            let (advance, matches) = super::super::budget::with_mac_transit_test_root_cost_fit(
+                seeds.iter().copied(),
+                finish_calendar_phase,
+            );
+            let unmatched = matches.iter().filter(|roots| roots.is_empty()).count();
+            eprintln!(
+                "R20 route fit age={age_before} tick={tick} calls={} native={} unmatched={unmatched} constrained={}",
+                matches.len(),
+                seeds.len(),
+                matches.iter().filter(|roots| roots.len() < 256).count(),
+            );
+            (advance, Vec::new(), None)
         } else {
             (finish_calendar_phase(), Vec::new(), None)
         };

@@ -15,6 +15,13 @@ enum MacTransitTestRootCostOverride {
         fallback: u8,
         consumed: usize,
     },
+    /// Per call, select the lowest root byte whose search ends at the next
+    /// captured native QuickDraw return seed; record every matching byte.
+    FitEndSeeds {
+        expected: std::collections::VecDeque<u32>,
+        pending: Option<u8>,
+        matches: Vec<Vec<u8>>,
+    },
 }
 
 #[cfg(test)]
@@ -120,9 +127,77 @@ fn mac_transit_default_root_cost() -> u8 {
                 *consumed += 1;
                 costs.pop_front().unwrap_or(*fallback)
             }
+            Some(MacTransitTestRootCostOverride::FitEndSeeds { pending, .. }) => {
+                pending.take().unwrap_or(0)
+            }
             None => 0,
         }
     })
+}
+
+#[cfg(test)]
+pub(in crate::app) fn with_mac_transit_test_root_cost_fit<T>(
+    expected_end_seeds: impl IntoIterator<Item = u32>,
+    f: impl FnOnce() -> T,
+) -> (T, Vec<Vec<u8>>) {
+    struct Restore(Option<MacTransitTestRootCostOverride>);
+
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            MAC_TRANSIT_TEST_ROOT_COST.with(|override_cost| {
+                override_cost.replace(self.0.take());
+            });
+        }
+    }
+
+    let prior = MAC_TRANSIT_TEST_ROOT_COST.with(|override_cost| {
+        override_cost.replace(Some(MacTransitTestRootCostOverride::FitEndSeeds {
+            expected: expected_end_seeds.into_iter().collect(),
+            pending: None,
+            matches: Vec::new(),
+        }))
+    });
+    let restore = Restore(prior);
+    let result = f();
+    let matches = MAC_TRANSIT_TEST_ROOT_COST.with(|override_cost| {
+        match override_cost.borrow_mut().as_mut() {
+            Some(MacTransitTestRootCostOverride::FitEndSeeds { matches, .. }) => {
+                std::mem::take(matches)
+            }
+            _ => Vec::new(),
+        }
+    });
+    drop(restore);
+    (result, matches)
+}
+
+/// Under a fit override, `probe` runs the search with one root byte on a copy
+/// of the QuickDraw stream and returns its end seed.
+#[cfg(test)]
+pub(in crate::app) fn mac_transit_test_fit_root_cost(mut probe: impl FnMut(u8) -> u32) {
+    let expected = MAC_TRANSIT_TEST_ROOT_COST.with(|override_cost| {
+        match override_cost.borrow_mut().as_mut() {
+            Some(MacTransitTestRootCostOverride::FitEndSeeds { expected, .. }) => {
+                Some(expected.pop_front())
+            }
+            _ => None,
+        }
+    });
+    let Some(expected) = expected else {
+        return;
+    };
+    let matching: Vec<u8> = expected.map_or_else(Vec::new, |seed| {
+        (0..=u8::MAX).filter(|&root| probe(root) == seed).collect()
+    });
+    MAC_TRANSIT_TEST_ROOT_COST.with(|override_cost| {
+        if let Some(MacTransitTestRootCostOverride::FitEndSeeds {
+            pending, matches, ..
+        }) = override_cost.borrow_mut().as_mut()
+        {
+            *pending = matching.first().copied();
+            matches.push(matching);
+        }
+    });
 }
 
 #[cfg(test)]

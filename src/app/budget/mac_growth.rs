@@ -668,21 +668,37 @@ pub(in crate::app) fn mac_budget_try_transit_route_at(
 
     #[cfg(test)]
     let quickdraw_seed_start = rng.seed();
+    let cell_at = |cell_x, cell_y| MacTransitRouteCell {
+        building: city.building_at(cell_x, cell_y),
+        zone_low: city
+            .zone_at(cell_x, cell_y)
+            .map_or(0, |zone| zone.raw_bits() & 0x0f),
+        tunnel_levels: city.tunnel_levels_at(cell_x, cell_y),
+        underground: city.underground_at(cell_x, cell_y),
+        text_overlay: city.text_overlay_at(cell_x, cell_y).unwrap_or(0),
+    };
+    #[cfg(test)]
+    super::mac_transit_route::mac_transit_test_fit_root_cost(|root| {
+        let mut probe = *rng;
+        mac_transit_route_search_with_root_cost(
+            x,
+            y,
+            zone_category,
+            growth_coefficient,
+            100,
+            root,
+            &cell_at,
+            || probe.random_i16(),
+        );
+        probe.seed()
+    });
     let route = mac_transit_route_search(
         x,
         y,
         zone_category,
         growth_coefficient,
         100,
-        |cell_x, cell_y| MacTransitRouteCell {
-            building: city.building_at(cell_x, cell_y),
-            zone_low: city
-                .zone_at(cell_x, cell_y)
-                .map_or(0, |zone| zone.raw_bits() & 0x0f),
-            tunnel_levels: city.tunnel_levels_at(cell_x, cell_y),
-            underground: city.underground_at(cell_x, cell_y),
-            text_overlay: city.text_overlay_at(cell_x, cell_y).unwrap_or(0),
-        },
+        cell_at,
         || rng.random_i16(),
     );
     #[cfg(test)]

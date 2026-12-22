@@ -1000,6 +1000,8 @@ struct ViewerState {
     sound_effects_enabled: bool,
     /// Win95 `WM_ACTIVATEAPP` flag `[0x4c70fc]`, initially clear.
     pe_app_active: bool,
+    /// Tool selected before a Win95 Shift/Ctrl click borrowed Query or Bulldoze.
+    pe_modifier_tool_restore: Option<ui::EditTool>,
     music_enabled: bool,
     no_disasters_enabled: bool,
     balloon_help_enabled: bool,

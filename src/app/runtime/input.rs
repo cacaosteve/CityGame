@@ -20,6 +20,7 @@ pub(super) struct InputState {
     pub(super) painting: bool,
     pub(super) paint_tile: Option<(usize, usize)>,
     pub(super) shift_down: bool,
+    pub(super) ctrl_down: bool,
     pub(super) mouse_pos: Vec2,
     mac_budget_review_pointer_down: Option<Vec2>,
     pub(super) touch: TouchTracker,
@@ -41,6 +42,7 @@ impl InputState {
             painting: false,
             paint_tile: None,
             shift_down: false,
+            ctrl_down: false,
             mouse_pos: Vec2::ZERO,
             mac_budget_review_pointer_down: None,
             touch: TouchTracker::new(),
@@ -922,6 +924,10 @@ fn handle_keyboard_event(
                 keycode: Some(Keycode::LShift | Keycode::RShift),
                 ..
             } => input.shift_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
+                ..
+            } => input.ctrl_down = false,
             _ => {}
         }
         return;
@@ -943,6 +949,14 @@ fn handle_keyboard_event(
         } => {
             input.shift_down = false;
         }
+        Event::KeyDown {
+            keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
+            ..
+        } => input.ctrl_down = true,
+        Event::KeyUp {
+            keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
+            ..
+        } => input.ctrl_down = false,
         Event::KeyDown {
             keycode: Some(Keycode::Escape),
             ..
@@ -1525,6 +1539,7 @@ fn handle_mouse_event(
                 &mut input.painting,
                 &mut input.paint_tile,
                 input.shift_down,
+                input.ctrl_down,
                 video,
                 window,
                 sound.as_ref(),

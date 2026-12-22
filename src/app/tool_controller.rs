@@ -524,7 +524,19 @@ impl ViewerState {
         if panning {
             GameCursor::Pan
         } else {
-            GameCursor::for_tool(self.tool)
+            GameCursor::for_tool(self.displayed_tool())
+        }
+    }
+
+    /// The selected tool, ignoring a Query/Bulldoze borrowed by a held
+    /// Win95 Shift/Ctrl click.
+    pub(super) fn displayed_tool(&self) -> EditTool {
+        self.pe_modifier_tool_restore.unwrap_or(self.tool)
+    }
+
+    pub(super) fn restore_pe_modifier_tool(&mut self) {
+        if let Some(tool) = self.pe_modifier_tool_restore.take() {
+            self.tool = tool;
         }
     }
 

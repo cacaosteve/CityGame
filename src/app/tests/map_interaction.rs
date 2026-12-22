@@ -163,8 +163,12 @@ fn map_down_matrix_retains_mouse_painting_only_on_the_audited_no_action_paths() 
                             shift,
                             |_, _| {},
                         );
+                        // Win95 Shift-click is Query (dispatcher `0x43f220`, MK_SHIFT).
+                        let win95_query = shift && fidelity == EngineFidelity::Win95;
                         let retains = mode == AppMode::CityView
-                            && (tool == EditTool::Query || (shift && shift_gated.contains(&tool)));
+                            && (tool == EditTool::Query
+                                || win95_query
+                                || (shift && shift_gated.contains(&tool)));
                         assert_eq!(
                             painting,
                             if retains { initial_painting } else { true },
@@ -188,6 +192,11 @@ fn valid_network_down_respects_shift_without_resetting_prior_mouse_painting() {
         for tool in [EditTool::Road, EditTool::Pipes, EditTool::Highway] {
             for shift in [false, true] {
                 for initial_painting in [false, true] {
+                    if shift && fidelity == EngineFidelity::Win95 {
+                        // Win95 Shift-click queries instead; see
+                        // `win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool`.
+                        continue;
+                    }
                     let mut state = fixture(tool, AppMode::CityView, fidelity);
                     let screen = tile_screen(&state, (20, 20));
                     let mut painting = initial_painting;
@@ -890,4 +899,49 @@ fn win95_shift_cancelled_drag_plays_the_command_failure_sound() {
     let mut idle = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
     let outcome = idle.release_left_mouse_drag(true);
     assert!(drag_release_sounds(&idle, &outcome).is_empty(), "no drag");
+}
+
+#[test]
+fn win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool() {
+    use crate::app::map_interaction::begin_map_pointer_interaction_with_modifiers;
+    let click = |state: &mut ViewerState, tile: (usize, usize), shift: bool, ctrl: bool| {
+        let screen = tile_screen(state, tile);
+        let mut painting = false;
+        let mut paint_tile = None;
+        begin_map_pointer_interaction_with_modifiers(
+            state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            shift,
+            ctrl,
+            |_, _| {},
+        );
+        painting
+    };
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    state.begin_network_drag(20, 20, NetworkKind::Road);
+    state.update_network_drag_to((22, 20));
+    state.release_left_mouse_drag(false);
+    assert!(NetworkKind::Road.contains(state.city.building_at(21, 20)));
+
+    assert!(!click(&mut state, (21, 20), true, false));
+    assert!(state.query_is_inspect && state.city_info_dialog.is_some());
+    assert_eq!(state.tool, EditTool::Road, "Query restores at once");
+    assert!(state.network_drag.is_none());
+    state.close_city_info_dialog();
+
+    assert!(click(&mut state, (21, 20), false, true));
+    assert_eq!(state.tool, EditTool::Bulldoze, "held Ctrl drag bulldozes");
+    assert_eq!(state.displayed_tool(), EditTool::Road);
+    assert!(!NetworkKind::Road.contains(state.city.building_at(21, 20)));
+    state.restore_pe_modifier_tool();
+    assert_eq!(state.tool, EditTool::Road);
+
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    assert!(click(&mut state, (30, 30), false, true));
+    assert_eq!(state.tool, EditTool::Road);
+    assert!(state.network_drag.is_some(), "Mac keeps the selected tool");
 }

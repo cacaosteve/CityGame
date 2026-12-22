@@ -67,6 +67,7 @@ pub(super) fn apply_map_touch_action(
                 &mut next_painting,
                 &mut next_tile,
                 shift_down,
+                false,
                 video,
                 window,
                 sound,
@@ -120,11 +121,12 @@ pub(super) fn handle_map_left_pointer_down(
     painting: &mut bool,
     paint_tile: &mut Option<(usize, usize)>,
     shift_down: bool,
+    ctrl_down: bool,
     video: &sdl3::VideoSubsystem,
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
-    begin_map_pointer_interaction(
+    begin_map_pointer_interaction_with_modifiers(
         state,
         screen,
         window_size,
@@ -132,6 +134,7 @@ pub(super) fn handle_map_left_pointer_down(
         painting,
         paint_tile,
         shift_down,
+        ctrl_down,
         |state, effect| apply_map_feedback(state, effect, video, window, sound),
     );
 }
@@ -146,9 +149,51 @@ pub(super) fn begin_map_pointer_interaction(
     painting: &mut bool,
     paint_tile: &mut Option<(usize, usize)>,
     shift_down: bool,
+    feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
+) {
+    begin_map_pointer_interaction_with_modifiers(
+        state,
+        screen,
+        window_size,
+        pixel_scale,
+        painting,
+        paint_tile,
+        shift_down,
+        false,
+        feedback,
+    );
+}
+
+/// Win95 city clicks pass `WM_LBUTTONDOWN` flags to dispatcher `0x43f220`,
+/// which runs command 16 (Query) for `MK_SHIFT` and command 0 sub-mode 0
+/// (Bulldoze) for `MK_CONTROL` in place of the selected command.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn begin_map_pointer_interaction_with_modifiers(
+    state: &mut ViewerState,
+    screen: Vec2,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+    painting: &mut bool,
+    paint_tile: &mut Option<(usize, usize)>,
+    shift_down: bool,
+    ctrl_down: bool,
     mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
 ) {
     state.close_tool_menu();
+    if state.mode == AppMode::CityView
+        && state.engine_fidelity.uses_win95()
+        && (shift_down || ctrl_down)
+    {
+        let borrowed = if shift_down {
+            EditTool::Query
+        } else {
+            EditTool::Bulldoze
+        };
+        if state.tool != borrowed {
+            state.pe_modifier_tool_restore.get_or_insert(state.tool);
+            state.tool = borrowed;
+        }
+    }
     state.update_hover_tile(screen, window_size, pixel_scale);
     *paint_tile = None;
     if state.mode == AppMode::EditNewMap {
@@ -255,6 +300,9 @@ pub(super) fn begin_map_pointer_interaction(
                 );
             }
         }
+    }
+    if !*painting || state.tool == EditTool::Query {
+        state.restore_pe_modifier_tool();
     }
 }
 
@@ -409,6 +457,7 @@ pub(super) fn release_map_tools(
     for effect in drag_release_sounds(state, &outcome) {
         play_placement_sound(sound_effects, effect);
     }
+    state.restore_pe_modifier_tool();
     if outcome.terrain_tiles > 0 {
         play_placement_sound(sound_effects, PlacementSound::Build);
     }

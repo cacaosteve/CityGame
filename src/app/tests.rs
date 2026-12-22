@@ -106,6 +106,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         pe_hurricane_wind_remaining: 0,
         sound_effects_enabled,
         pe_app_active: false,
+        pe_modifier_tool_restore: None,
         music_enabled,
         no_disasters_enabled,
         balloon_help_enabled: false,

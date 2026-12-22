@@ -38,10 +38,20 @@ pub(super) enum GameCursor {
     Water,
     Trees,
     Pan,
+    Help,
+}
+
+/// Keys Mac `FUN_0003adfc` polls on every cursor update: Option (CODE 2
+/// export 78), Shift (export 77) and key code `0x0b`, B (export 79).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct HeldCursorKeys {
+    pub(super) option: bool,
+    pub(super) shift: bool,
+    pub(super) b: bool,
 }
 
 impl GameCursor {
-    const ALL: [Self; 25] = [
+    const ALL: [Self; 26] = [
         Self::Arrow,
         Self::Center,
         Self::Query,
@@ -67,6 +77,7 @@ impl GameCursor {
         Self::Water,
         Self::Trees,
         Self::Pan,
+        Self::Help,
     ];
 
     pub(super) fn for_tool(tool: EditTool) -> Self {
@@ -165,12 +176,13 @@ impl GameCursor {
             Self::Water => 1016,
             Self::Trees => 1003,
             Self::Pan => 1010,
+            Self::Help => 1029,
         }
     }
 
     fn fallback_system(self) -> SystemCursor {
         match self {
-            Self::Arrow => SystemCursor::Arrow,
+            Self::Arrow | Self::Help => SystemCursor::Arrow,
             Self::Query => SystemCursor::Hand,
             Self::Pan => SystemCursor::SizeAll,
             _ => SystemCursor::Crosshair,

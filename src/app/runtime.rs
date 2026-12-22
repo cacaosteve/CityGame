@@ -534,6 +534,11 @@ pub fn run() -> Result<()> {
                 renderer.size(),
                 ps,
                 host_ui,
+                super::cursors::HeldCursorKeys {
+                    option: input.option_down,
+                    shift: input.shift_down,
+                    b: input.b_down,
+                },
             ));
             sync_sign_text_input(
                 &video,

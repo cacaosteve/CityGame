@@ -6,7 +6,7 @@
 //! with their existing owners.
 
 use super::ViewerState;
-use super::cursors::GameCursor;
+use super::cursors::{GameCursor, HeldCursorKeys};
 use crate::city::{AppMode, CITY_HEIGHT, CITY_WIDTH};
 use glam::Vec2;
 use sdl3::mouse::MouseWheelDirection;
@@ -326,8 +326,9 @@ impl ViewerState {
     /// palette (`host_ui`).
     ///
     /// Mac CODE 10 `FUN_0003adfc` asks `FindWindow`: inside the map window's
-    /// content region, which holds its scroll bars, it keeps the tool cursor;
-    /// anywhere else it sets cursor 0, the arrow.
+    /// content region, which holds its scroll bars, Option (cursor `0xb`),
+    /// then in the city Shift (`0x17`) and B (2), override the tool cursor;
+    /// anywhere else Shift sets `0x1d` and no key cursor 0, the arrow.
     pub(super) fn cursor_kind_at(
         &self,
         panning: bool,
@@ -335,13 +336,26 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
         host_ui: bool,
+        keys: HeldCursorKeys,
     ) -> GameCursor {
         if panning {
             return self.cursor_kind(panning);
         }
         if !self.engine_fidelity.uses_win95() {
-            return if host_ui {
-                GameCursor::Arrow
+            if host_ui {
+                return if keys.shift {
+                    GameCursor::Help
+                } else {
+                    GameCursor::Arrow
+                };
+            }
+            let city = self.mode == AppMode::CityView;
+            return if keys.option && (city || self.mode == AppMode::EditNewMap) {
+                GameCursor::Center
+            } else if city && keys.shift {
+                GameCursor::Query
+            } else if city && keys.b {
+                GameCursor::Bulldoze
             } else {
                 self.cursor_kind(panning)
             };

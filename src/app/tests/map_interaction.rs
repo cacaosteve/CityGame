@@ -1522,39 +1522,41 @@ fn mac_scroll_bars_step_repeat_and_drop_both_axes_like_code5_61c2() {
 
 #[test]
 fn win95_view_cursor_is_arrow_over_scrollbars_and_host_ui_like_0x4104c0() {
-    use crate::app::cursors::GameCursor;
+    use crate::app::cursors::{GameCursor, HeldCursorKeys};
+    let keys = HeldCursorKeys::default();
     let corner = Vec2::new(WINDOW.0 as f32 - 8.0, WINDOW.1 as f32 - 8.0);
     let view = Vec2::new(300.0, 300.0);
     let state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
     let tool = state.cursor_kind(false);
     assert_ne!(tool, GameCursor::Arrow);
     assert_eq!(
-        state.cursor_kind_at(false, view, WINDOW, SCALE, false),
+        state.cursor_kind_at(false, view, WINDOW, SCALE, false, keys),
         tool
     );
     assert_eq!(
-        state.cursor_kind_at(false, corner, WINDOW, SCALE, false),
+        state.cursor_kind_at(false, corner, WINDOW, SCALE, false, keys),
         GameCursor::Arrow
     );
     assert_eq!(
-        state.cursor_kind_at(false, view, WINDOW, SCALE, true),
+        state.cursor_kind_at(false, view, WINDOW, SCALE, true, keys),
         GameCursor::Arrow
     );
     // The scrollbar children get the arrow too; panning keeps Pan.
     let strip = Vec2::new(WINDOW.0 as f32 - 8.0, 300.0);
     assert_eq!(
-        state.cursor_kind_at(false, strip, WINDOW, SCALE, false),
+        state.cursor_kind_at(false, strip, WINDOW, SCALE, false, keys),
         GameCursor::Arrow
     );
     assert_eq!(
-        state.cursor_kind_at(true, corner, WINDOW, SCALE, true),
+        state.cursor_kind_at(true, corner, WINDOW, SCALE, true, keys),
         GameCursor::Pan
     );
 }
 
 #[test]
 fn mac_cursor_is_tool_in_the_map_window_and_arrow_elsewhere_like_3adfc() {
-    use crate::app::cursors::GameCursor;
+    use crate::app::cursors::{GameCursor, HeldCursorKeys};
+    let keys = HeldCursorKeys::default();
     let mac = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
     let tool = mac.cursor_kind(false);
     assert_ne!(tool, GameCursor::Arrow);
@@ -1564,17 +1566,61 @@ fn mac_cursor_is_tool_in_the_map_window_and_arrow_elsewhere_like_3adfc() {
         Vec2::new(WINDOW.0 as f32 - 8.0, 300.0),
         Vec2::new(WINDOW.0 as f32 - 8.0, WINDOW.1 as f32 - 8.0),
     ] {
-        assert_eq!(mac.cursor_kind_at(false, point, WINDOW, SCALE, false), tool);
+        assert_eq!(
+            mac.cursor_kind_at(false, point, WINDOW, SCALE, false, keys),
+            tool
+        );
     }
     // Menubar, palette and other windows are not: cursor 0.
     assert_eq!(
-        mac.cursor_kind_at(false, Vec2::new(300.0, 300.0), WINDOW, SCALE, true),
+        mac.cursor_kind_at(false, Vec2::new(300.0, 300.0), WINDOW, SCALE, true, keys),
         GameCursor::Arrow
     );
     assert_eq!(
-        mac.cursor_kind_at(true, Vec2::new(300.0, 300.0), WINDOW, SCALE, true),
+        mac.cursor_kind_at(true, Vec2::new(300.0, 300.0), WINDOW, SCALE, true, keys),
         GameCursor::Pan
     );
+}
+
+#[test]
+fn mac_held_keys_pick_the_centre_query_bulldoze_and_help_cursors_like_3adfc() {
+    use crate::app::cursors::{GameCursor, HeldCursorKeys};
+    let view = Vec2::new(300.0, 300.0);
+    let at = |state: &ViewerState, host_ui, option, shift, b| {
+        state.cursor_kind_at(
+            false,
+            view,
+            WINDOW,
+            SCALE,
+            host_ui,
+            HeldCursorKeys { option, shift, b },
+        )
+    };
+    let city = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    let tool = city.cursor_kind(false);
+    // Option (`0xb`) is tested first, then Shift (`0x17`), then B (2).
+    assert_eq!(at(&city, false, true, true, true), GameCursor::Center);
+    assert_eq!(at(&city, false, false, true, true), GameCursor::Query);
+    assert_eq!(at(&city, false, false, false, true), GameCursor::Bulldoze);
+    assert_eq!(at(&city, false, false, false, false), tool);
+    // Outside the map window only Shift matters: `0x1d`, CURS 1029.
+    assert_eq!(at(&city, true, false, true, false), GameCursor::Help);
+    assert_eq!(at(&city, true, true, false, true), GameCursor::Arrow);
+    assert_eq!(GameCursor::Help.resource_id(), 1000 + 0x1d);
+
+    // The map editor (`ffffe0c4 == 0`) tests only Option.
+    let editor = fixture(
+        EditTool::RaiseTerrain,
+        AppMode::EditNewMap,
+        EngineFidelity::Mac68k,
+    );
+    let terrain = editor.cursor_kind(false);
+    assert_eq!(at(&editor, false, true, false, false), GameCursor::Center);
+    assert_eq!(at(&editor, false, false, true, true), terrain);
+
+    // Win95 hover ignores these keys.
+    let pe = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    assert_eq!(at(&pe, false, true, true, true), pe.cursor_kind(false));
 }
 
 #[test]

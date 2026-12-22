@@ -3283,8 +3283,8 @@ fn visible_city_palette_buttons_apply_expected_runtime_actions() {
                 assert_eq!(pop_command(), None);
             }
             UiAction::CenterMap => {
-                assert!(!state.handle_ui_action_state(action), "{action:?}");
-                assert_eq!(pop_command(), Some(AppCommand::CenterMap));
+                assert!(state.handle_ui_action_state(action), "{action:?}");
+                assert_eq!(state.tool, EditTool::Center);
                 assert_eq!(pop_command(), None);
             }
             UiAction::OpenCityMap
@@ -7975,7 +7975,7 @@ fn title_generate_and_play_generates_terrain_and_enters_city_view() {
     );
 
     assert_eq!(state.mode, AppMode::CityView);
-    assert_eq!(state.tool, EditTool::Query);
+    assert_eq!(state.tool, EditTool::Center);
     assert!(!state.show_grid);
     assert!(state.show_traffic);
     assert_eq!(state.edit_map_generation_seed, MacToolboxRng::DEFAULT_SEED);
@@ -9499,7 +9499,10 @@ fn pe_modal_live_january_waits_for_budget_before_financial_publication() {
         state.pe_process_game_rand, expected_game_rand,
         "the resumed annual continuation performs the Zoo's four game-LCG draws"
     );
-    let zoo = state.city.microsim_at(zoo_slot).expect("annual Zoo XMIC row");
+    let zoo = state
+        .city
+        .microsim_at(zoo_slot)
+        .expect("annual Zoo XMIC row");
     assert_eq!(
         (zoo.stat0, zoo.stat1, zoo.stat2, zoo.stat3),
         (
@@ -11403,5 +11406,40 @@ fn win95_secondary_article_and_close_match_live_capture() {
     assert_eq!(before["story_bytes"], close["story_bytes"]);
     for key in ["age", "document_tick", "game_lcg", "lfsr"] {
         assert_eq!(before[key], close[key]);
+    }
+}
+
+#[test]
+fn win95_center_button_selects_the_center_tool_and_mac_centers_at_once() {
+    drain_command_queue_for_test();
+    let mut state = test_state(City::new_blank("center.sc2", "Center").unwrap());
+    state.mode = AppMode::CityView;
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.tool = EditTool::Bulldoze;
+    assert!(state.handle_ui_action_state(UiAction::CenterMap));
+    assert_eq!(state.tool, EditTool::Center);
+    assert_eq!(pop_command(), None);
+
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::Bulldoze;
+    assert!(!state.handle_ui_action_state(UiAction::CenterMap));
+    assert_eq!(state.tool, EditTool::Bulldoze);
+    assert_eq!(pop_command(), Some(AppCommand::CenterMap));
+    assert_eq!(pop_command(), None);
+}
+
+#[test]
+fn win95_city_view_entry_defaults_to_the_center_tool() {
+    for (fidelity, expected) in [
+        (EngineFidelity::Win95, EditTool::Center),
+        (EngineFidelity::Mac68k, EditTool::Query),
+    ] {
+        let mut state = test_state(City::new_blank("center.sc2", "Center").unwrap());
+        state.engine_fidelity = fidelity;
+        state.mode = AppMode::EditNewMap;
+        state.tool = EditTool::RaiseTerrain;
+        state.finish_edit_map_after_charter();
+        assert_eq!(state.mode, AppMode::CityView);
+        assert_eq!(state.tool, expected, "{fidelity:?}");
     }
 }

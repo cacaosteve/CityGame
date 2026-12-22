@@ -17,6 +17,10 @@ pub const SOUND_RIOT: u16 = 512;
 pub const SOUND_CHEERS: u16 = 513;
 pub const SOUND_ZAP: u16 = 514;
 pub const SOUND_MAYDAY: u16 = 515;
+/// Win95 Center tool click (`0x43f86a`, `0x1f9`).
+pub const SOUND_CENTER: u16 = 505;
+/// Win95 Center tool on a helicopter (`FUN_00454650`, `0x204`).
+pub const SOUND_CENTER_HELICOPTER: u16 = 516;
 /// Macintosh 68k kind-1 phase-zero takeoff request (`SND` resource 518).
 pub const SOUND_MAC_TAKEOFF: u16 = 518;
 /// Macintosh 68k kind-1 phase-one landing request (`SND` resource 519).

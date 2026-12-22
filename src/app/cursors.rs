@@ -70,6 +70,7 @@ impl GameCursor {
     pub(super) fn for_tool(tool: EditTool) -> Self {
         match tool {
             EditTool::Query => Self::Query,
+            EditTool::Center => Self::Arrow,
             EditTool::Bulldoze => Self::Bulldoze,
             EditTool::RaiseTerrain => Self::RaiseTerrain,
             EditTool::LowerTerrain => Self::LowerTerrain,

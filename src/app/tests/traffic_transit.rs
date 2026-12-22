@@ -1045,8 +1045,8 @@ fn mac_r26_flint_age22602_native_entry_default_root_replay() {
     let native_return = std::fs::read(native_return_path).expect("read R26 native return CGMS");
     let native_routes_path = std::env::var("CITYGAME_R26_FLINT_ROUTE_CALLS")
         .expect("path to the R26 native route-call CSV");
-    let native_routes = std::fs::read_to_string(native_routes_path)
-        .expect("read R26 native route-call CSV");
+    let native_routes =
+        std::fs::read_to_string(native_routes_path).expect("read R26 native route-call CSV");
     let root_costs = native_routes
         .lines()
         .skip(1)

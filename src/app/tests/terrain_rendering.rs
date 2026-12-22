@@ -3451,9 +3451,8 @@ fn pe_lower_crt_tool_matches_native_zone_nibble_cleanup_and_roundtrip() {
     );
 
     let native_planes = win95_terrain_plane_fingerprints(&city);
-    let native_zones = pe_density_plane_fingerprint(1, |x, y| {
-        city.zone_at(x, y).unwrap().raw_bits()
-    });
+    let native_zones =
+        pe_density_plane_fingerprint(1, |x, y| city.zone_at(x, y).unwrap().raw_bits());
     let path = std::env::temp_dir().join(format!(
         "citygame-pe-lower-zone-roundtrip-{}.sc2",
         std::process::id()
@@ -3844,13 +3843,7 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
         city.set_city_funds(100);
         let mut crt = Win95CrtRand::new(1);
         assert_eq!(
-            pe_raise_land_inc_443c60_with_crt(
-                &mut city,
-                Some(&mut crt),
-                center.0,
-                center.1,
-                2,
-            ),
+            pe_raise_land_inc_443c60_with_crt(&mut city, Some(&mut crt), center.0, center.1, 2,),
             Some(18),
             "{label} waits"
         );
@@ -3906,7 +3899,11 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
         );
         assert_eq!(crossing.city_funds(), 75, "{label} cash");
         assert_eq!(crt.seed(), 415_139_642, "{label} CRT");
-        assert_eq!(crossing.building_at(inside.0, inside.1), 0, "{label} cleared");
+        assert_eq!(
+            crossing.building_at(inside.0, inside.1),
+            0,
+            "{label} cleared"
+        );
         for (x, y) in outside {
             assert_eq!(crossing.building_at(x, y), 29, "{label} road at ({x},{y})");
         }
@@ -3971,7 +3968,12 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
         }
         assert_eq!(
             win95_terrain_plane_fingerprints(&bent),
-            [NATIVE_PLANES[0], NATIVE_PLANES[1], xbl_final, NATIVE_PLANES[3]],
+            [
+                NATIVE_PLANES[0],
+                NATIVE_PLANES[1],
+                xbl_final,
+                NATIVE_PLANES[3]
+            ],
             "{label} planes"
         );
     }
@@ -4056,7 +4058,12 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
         }
         assert_eq!(
             win95_terrain_plane_fingerprints(&city),
-            [NATIVE_PLANES[0], NATIVE_PLANES[1], xbl_final, NATIVE_PLANES[3]],
+            [
+                NATIVE_PLANES[0],
+                NATIVE_PLANES[1],
+                xbl_final,
+                NATIVE_PLANES[3]
+            ],
             "{label} planes"
         );
     }
@@ -4159,7 +4166,11 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
             "{label} in-window tile"
         );
         for (x, y) in outside {
-            assert_eq!(city.underground_at(x, y), underground, "{label} at ({x},{y})");
+            assert_eq!(
+                city.underground_at(x, y),
+                underground,
+                "{label} at ({x},{y})"
+            );
         }
         for (x, y) in [inside, outside[0], outside[1]] {
             assert_eq!(city.tile_bits_at(x, y).unwrap().raw_bits(), 0x20);
@@ -4171,7 +4182,12 @@ fn win95_marked_raise_matches_native_adjacent_transport_cleanup() {
         );
         assert_eq!(
             win95_terrain_plane_fingerprints(&city),
-            [NATIVE_PLANES[0], NATIVE_PLANES[1], NATIVE_PLANES[2], xbit_final],
+            [
+                NATIVE_PLANES[0],
+                NATIVE_PLANES[1],
+                NATIVE_PLANES[2],
+                xbit_final
+            ],
             "{label} planes"
         );
         assert_eq!(

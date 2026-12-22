@@ -7159,15 +7159,17 @@ fn mac_r15_tornado_menu_point_matches_live_quickdraw_boundary() {
     // release. CityGame must draw the menu point from its own QuickDraw stream.
     state.mac_process_rng = MacToolboxRng::new(0x5222_343b);
 
-    let command = crate::app::command_bus::app_command_for_menu_command(
-        crate::menu_model::CMD_START_TORNADO,
-    )
-    .expect("Tornado menu command is routed");
+    let command =
+        crate::app::command_bus::app_command_for_menu_command(crate::menu_model::CMD_START_TORNADO)
+            .expect("Tornado menu command is routed");
     state
         .apply_state_app_command(&command)
         .expect("Tornado menu command is handled");
 
-    assert_eq!(state.mac_loop_scheduler.pending_action_point, Some((126, 52)));
+    assert_eq!(
+        state.mac_loop_scheduler.pending_action_point,
+        Some((126, 52))
+    );
     assert_eq!(state.mac_process_rng.seed(), 0x7628_4713);
     assert_eq!(
         state.city.mac_pending_action(),
@@ -7187,14 +7189,16 @@ fn mac_r15_earthquake_selection_during_tornado_enters_shake_prelude() {
     state.traffic.set_speed(GameSpeed::Paused);
     state.mac_process_rng = MacToolboxRng::new(0x5222_343b);
 
-    let tornado = crate::app::command_bus::app_command_for_menu_command(
-        crate::menu_model::CMD_START_TORNADO,
-    )
-    .expect("Tornado menu command is routed");
+    let tornado =
+        crate::app::command_bus::app_command_for_menu_command(crate::menu_model::CMD_START_TORNADO)
+            .expect("Tornado menu command is routed");
     state
         .apply_state_app_command(&tornado)
         .expect("Tornado menu command is handled");
-    assert_eq!(state.mac_loop_scheduler.pending_action_point, Some((126, 52)));
+    assert_eq!(
+        state.mac_loop_scheduler.pending_action_point,
+        Some((126, 52))
+    );
     assert_eq!(state.advance_frame_simulation(Duration::ZERO).days, 0);
     assert_eq!(
         state.city.mac_state_misc_u32_at(0x1044),
@@ -7219,7 +7223,9 @@ fn mac_r15_earthquake_selection_during_tornado_enters_shake_prelude() {
     state.traffic.set_speed(GameSpeed::Cheetah);
     state.mac_loop_scheduler.deadline = 0;
     assert_eq!(
-        state.advance_frame_simulation(Duration::from_millis(100)).days,
+        state
+            .advance_frame_simulation(Duration::from_millis(100))
+            .days,
         0
     );
     assert_eq!(state.city.mac_pending_action(), 0);
@@ -8398,8 +8404,8 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     let boundary_cgms_age = std::env::var("CITYGAME_MAC_R19_BOUNDARY_CGMS_AGE")
         .ok()
         .map(|age| age.parse::<u32>().expect("R19 boundary CGMS age"));
-    let boundary_cgms_output = std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_CGMS_OUTPUT")
-        .map(std::path::PathBuf::from);
+    let boundary_cgms_output =
+        std::env::var_os("CITYGAME_MAC_R19_BOUNDARY_CGMS_OUTPUT").map(std::path::PathBuf::from);
     let boundary_xmic_age = std::env::var("CITYGAME_MAC_R19_BOUNDARY_XMIC_AGE")
         .ok()
         .map(|age| age.parse::<u32>().expect("R19 boundary XMIC age"));
@@ -8654,7 +8660,9 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     for (event_row, line) in BufReader::new(events).lines().skip(1).enumerate() {
         let line = line.expect("read R19 Toolbox event row");
         let fields: Vec<_> = line.split(',').collect();
-        let tick = fields[1].parse::<u32>().expect("EventRecord entry TickCount");
+        let tick = fields[1]
+            .parse::<u32>()
+            .expect("EventRecord entry TickCount");
         let tick_return = fields[2]
             .parse::<u32>()
             .expect("EventRecord return TickCount");
@@ -8675,16 +8683,30 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                     .entry(30_796)
                     .or_default()
                     .push(NativeCall::Calendar { row: usize::MAX });
-                eprintln!("R19 replay captured fiscal-notice MouseDown entry={tick} return={tick_return}");
+                eprintln!(
+                    "R19 replay captured fiscal-notice MouseDown entry={tick} return={tick_return}"
+                );
             }
             if tick_return == 32_637 && fields[7] == "0002" {
                 captured_earthquake_selections.insert(tick_return);
-                eprintln!("R19 replay captured Earthquake MouseUp entry={tick} return={tick_return}");
+                eprintln!(
+                    "R19 replay captured Earthquake MouseUp entry={tick} return={tick_return}"
+                );
             }
         }
     }
-    assert!(timeline.values().flatten().any(|call| matches!(call, NativeCall::Calendar { .. })));
-    assert!(timeline.values().flatten().any(|call| matches!(call, NativeCall::Actor { .. })));
+    assert!(
+        timeline
+            .values()
+            .flatten()
+            .any(|call| matches!(call, NativeCall::Calendar { .. }))
+    );
+    assert!(
+        timeline
+            .values()
+            .flatten()
+            .any(|call| matches!(call, NativeCall::Actor { .. }))
+    );
 
     let ticks_duration =
         |ticks: u32| std::time::Duration::from_nanos((u64::from(ticks) * 1_000_000_000 + 59) / 60);
@@ -8708,7 +8730,10 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             last_frame_tick = tick;
             assert!(state.start_disaster(DisasterKind::Earthquake));
             assert_eq!(state.city.mac_pending_action(), 6);
-            assert_eq!(state.mac_loop_scheduler.pending_action_point, Some((122, 19)));
+            assert_eq!(
+                state.mac_loop_scheduler.pending_action_point,
+                Some((122, 19))
+            );
             assert_eq!(state.mac_process_rng.seed(), 0x0622_9f0c);
         }
         if earthquake_shake_ticks.contains(&tick) {
@@ -8784,7 +8809,10 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
                 "R19 immediate CODE 10 result: selector={:08x} active_flag={:08x} city_mode={:08x} action_active={} pending={}",
                 state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
                 state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0),
-                state.city.mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET).unwrap_or(0),
+                state
+                    .city
+                    .mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET)
+                    .unwrap_or(0),
                 scenario_action::mac_scenario_action_active(&state.city),
                 state.city.mac_pending_action(),
             );
@@ -8805,141 +8833,142 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             notice.dismissed = true;
             notice.button_down = false;
         }
-        let mut run_calendar =
-            |state: &mut ViewerState,
-             last_frame_tick: &mut u32,
-             row: usize,
-             actor_wait: u32| {
-                let sample_b = refresh_b.get(&row).copied().unwrap_or(tick);
-                let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
-                let date_before = state.game_clock;
-                let budget_flag_before = state
-                    .city
-                    .mac_state_misc_u32_at(MISC_YEAR_END_OFFSET)
-                    .unwrap_or(0);
-                let qd_before = state.mac_process_rng.seed();
-                let app_before = state.mac_app_lfsr.state();
-                let frame_start = *last_frame_tick;
-                let advance = state
-                    .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
-                        ticks_duration(tick.wrapping_sub(*last_frame_tick)),
-                        actor_wait,
-                        false,
-                        || ticks_duration(sample_b.wrapping_sub(tick).saturating_sub(actor_wait)),
-                    );
-                let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
-                if trace_industry
-                    && ((77_800..=81_800).contains(&tick)
-                        && (29_590..=29_600).contains(&age_before.max(age_after))
-                        || (38_000..=47_000).contains(&tick)
-                            && (28_495..=28_505).contains(&age_before.max(age_after)))
-                {
+        let mut run_calendar = |state: &mut ViewerState,
+                                last_frame_tick: &mut u32,
+                                row: usize,
+                                actor_wait: u32| {
+            let sample_b = refresh_b.get(&row).copied().unwrap_or(tick);
+            let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+            let date_before = state.game_clock;
+            let budget_flag_before = state
+                .city
+                .mac_state_misc_u32_at(MISC_YEAR_END_OFFSET)
+                .unwrap_or(0);
+            let qd_before = state.mac_process_rng.seed();
+            let app_before = state.mac_app_lfsr.state();
+            let frame_start = *last_frame_tick;
+            let advance = state
+                .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+                    ticks_duration(tick.wrapping_sub(*last_frame_tick)),
+                    actor_wait,
+                    false,
+                    || ticks_duration(sample_b.wrapping_sub(tick).saturating_sub(actor_wait)),
+                );
+            let age_after = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+            if trace_industry
+                && ((77_800..=81_800).contains(&tick)
+                    && (29_590..=29_600).contains(&age_before.max(age_after))
+                    || (38_000..=47_000).contains(&tick)
+                        && (28_495..=28_505).contains(&age_before.max(age_after)))
+            {
+                eprintln!(
+                    "R19 calendar input tick={tick} row={row} frame_start={frame_start} sample_b={sample_b} actor_wait={actor_wait} age={age_before}->{age_after} days={} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
+                    advance.days,
+                    state.mac_process_rng.seed(),
+                    state.mac_app_lfsr.state(),
+                );
+            }
+            if trace_industry && (51_500..=51_850).contains(&tick) {
+                eprintln!(
+                    "R19 annual-entry calendar tick={tick} date={date_before:?}->{:?} age={age_before}->{age_after} year_flag={budget_flag_before:08x}->{:08x} auto_budget={} pending={} dialog={:?} days={} deadline={:?}",
+                    state.game_clock,
+                    state
+                        .city
+                        .mac_state_misc_u32_at(MISC_YEAR_END_OFFSET)
+                        .unwrap_or(0),
+                    super::super::budget::mac_auto_budget_enabled_for_city(&state.city),
+                    state.mac_loop_scheduler.january_budget_review_pending,
+                    state.city_info_dialog,
+                    advance.days,
+                    state.mac_loop_scheduler.deadline,
+                );
+            }
+            if citygame_annual_state.is_none()
+                && state.city.mac_state_misc_u32_at(0x10) == Some(28_200)
+            {
+                // CODE 3 executes synchronously inside the January day-0
+                // publication. A fiscal notice can make the outer frame
+                // return zero days after that worker has already run, so
+                // capture the annual state at the call boundary instead
+                // of waiting for the notice continuation.
+                citygame_annual_state = Some(state.city.clone());
+                citygame_annual_rng = Some((
+                    28_200,
+                    state.mac_process_rng.seed(),
+                    state.mac_game_rng.state(),
+                    state.mac_app_lfsr.state(),
+                ));
+            }
+            if advance.days > 0 {
+                let age = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
+                boundaries.push((
+                    tick,
+                    age,
+                    state.mac_process_rng.seed(),
+                    state.mac_game_rng.state(),
+                    state.mac_app_lfsr.state(),
+                    state.mac_loop_scheduler.actor_timer_diagnostics(),
+                    advance.days,
+                ));
+                if !boundary_cgms_written && boundary_cgms_age == Some(age) {
+                    let path = boundary_cgms_output
+                        .as_ref()
+                        .expect("boundary CGMS output path accompanies target age");
+                    let cgms = crate::city::cgms_v4_from_city_for_test(&state.city)
+                        .expect("serialize R19 CityGame boundary CGMS");
+                    std::fs::write(path, cgms).expect("write R19 CityGame boundary CGMS");
+                    boundary_cgms_written = true;
                     eprintln!(
-                        "R19 calendar input tick={tick} row={row} frame_start={frame_start} sample_b={sample_b} actor_wait={actor_wait} age={age_before}->{age_after} days={} qd={qd_before:08x}->{:08x} app={app_before:04x}->{:04x}",
-                        advance.days,
-                        state.mac_process_rng.seed(),
-                        state.mac_app_lfsr.state(),
+                        "R19 wrote CityGame age-{age} boundary CGMS to {}",
+                        path.display()
                     );
                 }
-                if trace_industry && (51_500..=51_850).contains(&tick) {
+                if !boundary_xmic_written && boundary_xmic_age == Some(age) {
+                    let path = boundary_xmic_output
+                        .as_ref()
+                        .expect("boundary XMIC output path accompanies target age");
+                    let mut xmic = Vec::with_capacity(1_200);
+                    for index in 0..150 {
+                        let record = state
+                            .city
+                            .microsim_at(index)
+                            .unwrap_or_else(|| panic!("missing R19 boundary XMIC row {index}"));
+                        xmic.push(record.tile_id);
+                        xmic.push(record.stat0);
+                        xmic.extend_from_slice(&record.stat1.to_be_bytes());
+                        xmic.extend_from_slice(&record.stat2.to_be_bytes());
+                        xmic.extend_from_slice(&record.stat3.to_be_bytes());
+                    }
+                    std::fs::write(path, xmic).expect("write R19 CityGame boundary XMIC");
+                    boundary_xmic_written = true;
                     eprintln!(
-                        "R19 annual-entry calendar tick={tick} date={date_before:?}->{:?} age={age_before}->{age_after} year_flag={budget_flag_before:08x}->{:08x} auto_budget={} pending={} dialog={:?} days={} deadline={:?}",
-                        state.game_clock,
-                        state.city.mac_state_misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0),
-                        super::super::budget::mac_auto_budget_enabled_for_city(&state.city),
-                        state.mac_loop_scheduler.january_budget_review_pending,
-                        state.city_info_dialog,
-                        advance.days,
-                        state.mac_loop_scheduler.deadline,
+                        "R19 wrote CityGame age-{age} boundary XMIC to {}",
+                        path.display()
                     );
                 }
-                if citygame_annual_state.is_none()
-                    && state.city.mac_state_misc_u32_at(0x10) == Some(28_200)
-                {
-                    // CODE 3 executes synchronously inside the January day-0
-                    // publication. A fiscal notice can make the outer frame
-                    // return zero days after that worker has already run, so
-                    // capture the annual state at the call boundary instead
-                    // of waiting for the notice continuation.
-                    citygame_annual_state = Some(state.city.clone());
-                    citygame_annual_rng = Some((
-                        28_200,
-                        state.mac_process_rng.seed(),
-                        state.mac_game_rng.state(),
-                        state.mac_app_lfsr.state(),
-                    ));
-                }
-                if advance.days > 0 {
-                    let age = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
-                    boundaries.push((
-                        tick,
-                        age,
-                        state.mac_process_rng.seed(),
-                        state.mac_game_rng.state(),
-                        state.mac_app_lfsr.state(),
-                        state.mac_loop_scheduler.actor_timer_diagnostics(),
-                        advance.days,
-                    ));
-                    if !boundary_cgms_written && boundary_cgms_age == Some(age) {
-                        let path = boundary_cgms_output
-                            .as_ref()
-                            .expect("boundary CGMS output path accompanies target age");
-                        let cgms = crate::city::cgms_v4_from_city_for_test(&state.city)
-                            .expect("serialize R19 CityGame boundary CGMS");
-                        std::fs::write(path, cgms).expect("write R19 CityGame boundary CGMS");
-                        boundary_cgms_written = true;
+                if state.city.mac_state_misc_u32_at(0x10) == Some(28_200) {
+                    if let Some(path) = std::env::var_os("CITYGAME_MAC_R19_ANNUAL_RAM") {
+                        let ram = std::fs::read(path).expect("read native R19 annual RAM");
+                        assert!(ram.len() >= 0x77_0d5c, "native annual RAM size");
+                        let counter =
+                            u16::from_be_bytes(ram[0x76c3d8..0x76c3da].try_into().unwrap());
+                        let smoother =
+                            i16::from_be_bytes(ram[0x76c3da..0x76c3dc].try_into().unwrap());
+                        let deadline =
+                            u32::from_be_bytes(ram[0x76c40a..0x76c40e].try_into().unwrap());
+                        let speed = u16::from_be_bytes(ram[0x770d5a..0x770d5c].try_into().unwrap());
+                        assert_eq!(speed, 3, "R19 native annual speed selector");
+                        state.mac_loop_scheduler.dispatch_counter = counter;
+                        state.mac_loop_scheduler.actor_smoother = smoother;
+                        state.mac_loop_scheduler.actor_deadline = deadline;
                         eprintln!(
-                            "R19 wrote CityGame age-{age} boundary CGMS to {}",
-                            path.display()
+                            "R19 diagnostic restored native age-28200 actor timer checkpoint: counter={counter}, smoother={smoother}, deadline={deadline}, speed={speed}"
                         );
                     }
-                    if !boundary_xmic_written && boundary_xmic_age == Some(age) {
-                        let path = boundary_xmic_output
-                            .as_ref()
-                            .expect("boundary XMIC output path accompanies target age");
-                        let mut xmic = Vec::with_capacity(1_200);
-                        for index in 0..150 {
-                            let record = state
-                                .city
-                                .microsim_at(index)
-                                .unwrap_or_else(|| panic!("missing R19 boundary XMIC row {index}"));
-                            xmic.push(record.tile_id);
-                            xmic.push(record.stat0);
-                            xmic.extend_from_slice(&record.stat1.to_be_bytes());
-                            xmic.extend_from_slice(&record.stat2.to_be_bytes());
-                            xmic.extend_from_slice(&record.stat3.to_be_bytes());
-                        }
-                        std::fs::write(path, xmic).expect("write R19 CityGame boundary XMIC");
-                        boundary_xmic_written = true;
-                        eprintln!(
-                            "R19 wrote CityGame age-{age} boundary XMIC to {}",
-                            path.display()
-                        );
-                    }
-                    if state.city.mac_state_misc_u32_at(0x10) == Some(28_200) {
-                        if let Some(path) = std::env::var_os("CITYGAME_MAC_R19_ANNUAL_RAM") {
-                            let ram = std::fs::read(path).expect("read native R19 annual RAM");
-                            assert!(ram.len() >= 0x77_0d5c, "native annual RAM size");
-                            let counter =
-                                u16::from_be_bytes(ram[0x76c3d8..0x76c3da].try_into().unwrap());
-                            let smoother =
-                                i16::from_be_bytes(ram[0x76c3da..0x76c3dc].try_into().unwrap());
-                            let deadline =
-                                u32::from_be_bytes(ram[0x76c40a..0x76c40e].try_into().unwrap());
-                            let speed =
-                                u16::from_be_bytes(ram[0x770d5a..0x770d5c].try_into().unwrap());
-                            assert_eq!(speed, 3, "R19 native annual speed selector");
-                            state.mac_loop_scheduler.dispatch_counter = counter;
-                            state.mac_loop_scheduler.actor_smoother = smoother;
-                            state.mac_loop_scheduler.actor_deadline = deadline;
-                            eprintln!(
-                                "R19 diagnostic restored native age-28200 actor timer checkpoint: counter={counter}, smoother={smoother}, deadline={deadline}, speed={speed}"
-                            );
-                        }
-                    }
                 }
-                *last_frame_tick = tick;
-            };
+            }
+            *last_frame_tick = tick;
+        };
         let run_actor = |state: &mut ViewerState, last_frame_tick: &mut u32, row: usize| {
             let refresh = native_actor_refreshes.get(&row).copied().unwrap_or(tick);
             let age_before = state.city.mac_state_misc_u32_at(0x10).unwrap_or(0);
@@ -8971,7 +9000,10 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             let action_state_before = (
                 state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
                 state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0),
-                state.city.mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET).unwrap_or(0),
+                state
+                    .city
+                    .mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET)
+                    .unwrap_or(0),
                 scenario_action::mac_scenario_action_active(&state.city),
             );
             match call {
@@ -9049,7 +9081,10 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             let action_state_after = (
                 state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
                 state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0),
-                state.city.mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET).unwrap_or(0),
+                state
+                    .city
+                    .mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET)
+                    .unwrap_or(0),
                 scenario_action::mac_scenario_action_active(&state.city),
             );
             if trace_industry && last_citygame_dialog != state.city_info_dialog {
@@ -9129,8 +9164,14 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         .find(|boundary| boundary.0 == 30_796)
         .expect("CityGame fiscal-notice continuation return");
     assert_eq!(
-        (notice_return.1, notice_return.2, notice_return.3, notice_return.4),
-        native_notice_continuation_return.expect("native CODE 14 fiscal-notice continuation return"),
+        (
+            notice_return.1,
+            notice_return.2,
+            notice_return.3,
+            notice_return.4
+        ),
+        native_notice_continuation_return
+            .expect("native CODE 14 fiscal-notice continuation return"),
         "R19 fiscal-notice continuation return before the next CODE 2 actor pass"
     );
     let notice_actor = actor_phase_results
@@ -9138,7 +9179,12 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         .find(|result| result.0 == 30_799)
         .expect("CityGame next-frame actor pass after fiscal notice");
     assert_eq!(
-        (notice_actor.1, notice_actor.2, notice_actor.3, notice_actor.4),
+        (
+            notice_actor.1,
+            notice_actor.2,
+            notice_actor.3,
+            notice_actor.4
+        ),
         native_notice_actor_return.expect("native CODE 2 return after notice actor pass"),
         "R19 CODE 2 actor return after the fiscal-notice continuation"
     );
@@ -9146,12 +9192,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         .iter()
         .skip(1)
         .filter(|boundary| boundary.0 != 30_796)
-        .map(|boundary| {
-            (
-                boundary.0,
-                (boundary.1, boundary.2, boundary.3, boundary.4),
-            )
-        })
+        .map(|boundary| (boundary.0, (boundary.1, boundary.2, boundary.3, boundary.4)))
         .collect();
     // The CODE 7 newspaper suspends the age-29596 phase after its calendar
     // input at 77936. The native phase return is recorded at 81719; the next
@@ -9168,10 +9209,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             .iter()
             .find(|result| result.0 > *tick && result.1 == *age)
             .expect("CityGame resumed actor return after the age-29596 story panel");
-        citygame_phase_returns[index] = (
-            resumed.0,
-            (resumed.1, resumed.2, resumed.3, resumed.4),
-        );
+        citygame_phase_returns[index] = (resumed.0, (resumed.1, resumed.2, resumed.3, resumed.4));
     }
     let mut citygame_cursor = 0;
     for (native_tick, native) in &native_phase_returns {
@@ -9201,9 +9239,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         .iter()
         .zip(&native_phase_returns)
         .enumerate()
-        .find(|(_, (citygame, native))| {
-            citygame.1 != native.1
-        })
+        .find(|(_, (citygame, native))| citygame.1 != native.1)
     {
         eprintln!(
             "R19 first phase-state divergence index={index}: CityGame tick={} age={} qd={:08x} game={:08x} app={:04x}; native tick={} age={} qd={:08x} game={:08x} app={:04x}",
@@ -9222,8 +9258,12 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         eprintln!(
             "R19 phase-state pairs match for {} boundaries; first unmatched count at CityGame {:?}, native {:?}",
             citygame_phase_returns.len().min(native_phase_returns.len()),
-            citygame_phase_returns.get(native_phase_returns.len()).map(|boundary| (boundary.0, boundary.1.0)),
-            native_phase_returns.get(citygame_phase_returns.len()).map(|boundary| (boundary.0, boundary.1.0)),
+            citygame_phase_returns
+                .get(native_phase_returns.len())
+                .map(|boundary| (boundary.0, boundary.1.0)),
+            native_phase_returns
+                .get(citygame_phase_returns.len())
+                .map(|boundary| (boundary.0, boundary.1.0)),
         );
     }
     eprintln!(
@@ -9246,7 +9286,8 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     for (index, (citygame, native)) in citygame_phase_returns
         .into_iter()
         .zip(&native_phase_returns)
-        .enumerate() {
+        .enumerate()
+    {
         assert_eq!(
             citygame.1,
             native.1,
@@ -9299,8 +9340,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         citygame_annual_xmic.extend_from_slice(&record.stat3.to_be_bytes());
     }
     assert_eq!(
-        citygame_annual_xmic,
-        native_annual_xmic,
+        citygame_annual_xmic, native_annual_xmic,
         "R19 complete annual XMIC state"
     );
 
@@ -9369,8 +9409,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
     if let Some(native_panel) = native_story_panel_entry {
         let citygame_panel = citygame_story_panel_entry.expect("CityGame story-panel entry");
         assert_eq!(
-            citygame_panel,
-            native_panel,
+            citygame_panel, native_panel,
             "R19 CODE 7 export-233 age and all RNG streams after music callback"
         );
         eprintln!(
@@ -9379,8 +9418,12 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
             native_panel.1,
             native_panel.2,
             native_panel.3,
-            citygame_action_pass_return.expect("CityGame post-open state").1,
-            citygame_action_pass_return.expect("CityGame post-open state").3
+            citygame_action_pass_return
+                .expect("CityGame post-open state")
+                .1,
+            citygame_action_pass_return
+                .expect("CityGame post-open state")
+                .3
         );
     }
 }
@@ -11766,8 +11809,7 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
         "only the completed December phase is published before the review frame"
     );
     assert_eq!(
-        state.city_info_dialog,
-        None,
+        state.city_info_dialog, None,
         "the annual review opens on the next outer frame, after the December return"
     );
     assert!(state.mac_loop_scheduler.january_budget_review_pending);
@@ -11811,7 +11853,12 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
     assert_eq!(review_open, GameClockAdvance::default());
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
     assert!(!state.mac_loop_scheduler.january_budget_review_open_pending);
-    assert!(state.mac_loop_scheduler.january_budget_review_started_at.is_some());
+    assert!(
+        state
+            .mac_loop_scheduler
+            .january_budget_review_started_at
+            .is_some()
+    );
     assert_eq!(
         state.city.saved_date(),
         Some(crate::city::CityDate {
@@ -13815,14 +13862,12 @@ fn mac_fiscal_notice_holds_dispatch_until_timeout_or_dismissal() {
             "resuming the fiscal continuation returns before the next CODE 2 actor check; dismissed={early_key}"
         );
         assert_eq!(
-            state.mac_loop_scheduler.actor_smoother,
-            0,
+            state.mac_loop_scheduler.actor_smoother, 0,
             "resuming the fiscal continuation does not advance the actor smoother; dismissed={early_key}"
         );
         assert_eq!(state.city_info_dialog, None);
         assert_eq!(
-            state.mac_loop_scheduler.deadline,
-            0,
+            state.mac_loop_scheduler.deadline, 0,
             "the notice continuation keeps the existing calendar deadline for the next CODE 2 check"
         );
     }
@@ -13857,13 +13902,18 @@ fn mac_actor_phase_runs_after_fiscal_notice_continuation_returns() {
                 .unwrap()
                 .dismissed = true;
         }
-        assert_eq!(mac_actor_sweep_history_inputs(&state.city), Some((41, 0, 0)));
+        assert_eq!(
+            mac_actor_sweep_history_inputs(&state.city),
+            Some((41, 0, 0))
+        );
         assert_eq!(state.mac_loop_scheduler.current_tick(), 0);
-        assert!(!state
-            .mac_loop_scheduler
-            .fiscal_notice
-            .unwrap()
-            .holds_dispatch(now));
+        assert!(
+            !state
+                .mac_loop_scheduler
+                .fiscal_notice
+                .unwrap()
+                .holds_dispatch(now)
+        );
 
         let initial_rng = state.mac_process_rng;
         let mut expected_rng = state.mac_process_rng;
@@ -13876,16 +13926,14 @@ fn mac_actor_phase_runs_after_fiscal_notice_continuation_returns() {
             "the actor pass waits until the suspended calendar continuation returns; dismissed={dismissed}"
         );
         assert_eq!(
-            state.mac_loop_scheduler.actor_deadline,
-            0,
+            state.mac_loop_scheduler.actor_deadline, 0,
             "the suspended calendar phase returns before refreshing the actor deadline; dismissed={dismissed}"
         );
         let start = state.game_clock;
         let advance = state.finish_mac_frame_calendar_phase(Duration::ZERO, waits);
         assert_eq!(advance.days, 1);
         assert_eq!(
-            state.game_clock,
-            start,
+            state.game_clock, start,
             "the fiscal continuation returns without admitting a second calendar step; dismissed={dismissed}"
         );
         assert_eq!(state.mac_process_rng.seed(), initial_rng.seed());
@@ -13894,10 +13942,9 @@ fn mac_actor_phase_runs_after_fiscal_notice_continuation_returns() {
         // The continuation returns from CODE 14 first. CODE 2 checks the
         // actor deadline on the next event-loop turn, using a fresh TickCount
         // sample rather than reusing the notice-dismissal frame's sample.
-        state.begin_mac_frame_actor_phase_with_tick_refresh(
-            Duration::from_millis(50),
-            || Duration::from_millis(17),
-        );
+        state.begin_mac_frame_actor_phase_with_tick_refresh(Duration::from_millis(50), || {
+            Duration::from_millis(17)
+        });
         assert_eq!(state.mac_process_rng.seed(), expected_rng.seed());
         assert_ne!(state.mac_loop_scheduler.actor_deadline, 0);
         assert_eq!(state.mac_loop_scheduler.actor_deadline, now + 4 + 45);

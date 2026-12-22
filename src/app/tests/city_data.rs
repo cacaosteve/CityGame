@@ -68,9 +68,11 @@ fn win95_sampled_paused_cycles_then_pending_calendar() {
     assert_eq!(observations[0]["cycle_after"], 1);
     assert_eq!(observations.last().unwrap()["cycle_after"], 6);
     assert_eq!(observations.last().unwrap()["speed"], 2);
-    assert!(observations[..observations.len() - 1]
-        .iter()
-        .all(|row| row["speed"] == 1));
+    assert!(
+        observations[..observations.len() - 1]
+            .iter()
+            .all(|row| row["speed"] == 1)
+    );
     let mut cycle = 1_u64;
     let mut transitions = 0;
     for row in &observations[1..] {
@@ -4295,7 +4297,9 @@ fn win95_bayview_cheetah_checkpoint_exposes_annual_statue_rng_divergence() {
         "Bayview Cheetah mismatch CityGame stat2={} native stat2={} native CRT={:#010x} game={:#010x} LFSR={:#06x}",
         actual.stat2,
         native_stat2,
-        after_year["crt_tls_candidates"][0]["holdrand"].as_u64().unwrap(),
+        after_year["crt_tls_candidates"][0]["holdrand"]
+            .as_u64()
+            .unwrap(),
         after_year["game_lcg_raw"].as_u64().unwrap(),
         after_year["lfsr_raw"].as_u64().unwrap()
     );
@@ -5375,8 +5379,11 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
         .skip(1)
         .filter_map(|line| {
             let fields = line.split(',').collect::<Vec<_>>();
-            (fields.get(1).copied() == Some("CODE13.quickdraw_seed_helper"))
-                .then(|| fields[2].parse::<u32>().expect("captured music callback TickCount"))
+            (fields.get(1).copied() == Some("CODE13.quickdraw_seed_helper")).then(|| {
+                fields[2]
+                    .parse::<u32>()
+                    .expect("captured music callback TickCount")
+            })
         })
         .collect::<Vec<_>>();
     assert_eq!(music_ticks, [50_934, 50_980], "R30 music callback ticks");
@@ -5436,7 +5443,9 @@ fn mac_r20_flint_captured_title_open_reaches_native_city_loop_rng() {
     let (actor_refresh_tick, _) = row("CODE2.actor_timer_45tick_add");
     let (actor_return_tick, native_actor_rng) = row("CODE2.export109_return");
     assert_eq!(actor_entry_rng, native_rng, "R30 CODE 6 entry RNG");
-    state.mac_loop_scheduler.start_captured_clock(city_loop_tick);
+    state
+        .mac_loop_scheduler
+        .start_captured_clock(city_loop_tick);
     let tick_duration = |ticks: u32| {
         let nanos = (u64::from(ticks) * 1_000_000_000 + 59) / 60;
         std::time::Duration::from_nanos(nanos)
@@ -5571,9 +5580,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
     let mut state =
         test_state(City::new_blank("/tmp/mac-r20-flint-calendar.sc2", "Blank").unwrap());
     state.engine_fidelity = EngineFidelity::Mac68k;
-    if let Some((startup_ticks, title_tick, _, native_rng, music_callback_ticks)) =
-        native_open
-    {
+    if let Some((startup_ticks, title_tick, _, native_rng, music_callback_ticks)) = native_open {
         let mut startup_ticks = startup_ticks.into_iter();
         let mut startup = super::super::title_flow::MacTitleStartup::new(|| {
             startup_ticks
@@ -6081,11 +6088,17 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     state.mode,
                     state.city_info_dialog,
                     state.military_base_dialog.is_some(),
-                    state.mac_loop_scheduler.mac_phase21_event_continuation.is_some(),
+                    state
+                        .mac_loop_scheduler
+                        .mac_phase21_event_continuation
+                        .is_some(),
                     state.mac_loop_scheduler.january_budget_review_pending,
                     state.mac_loop_scheduler.january_budget_review_open_pending,
                     state.mac_loop_scheduler.fiscal_notice.is_some(),
-                    state.city.mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET).unwrap_or(0),
+                    state
+                        .city
+                        .mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET)
+                        .unwrap_or(0),
                     state.traffic.speed(),
                     state.city.mac_pending_action(),
                     state.mac_loop_scheduler.actor_timer_diagnostics(),
@@ -6438,9 +6451,9 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     }
                 }
             } else if !actor_check_ticks.contains(&tick) {
-                state.mac_loop_scheduler.advance_captured_elapsed(ticks_duration(
-                    tick.wrapping_sub(last_frame_tick),
-                ));
+                state
+                    .mac_loop_scheduler
+                    .advance_captured_elapsed(ticks_duration(tick.wrapping_sub(last_frame_tick)));
                 if route_capture_only {
                     assert_eq!(
                         state.mac_loop_scheduler.current_tick(),
@@ -6565,9 +6578,8 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         if boundary_snapshot_age.is_some_and(|age| age_before < age && age_before + 1 >= age) {
             capture_boundary_snapshot(&state, tick, "calendar-before");
         }
-        let capture_route_trace = route_trace_output.is_some()
-            && !route_trace_written
-            && age_before == route_capture_age;
+        let capture_route_trace =
+            route_trace_output.is_some() && !route_trace_written && age_before == route_capture_age;
         let mut finish_calendar_phase = || {
             state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
                 ticks_duration(tick.wrapping_sub(last_frame_tick)),
@@ -7113,7 +7125,10 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             "R20 extended replay end tick={replay_end_tick} last_capture_tick={replay_last_tick} last_frame={last_frame_tick} date={:?} age={} run_state={} active_selector={} active_flag={} pending_action={} speed={:?} qd={:08x} game={:08x} app={:04x} modal={:?} pending={}",
             state.game_clock,
             state.city.mac_state_misc_u32_at(0x10).unwrap_or(0),
-            state.city.mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET).unwrap_or(0),
+            state
+                .city
+                .mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET)
+                .unwrap_or(0),
             state.city.mac_state_misc_u32_at(0x1044).unwrap_or(0),
             state.city.mac_state_misc_u32_at(0x1048).unwrap_or(0),
             state.city.mac_pending_action(),

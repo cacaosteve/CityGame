@@ -15609,10 +15609,7 @@ fn pe_retail_win_scenario_open_checkpoints() {
                 "San Francisco city reopen rebuilds the powered XBIT only at (74,8)"
             );
         } else {
-            assert!(
-                changed_tiles.is_empty(),
-                "{name} XBIT after save/reload"
-            );
+            assert!(changed_tiles.is_empty(), "{name} XBIT after save/reload");
         }
         assert_eq!(
             state.city.kind,

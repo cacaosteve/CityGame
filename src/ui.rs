@@ -6,6 +6,8 @@ use glam::Vec2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditTool {
     Query,
+    /// Win95 selected command 17 (`0x43f847`): the default click-to-center tool.
+    Center,
     Bulldoze,
     RaiseTerrain,
     LowerTerrain,
@@ -84,6 +86,7 @@ impl EditTool {
     pub fn label(self) -> &'static str {
         match self {
             EditTool::Query => "Query",
+            EditTool::Center => "Center",
             EditTool::Bulldoze => "Bulldoze",
             EditTool::RaiseTerrain => "Raise Terrain",
             EditTool::LowerTerrain => "Lower Terrain",

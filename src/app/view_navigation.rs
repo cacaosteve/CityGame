@@ -438,6 +438,24 @@ impl ViewerState {
         self.place_map_units_at_screen(map_units, anchor, window_size, pixel_scale);
     }
 
+    /// PE command 17 (`0x43f85d..0x43f8b7`): place the clicked tile's projected
+    /// point at the view center.
+    pub(super) fn center_view_on_tile(
+        &mut self,
+        x: usize,
+        y: usize,
+        window_size: (u32, u32),
+        pixel_scale: f32,
+    ) {
+        let point = self.projected_tile_units_for_view(x, y);
+        self.place_map_units_at_screen(
+            point,
+            viewport_center(window_size),
+            window_size,
+            pixel_scale,
+        );
+    }
+
     pub(super) fn center_map(&mut self, window_size: (u32, u32), pixel_scale: f32) {
         let map_center = self.projected_map_center();
         self.place_map_units_at_screen(

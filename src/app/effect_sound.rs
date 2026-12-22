@@ -35,6 +35,8 @@ pub(super) enum PlacementSound {
     /// Win95 helicopter and Mac kind-2 state 2 request selector `0x1fe`
     /// (resource 510) over heavy traffic.
     Kind2Traffic,
+    Center,
+    CenterHelicopter,
     Horns,
     Prison,
     School,
@@ -68,6 +70,8 @@ impl PlacementSound {
             Self::Takeoff => crate::audio::SOUND_MAC_TAKEOFF,
             Self::Land => crate::audio::SOUND_MAC_LAND,
             Self::Kind2Traffic => crate::audio::SOUND_MAC_KIND2_TRAFFIC,
+            Self::Center => crate::audio::SOUND_CENTER,
+            Self::CenterHelicopter => crate::audio::SOUND_CENTER_HELICOPTER,
             Self::Horns => crate::audio::SOUND_HORNS,
             Self::Prison => crate::audio::SOUND_PRISON,
             Self::School => crate::audio::SOUND_SCHOOL,
@@ -100,6 +104,8 @@ impl PlacementSound {
             Self::Takeoff => "takeoff",
             Self::Land => "land",
             Self::Kind2Traffic => "kind-2 traffic",
+            Self::Center => "center",
+            Self::CenterHelicopter => "center helicopter",
             Self::Horns => "horns",
             Self::Prison => "prison",
             Self::School => "school",

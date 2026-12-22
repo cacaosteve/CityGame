@@ -678,6 +678,11 @@ impl ViewerState {
                 push_command(AppCommand::ZoomIn);
                 false
             }
+            // The PE toolbar selects command 17 instead of recentering at once.
+            UiAction::CenterMap if self.engine_fidelity.uses_win95() => {
+                self.apply_selected_tool(EditTool::Center);
+                true
+            }
             UiAction::CenterMap => {
                 push_command(AppCommand::CenterMap);
                 false

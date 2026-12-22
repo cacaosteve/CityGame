@@ -528,11 +528,7 @@ pub fn run() -> Result<()> {
                     input.mac_budget_review_pointer_is_down(),
                     || frame_start.elapsed(),
                     &mut |state| {
-                        commands::update_mac_city_music(
-                            state,
-                            &mut city_music,
-                            &asset_profile,
-                        );
+                        commands::update_mac_city_music(state, &mut city_music, &asset_profile);
                     },
                 )
             } else {

@@ -716,7 +716,8 @@ impl City {
         if trace_r19 {
             eprintln!(
                 "R19 industry worker entry age={} year={} qd={:08x} app={:04x}",
-                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET)
+                    .unwrap_or(0),
                 current_year,
                 rng.seed(),
                 app_lfsr.state(),
@@ -763,7 +764,8 @@ impl City {
         if trace_r19 {
             eprintln!(
                 "R19 industry pre-balance age={} qd={:08x} app={:04x} target={} demand={:?} populations={:?} weights={:?} weight_total={} pollution_controls={} growth_modifier={} education={}",
-                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET)
+                    .unwrap_or(0),
                 rng.seed(),
                 app_lfsr.state(),
                 target,
@@ -784,7 +786,8 @@ impl City {
         if trace_r19 {
             eprintln!(
                 "R19 industry post-balance age={} qd={:08x} app={:04x} populations={:?}",
-                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET).unwrap_or(0),
+                self.mac_state_misc_u32_at(MISC_CITY_AGE_OFFSET)
+                    .unwrap_or(0),
                 rng.seed(),
                 app_lfsr.state(),
                 populations,

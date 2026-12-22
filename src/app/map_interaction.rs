@@ -167,6 +167,20 @@ pub(super) fn begin_map_pointer_interaction(
     } else if state.mode == AppMode::CityView && state.tool == EditTool::Query {
         state.inspect_tile_at(screen, window_size, pixel_scale);
         feedback(state, MapInteractionFeedback::UpdateTitle);
+    } else if state.mode == AppMode::CityView && state.tool == EditTool::Center {
+        if let Some((tile_x, tile_y)) = state.hover_tile {
+            if state.city.pe_center_tool_downs_helicopter(tile_x, tile_y) {
+                feedback(
+                    state,
+                    MapInteractionFeedback::PlaySound(PlacementSound::CenterHelicopter),
+                );
+            }
+            state.center_view_on_tile(tile_x, tile_y, window_size, pixel_scale);
+            feedback(
+                state,
+                MapInteractionFeedback::PlaySound(PlacementSound::Center),
+            );
+        }
     } else if state.mode == AppMode::CityView && zone_id_for_tool(state.tool).is_some() {
         if let Some((tile_x, tile_y)) = state.hover_tile
             && let Some(zone_id) = zone_id_for_tool(state.tool)

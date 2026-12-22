@@ -3,6 +3,30 @@
 use super::*;
 
 impl City {
+    /// PE `FUN_00454650`: the Center tool click at `(x, y)` reads XTXT at
+    /// `(x + 4, y + 4)`; a helicopter proxy there is put into state 5.
+    pub(crate) fn pe_center_tool_downs_helicopter(&mut self, x: usize, y: usize) -> bool {
+        let (px, py) = (x + 4, y + 4);
+        if px >= CITY_WIDTH || py >= CITY_HEIGHT {
+            return false;
+        }
+        let proxy = self.text_overlay_at(px, py).unwrap_or(0);
+        if !(0xc9..0xf1).contains(&proxy) {
+            return false;
+        }
+        let slot = usize::from(proxy - 0xc9);
+        let Some(record) = self
+            .traffic_overlays
+            .as_mut()
+            .and_then(|table| table.get_mut(slot))
+            .filter(|record| record.kind == XTHG_HELICOPTER)
+        else {
+            return false;
+        };
+        record.state = 5;
+        true
+    }
+
     /// PE `0x454217..0x454238`: unsigned `GetTickCount() > [0x4e99e0]`
     /// admits helicopter sound `0x1fe` and rearms the deadline 5000 ms later.
     pub(crate) fn pe_heli_traffic_sound_due(&mut self, now_ms: u32) -> bool {

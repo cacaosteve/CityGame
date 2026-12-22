@@ -233,10 +233,7 @@ impl ViewerState {
             rci_development_services_for_city_with_power(&self.city, &power_maps);
         // Keep a bounded trace for the captured Bayview first-growth-tick
         // comparison. The exact LFSR entry state identifies that one phase.
-        let trace_bayview_phase = cfg!(test)
-            && step == 2
-            && substep == 1
-            && lfsr.state() == 44_853;
+        let trace_bayview_phase = cfg!(test) && step == 2 && substep == 1 && lfsr.state() == 44_853;
         for (x, y) in sim_calendar_growth_phase_tiles(step, substep) {
             let tile_lfsr_before = lfsr.state();
             let tile_building_before = self.city.building_at(x, y);

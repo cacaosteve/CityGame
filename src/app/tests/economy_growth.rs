@@ -125,9 +125,11 @@ fn win95_budget_group_buttons_match_native_property_education_and_transit_action
     assert!(state.adjust_win95_budget_property_taxes(1));
     assert_eq!(raw_tax_rate_for_city(&state.city, 0), 20);
     assert_eq!(raw_tax_rate_for_city(&state.city, 1), 1);
-    assert!(industry_stats_for_city(&state.city)
-        .iter()
-        .all(|industry| industry.tax == 7));
+    assert!(
+        industry_stats_for_city(&state.city)
+            .iter()
+            .all(|industry| industry.tax == 7)
+    );
     assert_eq!(raw_tax_rate_for_city(&state.city, 2), 7);
     for tax_index in 0..3 {
         let offset = budget_row_misc_offset_for_city(&state.city, tax_index, 0).unwrap();
@@ -156,7 +158,10 @@ fn win95_budget_group_buttons_match_native_property_education_and_transit_action
             .city
             .budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
         assert_eq!(values[BUDGET_SERVICE_CURRENT_FIELD], 120 + index as u32);
-        assert_eq!(values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], 900 + index as u32);
+        assert_eq!(
+            values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD],
+            900 + index as u32
+        );
     }
 
     let path = std::env::temp_dir().join(format!(
@@ -171,8 +176,7 @@ fn win95_budget_group_buttons_match_native_property_education_and_transit_action
     assert_eq!(
         (5..11)
             .map(|index| {
-                let offset =
-                    budget_service_funding_misc_offset_for_city(&reloaded, index).unwrap();
+                let offset = budget_service_funding_misc_offset_for_city(&reloaded, index).unwrap();
                 reloaded.budget_misc_u32_at(offset).unwrap() as i32
             })
             .collect::<Vec<_>>(),
@@ -182,7 +186,10 @@ fn win95_budget_group_buttons_match_native_property_education_and_transit_action
         let offset = budget_service_misc_offset_for_city(&reloaded, 5 + index, 0).unwrap();
         let values = reloaded.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
         assert_eq!(values[BUDGET_SERVICE_CURRENT_FIELD], 120 + index as u32);
-        assert_eq!(values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD], 900 + index as u32);
+        assert_eq!(
+            values[BUDGET_SERVICE_YEAR_TO_DATE_FIELD],
+            900 + index as u32
+        );
     }
     assert!(
         industry_stats_for_city(&reloaded)
@@ -653,7 +660,10 @@ fn win95_school_funding_button_preserves_native_malformed_edge_behavior() {
         state.city.set_misc_u32_values(offset, &values);
     }
     assert!(state.adjust_budget_service_funding(3, -BUDGET_FUNDING_STEP));
-    assert_eq!(budget_service_funding_raw_for_city(&state.city, 3) as i32, -1);
+    assert_eq!(
+        budget_service_funding_raw_for_city(&state.city, 3) as i32,
+        -1
+    );
     assert!(state.adjust_budget_service_funding(4, -BUDGET_FUNDING_STEP));
     let college_offset = budget_service_funding_misc_offset(4).unwrap();
     assert_eq!(state.city.budget_misc_u32_at(college_offset), Some(0));
@@ -12859,8 +12869,8 @@ fn auto_budget_preserves_manual_service_funding_without_revenue() {
 
 #[test]
 fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
-    let mut city = City::new_blank("/tmp/sc2000-mac-edited-auto-budget.sc2", "MacBudget")
-        .expect("blank city");
+    let mut city =
+        City::new_blank("/tmp/sc2000-mac-edited-auto-budget.sc2", "MacBudget").expect("blank city");
     city.kind = CityFileKind::MacCity;
     city.set_saved_date(CityDate {
         year: 1900,
@@ -12967,21 +12977,23 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
             .collect::<Vec<_>>(),
         "Cheetah scheduler visits every natural month without forced date edits"
     );
-    assert!(saw_december_accrual, "December's monthly settlement precedes January");
+    assert!(
+        saw_december_accrual,
+        "December's monthly settlement precedes January"
+    );
     assert_eq!(state.city_info_dialog, None);
     assert_eq!(state.city.city_funds(), 19_805);
     assert!(mac_auto_budget_enabled_for_city(&state.city));
     assert_eq!(state.city.budget_misc_u32_at(police_ytd), Some(95));
 
-    let police = budget_service_misc_offset_for_city(&state.city, 0, 0)
-        .expect("Mac Police budget row");
+    let police =
+        budget_service_misc_offset_for_city(&state.city, 0, 0).expect("Mac Police budget row");
     let values = state
         .city
         .budget_misc_u32_values(police, BUDGET_SERVICE_MISC_STRIDE);
     let (_, january_funding_field) = mac_budget_month_history_fields(0);
     assert_eq!(
-        values[january_funding_field],
-        95,
+        values[january_funding_field], 95,
         "January snapshots the edited funding"
     );
 
@@ -12999,8 +13011,7 @@ fn mac_january_edit_then_auto_budget_settles_next_year_and_reloads() {
     let reloaded_police = budget_service_misc_offset_for_city(&reloaded, 0, 0)
         .expect("reloaded Mac Police budget row");
     assert_eq!(
-        reloaded
-            .budget_misc_u32_values(reloaded_police, BUDGET_SERVICE_MISC_STRIDE)
+        reloaded.budget_misc_u32_values(reloaded_police, BUDGET_SERVICE_MISC_STRIDE)
             [january_funding_field],
         95,
         "January funding history survives Mac save/reload"

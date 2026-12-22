@@ -232,6 +232,15 @@ pub(super) fn game_speed_from_sc2k_misc(value: u32) -> Option<GameSpeed> {
     }
 }
 
+/// The Win95 city-mode reset (`FUN_0040e250`, `0x40e3ea`) selects command 17.
+fn default_city_view_tool(engine_fidelity: EngineFidelity) -> EditTool {
+    if engine_fidelity.uses_win95() {
+        EditTool::Center
+    } else {
+        EditTool::Query
+    }
+}
+
 fn game_speed_for_city(city: &City, engine_fidelity: EngineFidelity) -> GameSpeed {
     city.misc_u32_at(MISC_SPEED_OFFSET)
         .map(|value| {
@@ -1054,7 +1063,7 @@ impl ViewerState {
             tool: if pe_map_editor {
                 EditTool::RaiseTerrain
             } else {
-                EditTool::Query
+                default_city_view_tool(engine_fidelity)
             },
             open_tool_menu: None,
             hover_tile: None,
@@ -1749,7 +1758,7 @@ impl ViewerState {
         if start_flow == title_screen::NewCityStartFlow::GenerateAndPlay {
             self.mode = AppMode::CityView;
             persist_app_mode_transition(&mut self.city, self.mode, self.engine_fidelity);
-            self.tool = EditTool::Query;
+            self.tool = default_city_view_tool(self.engine_fidelity);
             self.show_grid = false;
             self.show_traffic = true;
             self.show_zone_overlay = false;
@@ -1956,7 +1965,7 @@ impl ViewerState {
                 AppMode::EditNewMap
             }
             AppMode::EditNewMap => {
-                self.tool = EditTool::Query;
+                self.tool = default_city_view_tool(self.engine_fidelity);
                 self.show_traffic = true;
                 self.show_underground = false;
                 self.reset_traffic_redraw_phase();
@@ -2040,7 +2049,7 @@ impl ViewerState {
     pub(super) fn finish_edit_map_after_charter(&mut self) {
         self.mode = AppMode::CityView;
         persist_app_mode_transition(&mut self.city, self.mode, self.engine_fidelity);
-        self.tool = EditTool::Query;
+        self.tool = default_city_view_tool(self.engine_fidelity);
         self.show_traffic = true;
         self.show_underground = false;
         self.reset_traffic_redraw_phase();
@@ -2424,7 +2433,7 @@ impl ViewerState {
         self.tool = if map_editor {
             EditTool::RaiseTerrain
         } else {
-            EditTool::Query
+            default_city_view_tool(self.engine_fidelity)
         };
         self.show_traffic = !map_editor;
         if map_editor {

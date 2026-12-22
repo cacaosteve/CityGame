@@ -525,7 +525,10 @@ fn win95_editor_lower_pointer_motion_only_retargets_the_next_held_sample() {
     assert!(!state.tick_edit_map_height_hold(true));
 
     let after_edit = lower_map_state_snapshot(&state.city);
-    assert_ne!(after_edit, before_edit, "held Lower samples should edit the map");
+    assert_ne!(
+        after_edit, before_edit,
+        "held Lower samples should edit the map"
+    );
     assert_eq!(
         lower_pointer_plane_fingerprints(&state.city),
         [
@@ -601,4 +604,69 @@ fn win95_editor_lower_cancel_keeps_native_press_sample_without_an_extra_worker()
         ],
         "native press-only Lower sample"
     );
+}
+
+#[test]
+fn win95_center_tool_downs_a_helicopter_then_recenters_on_the_clicked_tile() {
+    use crate::win95_overlay::{
+        Win95OverlayRecord, XTHG_HELICOPTER, XTHG_PROXY_BASE, empty_overlay_table,
+    };
+    let mut state = fixture(EditTool::Center, AppMode::CityView, EngineFidelity::Win95);
+    let mut table = empty_overlay_table();
+    table[3] = Win95OverlayRecord {
+        kind: XTHG_HELICOPTER,
+        state: 2,
+        tile_x: 24,
+        tile_y: 24,
+        ..Default::default()
+    };
+    state.city.set_traffic_overlays_for_test(table);
+    // FUN_00454650 probes XTXT at (x + 4, y + 4), not the clicked cell.
+    state.city.set_text_overlay(24, 24, XTHG_PROXY_BASE + 3);
+
+    let center = Vec2::new(WINDOW.0 as f32 * 0.5, WINDOW.1 as f32 * 0.5);
+    let before = state.tile_at_screen(center, WINDOW, SCALE);
+    assert_ne!(before, Some((40, 30)));
+    for (tile, expected) in [
+        (
+            (20, 20),
+            vec![
+                MapInteractionFeedback::PlaySound(PlacementSound::CenterHelicopter),
+                MapInteractionFeedback::PlaySound(PlacementSound::Center),
+            ],
+        ),
+        (
+            (40, 30),
+            vec![MapInteractionFeedback::PlaySound(PlacementSound::Center)],
+        ),
+    ] {
+        let screen = tile_screen(&state, tile);
+        let mut painting = false;
+        let mut paint_tile = None;
+        let mut effects = Vec::new();
+        begin_map_pointer_interaction(
+            &mut state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            false,
+            |_, effect| effects.push(effect),
+        );
+        assert_eq!(effects, expected, "{tile:?}");
+        assert!(!painting);
+        let (cx, cy) = state.tile_at_screen(center, WINDOW, SCALE).unwrap();
+        assert!(
+            cx.abs_diff(tile.0) <= 1 && cy.abs_diff(tile.1) <= 1,
+            "{tile:?} centered at {:?}",
+            (cx, cy)
+        );
+        assert_eq!(
+            state.city.traffic_overlays().unwrap()[3].state,
+            5,
+            "{tile:?}"
+        );
+    }
+    assert_eq!(state.tool, EditTool::Center);
 }

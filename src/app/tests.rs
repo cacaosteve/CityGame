@@ -1026,6 +1026,7 @@ fn drain_command_queue_for_test() {
 fn expected_city_tool_behavior(tool: EditTool) -> CityToolBehavior {
     match tool {
         EditTool::Query => CityToolBehavior::Query,
+        EditTool::Center => unreachable!("Center is a view tool, not a city edit"),
         EditTool::Bulldoze => CityToolBehavior::Bulldoze,
         EditTool::RaiseTerrain
         | EditTool::LowerTerrain

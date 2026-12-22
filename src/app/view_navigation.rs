@@ -12,6 +12,9 @@ use sdl3::mouse::MouseWheelDirection;
 
 pub(super) const MIN_ZOOM: f32 = 0.35;
 pub(super) const MAX_ZOOM: f32 = 5.0;
+/// Win95 view modes 0..2 (`view + 0x140`) and mode 2 with `view + 0x142`
+/// pixel doubling.
+const PE_ZOOM_LEVELS: [f32; 4] = [0.25, 0.5, 1.0, 2.0];
 pub(super) const TILE_WIDTH_HALF: f32 = 16.0;
 pub(super) const TILE_HEIGHT_HALF: f32 = 16.0;
 pub(super) const ALTITUDE_LAYER_STEP: f32 = 12.0;
@@ -403,11 +406,40 @@ impl ViewerState {
     }
 
     pub(super) fn zoom_in_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if self.engine_fidelity.uses_win95() {
+            // `0x43ff20`: modes 0..2, then pixel doubling, about the client centre.
+            if let Some(&zoom) = PE_ZOOM_LEVELS
+                .iter()
+                .find(|&&level| level > self.zoom + f32::EPSILON)
+            {
+                self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
+            }
+            return;
+        }
         self.zoom_by_at(1.25, anchor, window_size, pixel_scale);
     }
 
     pub(super) fn zoom_out_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if self.engine_fidelity.uses_win95() {
+            // `0x440060`: undo pixel doubling, then step the mode down to 0.
+            if let Some(&zoom) = PE_ZOOM_LEVELS
+                .iter()
+                .rev()
+                .find(|&&level| level < self.zoom - f32::EPSILON)
+            {
+                self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
+            }
+            return;
+        }
         self.zoom_by_at(1.0 / 1.25, anchor, window_size, pixel_scale);
+    }
+
+    pub(super) fn zoom_command_bounds(&self) -> (f32, f32) {
+        if self.engine_fidelity.uses_win95() {
+            (PE_ZOOM_LEVELS[0], PE_ZOOM_LEVELS[PE_ZOOM_LEVELS.len() - 1])
+        } else {
+            (MIN_ZOOM, MAX_ZOOM)
+        }
     }
 
     pub(super) fn zoom_by_at(
@@ -430,7 +462,12 @@ impl ViewerState {
     }
 
     fn set_zoom_at(&mut self, zoom: f32, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
-        let new_zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        let min_zoom = if self.engine_fidelity.uses_win95() {
+            PE_ZOOM_LEVELS[0]
+        } else {
+            MIN_ZOOM
+        };
+        let new_zoom = zoom.clamp(min_zoom, MAX_ZOOM);
         if (new_zoom - self.zoom).abs() < f32::EPSILON {
             return;
         }
@@ -448,13 +485,7 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
     ) {
-        let point = self.projected_tile_units_for_view(x, y);
-        self.place_map_units_at_screen(
-            point,
-            viewport_center(window_size),
-            window_size,
-            pixel_scale,
-        );
+        self.center_tile_at_viewport(x, y, window_size, pixel_scale);
     }
 
     pub(super) fn center_map(&mut self, window_size: (u32, u32), pixel_scale: f32) {

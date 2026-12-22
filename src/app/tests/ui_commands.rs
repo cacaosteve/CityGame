@@ -2731,9 +2731,44 @@ fn population_panel_demographics_include_city_fame() {
 }
 
 #[test]
+fn win95_zoom_commands_step_through_the_four_pe_view_scales() {
+    let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    let window = (800, 600);
+    let center = viewport_center(window);
+    state.zoom = 0.8;
+    state.camera = Vec2::new(31.0, -17.0);
+    let fixed = state.screen_to_map_units(center, window, 1.0);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        state.zoom_in_at(center, window, 1.0);
+        seen.push(state.zoom);
+    }
+    // `0x43ff20` is a no-op once mode 2 is pixel-doubled.
+    assert_eq!(seen, [1.0, 2.0, 2.0]);
+    assert!(!state.ui_action_enabled(UiAction::ZoomIn));
+    assert!(state.disabled_palette_actions().contains(&UiAction::ZoomIn));
+    seen.clear();
+    for _ in 0..4 {
+        state.zoom_out_at(center, window, 1.0);
+        seen.push(state.zoom);
+    }
+    // `0x440060` stops at mode 0 (quarter scale).
+    assert_eq!(seen, [1.0, 0.5, 0.25, 0.25]);
+    assert!(!state.ui_action_enabled(UiAction::ZoomOut));
+    assert!(state.ui_action_enabled(UiAction::ZoomIn));
+    assert!(
+        (state.screen_to_map_units(center, window, 1.0) - fixed).length() < 0.01,
+        "both handlers keep the client-centre point fixed"
+    );
+}
+
+#[test]
 fn zoom_palette_buttons_disable_at_zoom_bounds() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
 
     state.zoom = MIN_ZOOM;
     assert!(!state.ui_action_enabled(UiAction::ZoomOut));
@@ -3282,6 +3317,8 @@ fn visible_city_palette_buttons_apply_expected_runtime_actions() {
                 assert_eq!(pop_command(), None);
             }
             UiAction::ZoomIn => {
+                // Win95 greys Zoom In at the doubled top scale.
+                state.zoom = 1.0;
                 assert!(!state.handle_ui_action_state(action), "{action:?}");
                 assert_eq!(pop_command(), Some(AppCommand::ZoomIn));
                 assert_eq!(pop_command(), None);
@@ -10272,10 +10309,7 @@ fn win95_saved_camera_matches_live_original_views() {
         state.engine_fidelity = EngineFidelity::Win95;
         state.camera_rotation = 0;
         state.zoom = [0.25, 0.5, 1.0][mode as usize];
-        state.camera = Vec2::new(
-            sx - 626.0,
-            sy - 351.0 + 28.0 * state.zoom,
-        );
+        state.camera = Vec2::new(sx - 626.0, sy - 351.0 + 28.0 * state.zoom);
         assert_eq!(
             state.saved_pe_view_for_window((1252, 702), 1.0),
             Some(native),
@@ -10474,10 +10508,7 @@ fn win95_rotated_save_matches_live_original() {
         state.mode = AppMode::CityView;
         state.camera_rotation = turn;
         state.zoom = 0.25;
-        state.camera = Vec2::new(
-            sx - 626.0,
-            sy - 351.0 + 28.0 * state.zoom,
-        );
+        state.camera = Vec2::new(sx - 626.0, sy - 351.0 + 28.0 * state.zoom);
         let original_tile = state.city.building_at(62, 72);
         let path = std::env::temp_dir().join(format!(
             "citygame-rotated-{turn}-{}.sc2",

@@ -8,11 +8,10 @@ use super::terrain_editing::{PE_RAISE_TOOL0_UI_TOOL_ID, pe_raise_tool0_ui_tile_x
 use super::{
     AppCommand, CityInfoDialog, DEPTH_BUILDING, DEPTH_ZONE, EDIT_MAP_COAST_MISC_OFFSET,
     EDIT_MAP_RIVER_MISC_OFFSET, GameCursor, HIGHWAY_COST_PER_SEGMENT, HighwayNeighborLinkCandidate,
-    MAX_ZOOM, MIN_ZOOM, NetworkKind, PE_447490_UI_WAIT_4012C1_PER_CALL,
-    PE_SPREAD_TOOL4_UI_TIMER_INIT, PlacementSound, RailNeighborLinkCandidate,
-    RoadNeighborLinkCandidate, UndergroundKind, ViewerState, arcology_choice_for_tool,
-    format_number, mac_terrain_editing, network_drag_path, network_kind_for_tool,
-    pe_lower_terrain_from_packed_443900, pe_place_tile_441f00,
+    NetworkKind, PE_447490_UI_WAIT_4012C1_PER_CALL, PE_SPREAD_TOOL4_UI_TIMER_INIT, PlacementSound,
+    RailNeighborLinkCandidate, RoadNeighborLinkCandidate, UndergroundKind, ViewerState,
+    arcology_choice_for_tool, format_number, mac_terrain_editing, network_drag_path,
+    network_kind_for_tool, pe_lower_terrain_from_packed_443900, pe_place_tile_441f00,
     pe_spread_terrain_from_packed_442a30_with_crt, pe_terrain_nesw_land_copy_442a30_with_crt,
     placeable_building_for_tool, power_plant_choice_for_tool, push_command, push_sprite,
     reward_mask_for_tool, sprite_depth, underground_kind_for_tool, zone_id_for_tool,
@@ -374,11 +373,10 @@ impl ViewerState {
                 }
             }
         }
-        if self.zoom <= MIN_ZOOM + f32::EPSILON {
-            disabled.push(UiAction::ZoomOut);
-        }
-        if self.zoom >= MAX_ZOOM - f32::EPSILON {
-            disabled.push(UiAction::ZoomIn);
+        for action in [UiAction::ZoomOut, UiAction::ZoomIn] {
+            if !self.ui_action_enabled(action) {
+                disabled.push(action);
+            }
         }
         disabled
     }
@@ -433,8 +431,8 @@ impl ViewerState {
             UiAction::RaiseEditSeaLevel | UiAction::LowerEditSeaLevel => {
                 self.mode == AppMode::EditNewMap
             }
-            UiAction::ZoomOut => self.zoom > MIN_ZOOM + f32::EPSILON,
-            UiAction::ZoomIn => self.zoom < MAX_ZOOM - f32::EPSILON,
+            UiAction::ZoomOut => self.zoom > self.zoom_command_bounds().0 + f32::EPSILON,
+            UiAction::ZoomIn => self.zoom < self.zoom_command_bounds().1 - f32::EPSILON,
             UiAction::OpenMenu(ui::ToolMenu::Emergency) => self.city.has_active_disaster(),
             UiAction::OpenMenu(ui::ToolMenu::Rewards) => self.active_reward_mask() != 0,
             UiAction::SelectTool(tool) if is_dispatch_tool(tool) => {

@@ -579,6 +579,13 @@ impl ViewerState {
         if self.engine_fidelity.uses_win95() {
             persist_pe_disaster_misc(&mut self.city, None, self.mode, self.engine_fidelity);
             self.maybe_open_pe_disaster_end_newspaper();
+            // Disaster end calls 0x406a50(1); its toolbar refresh (0x40b2c7)
+            // swaps a selected Emergency command 2 for command 17.
+            if !self.city.has_active_disaster()
+                && super::tool_controller::is_dispatch_tool(self.tool)
+            {
+                self.apply_selected_tool(crate::ui::EditTool::Center);
+            }
         }
     }
 }

@@ -17352,3 +17352,29 @@ fn pe_retail_win_scenario_first_disaster() {
         }
     }
 }
+
+#[test]
+fn win95_disaster_end_swaps_a_selected_dispatch_tool_for_center() {
+    for (tool, expected) in [
+        (EditTool::DispatchFirefighters, EditTool::Center),
+        (EditTool::Bulldoze, EditTool::Bulldoze),
+    ] {
+        let mut city = City::new_blank("/tmp/sc2000-dis-end-tool.sc2", "DisEndTool").unwrap();
+        city.set_text_overlay(20, 20, 0xff);
+        let mut state = test_state(city);
+        state.mode = AppMode::CityView;
+        persist_pe_disaster_misc(
+            &mut state.city,
+            Some(DisasterKind::Fire),
+            state.mode,
+            state.engine_fidelity,
+        );
+        state.tool = tool;
+        state.persist_cleared_disaster_misc();
+        assert_eq!(state.tool, tool, "fire still burning");
+
+        state.city.set_text_overlay(20, 20, 0);
+        state.persist_cleared_disaster_misc();
+        assert_eq!(state.tool, expected, "{tool:?}");
+    }
+}

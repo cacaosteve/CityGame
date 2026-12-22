@@ -24,8 +24,8 @@ use super::{
     live_city_scenario_counters_for_city_with_power,
     live_city_service_outcomes_for_city_with_power_and_fidelity,
     live_density_maps_for_city_with_fidelity, neighbor_connection_tiles_for_city,
-    pe_misc_mirror_storage_active, persist_pe_disaster_misc, power_service_maps_with_entry_seed,
-    sc2k_speed_misc_value, tax_rate_misc_offset_for_city,
+    pe_misc_mirror_storage_active, power_service_maps_with_entry_seed, sc2k_speed_misc_value,
+    tax_rate_misc_offset_for_city,
 };
 use crate::city::{City, CityFileKind};
 
@@ -298,10 +298,7 @@ impl ViewerState {
             self.city
                 .set_misc_u32_at(MISC_NORMAL_POPULATION_OFFSET, population.normal_population);
         }
-        if self.engine_fidelity.uses_win95() {
-            persist_pe_disaster_misc(&mut self.city, None, self.mode, self.engine_fidelity);
-            self.maybe_open_pe_disaster_end_newspaper();
-        }
+        self.persist_cleared_disaster_misc();
         // The Mac state vector owns these same MISC ranges: its XBLD census
         // begins at +0x1f0, and its selected-XUND count at +0xfe8 shares the
         // PE XUND occupancy slot. Publish these PE arrays only for PE fidelity.

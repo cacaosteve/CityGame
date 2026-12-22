@@ -14,6 +14,7 @@ use std::path::Path;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum GameCursor {
     Arrow,
+    Center,
     Query,
     Bulldoze,
     Power,
@@ -40,8 +41,9 @@ pub(super) enum GameCursor {
 }
 
 impl GameCursor {
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 25] = [
         Self::Arrow,
+        Self::Center,
         Self::Query,
         Self::Bulldoze,
         Self::Power,
@@ -70,7 +72,7 @@ impl GameCursor {
     pub(super) fn for_tool(tool: EditTool) -> Self {
         match tool {
             EditTool::Query => Self::Query,
-            EditTool::Center => Self::Arrow,
+            EditTool::Center => Self::Center,
             EditTool::Bulldoze => Self::Bulldoze,
             EditTool::RaiseTerrain => Self::RaiseTerrain,
             EditTool::LowerTerrain => Self::LowerTerrain,
@@ -137,6 +139,9 @@ impl GameCursor {
     pub(super) fn resource_id(self) -> u16 {
         match self {
             Self::Arrow => 1000,
+            // Win95 cursor slot `0xb` (`0x422565`); slots >= 2 load `base + slot`
+            // (`0x4255a0`).
+            Self::Center => 1011,
             Self::Query => 1023,
             Self::Bulldoze => 1002,
             Self::Power => 1008,
@@ -329,5 +334,11 @@ mod tests {
             cursors.set(kind);
             assert_eq!(cursors.active, Some(kind));
         }
+    }
+
+    #[test]
+    fn center_tool_uses_the_win95_cursor_slot_0xb_resource() {
+        assert_eq!(GameCursor::for_tool(EditTool::Center), GameCursor::Center);
+        assert_eq!(GameCursor::Center.resource_id(), 1000 + 0xb);
     }
 }

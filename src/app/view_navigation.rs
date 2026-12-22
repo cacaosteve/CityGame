@@ -6,6 +6,7 @@
 //! with their existing owners.
 
 use super::ViewerState;
+use super::cursors::GameCursor;
 use crate::city::{AppMode, CITY_HEIGHT, CITY_WIDTH};
 use glam::Vec2;
 use sdl3::mouse::MouseWheelDirection;
@@ -325,6 +326,33 @@ impl ViewerState {
         let delta = if point.y > THUMB_TOP { -page } else { page };
         self.native_scroll_view_by((0, delta), window_size, pixel_scale);
         true
+    }
+
+    /// Win95 view `WM_SETCURSOR` `0x4104c0`: the tool cursor `[0x4c71ec]`
+    /// over the view, but slot 0 (arrow) in the size-box corner `+0xe8` and
+    /// for any other window (`host_ui`: CityGame's menubar, panels, palette).
+    pub(super) fn cursor_kind_at(
+        &self,
+        panning: bool,
+        screen: Vec2,
+        window_size: (u32, u32),
+        pixel_scale: f32,
+        host_ui: bool,
+    ) -> GameCursor {
+        if self.engine_fidelity.uses_win95() && !panning {
+            const SCROLLBAR: f32 = 16.0;
+            let display_scale = pixel_scale.max(1.0);
+            let client = Vec2::new(window_size.0 as f32, window_size.1 as f32) / display_scale;
+            let point = screen / display_scale;
+            let size_box = point.x >= client.x - SCROLLBAR
+                && point.x < client.x
+                && point.y >= client.y - SCROLLBAR
+                && point.y < client.y;
+            if host_ui || size_box {
+                return GameCursor::Arrow;
+            }
+        }
+        self.cursor_kind(panning)
     }
 
     /// Win95 Center Map shortcut `0x412960`: scroll by the client centre minus

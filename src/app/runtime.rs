@@ -506,7 +506,35 @@ pub fn run() -> Result<()> {
                     sound.as_ref(),
                 );
             }
-            cursors.set(state.cursor_kind(input.dragging));
+            let ps = pixel_scale(&window, renderer.size());
+            let menubar_top = MenubarUi::occupied_top(ps);
+            let pointer = input.mouse_pos;
+            let host_ui = pointer.y < menubar_top
+                || state.point_in_status_panel(pointer, renderer.size(), ps)
+                || (single_window
+                    && input.docked_palette.point_in_chrome(
+                        pointer,
+                        menubar_top,
+                        ps,
+                        palette_logical_size,
+                    ))
+                || state.city_info_dialog.is_some_and(|dialog| {
+                    point_in_float_rect(
+                        state.info_panel_input_point(pointer, renderer.size()),
+                        crate::app::dialogs::city_info_dialog_rect_for_engine(
+                            dialog,
+                            renderer.size(),
+                            state.engine_fidelity,
+                        ),
+                    )
+                });
+            cursors.set(state.cursor_kind_at(
+                input.dragging,
+                pointer,
+                renderer.size(),
+                ps,
+                host_ui,
+            ));
             sync_sign_text_input(
                 &video,
                 &window,

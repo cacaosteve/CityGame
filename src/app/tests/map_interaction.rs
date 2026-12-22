@@ -1300,6 +1300,43 @@ fn win95_hidden_vertical_scrollbar_strip_pages_like_0x4106c0() {
 }
 
 #[test]
+fn win95_view_cursor_is_arrow_in_size_box_and_over_host_ui_like_0x4104c0() {
+    use crate::app::cursors::GameCursor;
+    let corner = Vec2::new(WINDOW.0 as f32 - 8.0, WINDOW.1 as f32 - 8.0);
+    let view = Vec2::new(300.0, 300.0);
+    let state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    let tool = state.cursor_kind(false);
+    assert_ne!(tool, GameCursor::Arrow);
+    assert_eq!(
+        state.cursor_kind_at(false, view, WINDOW, SCALE, false),
+        tool
+    );
+    assert_eq!(
+        state.cursor_kind_at(false, corner, WINDOW, SCALE, false),
+        GameCursor::Arrow
+    );
+    assert_eq!(
+        state.cursor_kind_at(false, view, WINDOW, SCALE, true),
+        GameCursor::Arrow
+    );
+    // The hidden vertical strip keeps the tool cursor; panning keeps Pan.
+    let strip = Vec2::new(WINDOW.0 as f32 - 8.0, 300.0);
+    assert_eq!(
+        state.cursor_kind_at(false, strip, WINDOW, SCALE, false),
+        tool
+    );
+    assert_eq!(
+        state.cursor_kind_at(true, corner, WINDOW, SCALE, true),
+        GameCursor::Pan
+    );
+    let mac = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    assert_eq!(
+        mac.cursor_kind_at(false, corner, WINDOW, SCALE, true),
+        mac.cursor_kind(false)
+    );
+}
+
+#[test]
 fn win95_shortcut_menu_arms_one_skipped_view_press_like_0x412884() {
     use crate::app::map_interaction::begin_win95_scrollbar_strip_page;
     use crate::app::shortcut_menu::MapShortcutItem;

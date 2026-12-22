@@ -3025,27 +3025,27 @@ fn query_tile_status_line_shows_microsim_stats() {
 
     let coal = query_tile_status_line(&state.city, 20, 20, false);
     assert!(coal.starts_with("Coal Power"), "{coal}");
-    assert!(coal.contains("Max 200 MW"), "{coal}");
-    assert!(coal.contains("Age 1"), "{coal}");
+    assert!(coal.contains("Max. Output : 200 MWatts"), "{coal}");
+    assert!(coal.contains("Running at 1% of Capacity"), "{coal}");
+    assert!(coal.contains("Age(Max) : 1 yrs (50)"), "{coal}");
 
     let police = query_tile_status_line(&state.city, 30, 30, false);
     assert!(police.starts_with("Police Station"), "{police}");
-    assert!(police.contains("Officers 200"), "{police}");
-    assert!(police.contains("Crimes 1,055"), "{police}");
-    assert!(police.contains("Arrests"), "{police}");
+    assert!(police.contains("Officers : 200"), "{police}");
+    assert!(police.contains("Crimes Reported : 1055"), "{police}");
+    assert!(police.contains("Arrests : "), "{police}");
+    assert!(police.contains("Annual Cost : $"), "{police}");
 
     let arco = query_tile_status_line(&state.city, 40, 40, false);
-    assert!(arco.contains("Design Capacity 55,000"), "{arco}");
+    // `Design Capacity : #1000` prints word +2 then a literal "000".
+    assert!(arco.contains("Design Capacity : 55000"), "{arco}");
     let arco_record = state.city.microsim_at(arco_index).expect("arcology XMIC");
     assert!(
-        arco.contains(&format!(
-            "Residents {}",
-            format_number(u32::from(arco_record.stat2))
-        )),
+        arco.contains(&format!("Residents : {}", arco_record.stat2)),
         "query should show the resident word stored in XMIC: {arco}"
     );
-    assert!(arco.contains("Built 1,900"), "{arco}");
-    assert!(arco.contains("Conditions 12"), "{arco}");
+    assert!(arco.contains("Built in : 1900"), "{arco}");
+    assert!(arco.contains("Conditions : A+"), "{arco}");
 }
 
 #[test]
@@ -3072,6 +3072,7 @@ fn query_dialog_shows_general_and_microsim_fields() {
         false,
         TransitPassengerStats::default(),
         pe_power_recalc_seed(&state.city),
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     let general_map: std::collections::HashMap<_, _> = general.into_iter().collect();
     assert_eq!(
@@ -3098,8 +3099,14 @@ fn query_dialog_shows_general_and_microsim_fields() {
     assert_eq!(general_map.get("Traffic").map(String::as_str), Some("High"));
 
     let specific_map: std::collections::HashMap<_, _> = specific.into_iter().collect();
+    assert_eq!(
+        specific_map.get("Max. Output").map(String::as_str),
+        Some("200 MWatts"),
+        "{specific_map:?}"
+    );
     assert!(
-        specific_map.contains_key("Max") && specific_map.contains_key("Age"),
+        specific_map.contains_key("Running at 1% of Capacity")
+            && specific_map.contains_key("Age(Max)"),
         "{specific_map:?}"
     );
 
@@ -3125,14 +3132,26 @@ fn query_dialog_shows_general_and_microsim_fields() {
 
 #[test]
 fn query_shows_letter_grades_for_school_hospital_college() {
-    assert_eq!(microsim_query_letter_grade(214, 12), 'A');
-    assert_eq!(microsim_query_letter_grade(214, 10), 'B');
-    assert_eq!(microsim_query_letter_grade(214, 6), 'D');
-    assert_eq!(microsim_query_letter_grade(214, 0), 'F');
-    assert_eq!(microsim_query_letter_grade(217, 8), 'C');
-    assert_eq!(microsim_query_letter_grade(209, 12), 'A');
-    assert_eq!(microsim_query_letter_grade(209, 6), 'C');
-    assert_eq!(microsim_query_letter_grade(209, 0), 'F');
+    // `#G` indexes the 13 grade strings F..A+ by XMIC `+1` (PE `0x44d37e`).
+    let blank = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    for (tile_id, stat0, grade) in [
+        (214, 12, "A+"),
+        (214, 6, "C+"),
+        (214, 0, "F"),
+        (209, 9, "B+"),
+        (217, 1, "D-"),
+        (245, 11, "A"),
+    ] {
+        let record = crate::city::MicrosimRecord {
+            tile_id,
+            stat0,
+            stat1: 0,
+            stat2: 0,
+            stat3: 0,
+        };
+        let lines = microsim_query_lines(&blank, record, EngineFidelity::Win95);
+        assert!(lines.contains(&format!("Grade : {grade}")), "{lines:?}");
+    }
 
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(500_000);
@@ -3144,8 +3163,8 @@ fn query_shows_letter_grades_for_school_hospital_college() {
 
     let seed_school = query_tile_status_line(&state.city, 20, 20, false);
     assert!(
-        seed_school.contains("Grade D"),
-        "fresh school seed stat0=6 → D, got {seed_school}"
+        seed_school.contains("Grade : C+"),
+        "fresh school seed stat0=6 → C+, got {seed_school}"
     );
 
     state.city.persist_pe_day22_population_leftover(7_000);
@@ -3166,11 +3185,11 @@ fn query_shows_letter_grades_for_school_hospital_college() {
     let hospital = query_tile_status_line(&state.city, 30, 30, false);
     let college = query_tile_status_line(&state.city, 40, 40, false);
     assert!(
-        school.contains("Grade A") && school.contains("Students 350"),
+        school.contains("Grade : A+") && school.contains("Students : 350"),
         "leftover-filled EQ_LE[1]+[2] occupancy, not a 12% pyramid: {school}"
     );
-    assert!(hospital.contains("Grade A"), "{hospital}");
-    assert!(college.contains("Grade A"), "{college}");
+    assert!(hospital.contains("Grade : A+"), "{hospital}");
+    assert!(college.contains("Grade : A+"), "{college}");
 
     let (_, specific) = query_dialog_row_groups(
         &state.city,
@@ -3179,12 +3198,62 @@ fn query_shows_letter_grades_for_school_hospital_college() {
         false,
         TransitPassengerStats::default(),
         pe_power_recalc_seed(&state.city),
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(
         specific
             .iter()
-            .any(|(label, value)| label == "Grade" && value == "A"),
+            .any(|(label, value)| label == "Grade" && value == "A+"),
         "{specific:?}"
+    );
+}
+
+#[test]
+fn microsim_query_lines_follow_each_engines_templates() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_label(0xfb, "Llamas");
+    let record = |tile_id, stat0, stat1, stat2, stat3| crate::city::MicrosimRecord {
+        tile_id,
+        stat0,
+        stat1,
+        stat2,
+        stat3,
+    };
+    // Class 12 (mayor's house): Mac A5−0x5896 reads `Approval Rating : %#2`.
+    let mansion = record(243, 3, 1990, 57, 12);
+    assert_eq!(
+        microsim_query_lines(&city, mansion, EngineFidelity::Win95),
+        [
+            "Approval Rating : 57%",
+            "Built in : 1990",
+            "Employees : 12",
+            "Doorstops : 3"
+        ]
+    );
+    assert_eq!(
+        microsim_query_lines(&city, mansion, EngineFidelity::Mac68k)[0],
+        "Approval Rating : %57"
+    );
+    // Stadium: `#S` sport from word +4, `#T` XLAB[word +6], `#W` n-(40-n);
+    // PE masks the losses to 16 bits, Mac export 145 prints them signed.
+    let stadium = record(215, 42, 3532, 2, 0xfb);
+    assert_eq!(
+        microsim_query_lines(&city, stadium, EngineFidelity::Win95),
+        [
+            "Capacity : 25000",
+            "Attendance : 3532",
+            "Local Team : Soccer",
+            "Llamas",
+            "Wins-Losses : 42-65534"
+        ]
+    );
+    assert_eq!(
+        microsim_query_lines(&city, stadium, EngineFidelity::Mac68k)[4],
+        "Wins-Losses : 42--2"
+    );
+    // Ids without a class (and below 0xc6) have no lines.
+    assert!(
+        microsim_query_lines(&city, record(0xdc, 0, 0, 0, 0), EngineFidelity::Win95).is_empty()
     );
 }
 
@@ -3197,8 +3266,8 @@ fn query_shows_stadium_team_name_only_after_team_selection() {
 
     let seeded = query_tile_status_line(&state.city, 20, 20, false);
     assert!(
-        seeded.contains("Team Football"),
-        "an unselected team uses the generic football label: {seeded}"
+        seeded.contains("Local Team : Football") && seeded.ends_with("Wins-Losses :"),
+        "sport 0 is Football; #T names XLAB[0] (empty) and #W is blank at 0 wins: {seeded}"
     );
 
     state.city.set_label(0xFB, "Nexatrode Knights");
@@ -3206,9 +3275,9 @@ fn query_shows_stadium_team_name_only_after_team_selection() {
         .city
         .refresh_structure_microsim_yearly(55_860, 100, 100, 100, 100, 100);
     let january = query_tile_status_line(&state.city, 20, 20, false);
-    assert!(january.contains("Attendance 3,532"), "{january}");
+    assert!(january.contains("Attendance : 3532"), "{january}");
     assert!(
-        january.contains("Team Football"),
+        !january.contains("Nexatrode"),
         "yearly attendance must not select a team: {january}"
     );
     let xtxt = state
@@ -3218,7 +3287,10 @@ fn query_shows_stadium_team_name_only_after_team_selection() {
     let index = usize::from(xtxt - MIN_SIM_TEXT_ENTRIES);
     assert!(state.city.set_microsim_stat3(index, 0xfb));
     let line = query_tile_status_line(&state.city, 20, 20, false);
-    assert!(line.contains("Team Nexatrode Knights"), "{line}");
+    assert!(
+        line.contains("Local Team : Football  Nexatrode Knights"),
+        "{line}"
+    );
     assert_eq!(state.city.label_at(0xFB), Some("Nexatrode Knights"));
 
     let (_, specific) = query_dialog_row_groups(
@@ -3228,11 +3300,12 @@ fn query_shows_stadium_team_name_only_after_team_selection() {
         false,
         TransitPassengerStats::default(),
         pe_power_recalc_seed(&state.city),
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(
         specific
             .iter()
-            .any(|(label, value)| label == "Team" && value == "Nexatrode Knights"),
+            .any(|(label, value)| label == "Nexatrode Knights" && value.is_empty()),
         "{specific:?}"
     );
 }
@@ -6170,13 +6243,13 @@ fn query_shows_museum_attendance_and_library_books() {
     let museum = query_tile_status_line(&state.city, 20, 20, false);
     let library = query_tile_status_line(&state.city, 30, 30, false);
     assert!(
-        museum.contains("Attendance 350") && museum.contains("Employees 90"),
+        museum.contains("Attendance : 350 (last year)") && museum.contains("Exhibits : 90"),
         "{museum}"
     );
     assert!(
-        library.contains("Books 200")
-            && library.contains("Visitors 388")
-            && library.contains("Grade A"),
+        library.contains("Books : 200")
+            && library.contains("Attendance : 388")
+            && library.contains("Grade : A+"),
         "{library}"
     );
 }
@@ -6195,10 +6268,13 @@ fn query_shows_park_acres_and_marina_boats() {
     let park = query_tile_status_line(&city, 20, 20, false);
     let marina = query_tile_status_line(&city, 30, 30, false);
     assert!(
-        park.contains("Attendance 1,166") && park.contains("Acres 9"),
+        park.contains("Attendance : 1166 (last year)") && park.contains("Acres : 9 (citywide)"),
         "{park}"
     );
-    assert!(marina.contains("Boats 46"), "{marina}");
+    assert!(
+        marina.contains("Boats : 46  (statistics are total  for all city marinas)"),
+        "{marina}"
+    );
 }
 
 #[test]
@@ -7445,6 +7521,7 @@ fn query_tile_power_status_uses_process_crt_seed_not_city_name() {
         false,
         TransitPassengerStats::default(),
         process,
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert_eq!(state.query_line, expected);
     let city_name_line = query_tile_status_line_with_passengers(
@@ -7454,6 +7531,7 @@ fn query_tile_power_status_uses_process_crt_seed_not_city_name() {
         false,
         TransitPassengerStats::default(),
         pe_power_recalc_seed(&state.city),
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert_eq!(
         query_tile_status_line(&state.city, 10, 10, false),
@@ -7467,6 +7545,7 @@ fn query_tile_power_status_uses_process_crt_seed_not_city_name() {
         false,
         TransitPassengerStats::default(),
         process,
+        crate::engine_fidelity::EngineFidelity::Win95,
     );
     let power = general
         .iter()

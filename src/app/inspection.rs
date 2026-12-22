@@ -21,6 +21,7 @@ use crate::city::{
     BLANK_MAP_BASE_HEIGHT, CITY_HEIGHT, CITY_WIDTH, City, MAX_SIM_TEXT_ENTRIES,
     MIN_SIM_TEXT_ENTRIES, MicrosimRecord, QUERY_SPECIFIC_MAYOR_STATS_OVERLAY,
 };
+use crate::engine_fidelity::EngineFidelity;
 use glam::Vec2;
 
 pub(super) fn query_tile_status_line(
@@ -36,6 +37,7 @@ pub(super) fn query_tile_status_line(
         prefer_underground,
         TransitPassengerStats::default(),
         pe_power_recalc_seed(city),
+        EngineFidelity::Win95,
     )
 }
 
@@ -46,6 +48,7 @@ pub(super) fn query_tile_status_line_with_passengers(
     prefer_underground: bool,
     passengers: TransitPassengerStats,
     entry_seed: u32,
+    fidelity: EngineFidelity,
 ) -> String {
     let label = query_tile_label(city, x, y, prefer_underground);
     let mut line = format!(
@@ -53,7 +56,7 @@ pub(super) fn query_tile_status_line_with_passengers(
         tile_water_status_text_with_entry_seed(city, x, y, entry_seed),
         tile_power_status_text_with_entry_seed(city, x, y, entry_seed)
     );
-    if let Some(extra) = microsim_query_extra(city, x, y) {
+    if let Some(extra) = microsim_query_extra(city, x, y, fidelity) {
         line.push_str("  ");
         line.push_str(&extra);
     } else if let Some(extra) = transit_query_extra(city, city.building_at(x, y), passengers) {
@@ -143,7 +146,12 @@ fn transit_station_count(city: &City, building: u8) -> u32 {
 }
 
 /// ClubOpolis/manual-style microsim query fields for the status line.
-pub(super) fn microsim_query_extra(city: &City, x: usize, y: usize) -> Option<String> {
+pub(super) fn microsim_query_extra(
+    city: &City,
+    x: usize,
+    y: usize,
+    fidelity: EngineFidelity,
+) -> Option<String> {
     let text = city.text_overlay_at(x, y)?;
     if !(MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(&text) {
         return None;
@@ -153,184 +161,294 @@ pub(super) fn microsim_query_extra(city: &City, x: usize, y: usize) -> Option<St
     if record.tile_id == 0 {
         return None;
     }
-    format_microsim_query_stats(city, record)
+    let lines = microsim_query_lines(city, record, fidelity);
+    (!lines.is_empty()).then(|| lines.join("  "))
 }
 
-/// ClubOpolis letter grade from microsim `stat0`.
-/// Education uses even steps 12..0 → A..F; hospital uses 12/9/6/3/0 → A/B/C/D/F.
-pub(super) fn microsim_query_letter_grade(tile_id: u8, stat0: u8) -> char {
+/// Building class for the special query: PE byte table `0x4e7c9a`, identical
+/// to Mac A5−`0x5996` (classes 0..25; Mac `0x102de` rejects ids below `0xc6`).
+fn microsim_query_class(tile_id: u8) -> usize {
     match tile_id {
-        209 => match stat0 {
-            12 => 'A',
-            9 => 'B',
-            6 => 'C',
-            3 => 'D',
-            _ => 'F',
-        },
-        245 => match stat0 {
-            12 => 'A',
-            n if n >= 10 => 'B',
-            n if n >= 8 => 'C',
-            n if n >= 6 => 'D',
-            n if n >= 4 => 'E',
-            _ => 'F',
-        },
-        214 | 217 => match stat0 {
-            12 => 'A',
-            10 => 'B',
-            8 => 'C',
-            6 => 'D',
-            4 => 'E',
-            _ => 'F',
-        },
-        _ => '?',
+        198 | 199 => 21,
+        200 => 20,
+        201..=207 => 1,
+        208 => 2,
+        209 => 3,
+        210 => 4,
+        211 => 5,
+        212 => 23,
+        213 => 22,
+        214 => 6,
+        215 => 7,
+        216 => 8,
+        217 => 9,
+        218 => 10,
+        219 => 11,
+        233 => 19,
+        236 => 17,
+        237 => 18,
+        243 => 12,
+        244 => 13,
+        245 => 24,
+        248 => 25,
+        250 => 14,
+        251..=254 => 15,
+        255 => 16,
+        _ => 0,
     }
 }
 
-pub(super) fn format_microsim_query_stats(city: &City, record: MicrosimRecord) -> Option<String> {
-    Some(match record.tile_id {
-        201..=207 => format!(
-            "Max {} MW  Running {}  Age {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat0))
-        ),
-        198 | 200 => format!("Units: {}", format_number(u32::from(record.stat1))),
-        236 => format!(
-            // PE query: Bus Stations : #1; Buses : #2; Passengers/day : #3.
-            "Bus Stations {}  Buses {}  Passengers/day {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3))
-        ),
-        237 => format!(
-            // PE query: Rail Stations : #1; Passengers/day : #3 (`0x44ee5f`).
-            "Rail Stations {}  Passengers/day {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat3))
-        ),
-        233 => format!(
-            // PE query: Subway Stations : #1; Passengers/day : #3 (`0x44edf3`).
-            "Subway Stations {}  Passengers/day {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat3))
-        ),
-        209 => format!(
-            "Beds 1,000  Patients {}  Doctors {}  Grade {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            microsim_query_letter_grade(record.tile_id, record.stat0)
-        ),
-        210 => format!(
-            // Win95 XMIC: stat1 capacity, stat2 crimes/station, stat3 arrests.
-            "Officers {}  Crimes {}  Arrests {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3))
-        ),
-        211 => format!(
-            "Firefighters {}  Trucks {}  Capacity {}",
-            format_number(u32::from(record.stat3)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat1))
-        ),
-        214 => format!(
-            "Students {}  Teachers {}  Grade {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            microsim_query_letter_grade(record.tile_id, record.stat0)
-        ),
-        212 => format!(
-            // PE query: Attendance : #1; Employees : #2 (`0x44e887` college funding).
-            "Attendance {}  Employees {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2))
-        ),
-        13 | 213 => format!(
-            // PE query: Attendance : #1; Acres : #2 (citywide) (`0x44e8e6`).
-            "Attendance {}  Acres {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2))
-        ),
-        248 => format!(
-            // PE query: Boats : #1 (`0x44efd2`).
-            "Boats {}",
-            format_number(u32::from(record.stat1))
-        ),
-        245 => format!(
-            // PE query: Visitors : #1; Books : #2; Grade : #G (`0x44ef17`).
-            "Visitors {}  Books {}  Grade {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            microsim_query_letter_grade(record.tile_id, record.stat0)
-        ),
-        215 => {
-            let team = city
-                .label_at(record.stat3.min(255) as u8)
-                .filter(|name| !name.is_empty())
-                .unwrap_or("Football");
-            format!(
-                "Attendance {}  Team {}",
-                format_number(u32::from(record.stat1)),
-                team
-            )
+/// Five lines per class: PE int table `0x4e7da0` (string id = entry + `0x384`,
+/// −1 = none; US English, so the `aus`/`fre`/`ger` patches at `0x45022d..` do
+/// not apply). Mac A5−`0x5896` holds the same text with column padding, except
+/// class 12's `Approval Rating : %#2` (overridden in `microsim_query_lines`).
+const MICROSIM_QUERY_TEMPLATES: [[&str; 5]; 26] = [
+    ["", "", "", "", ""],
+    [
+        "Max. Output : #1 MWatts",
+        "Running at #2% of Capacity",
+        "Age(Max) : #0 yrs (50)",
+        "",
+        "",
+    ],
+    ["Employees : #1", "Built in : #2", "", "", ""],
+    [
+        "Beds : 1000",
+        "Patients : #1",
+        "Doctors : #2",
+        "Grade : #G",
+        "Annual Cost : $#3",
+    ],
+    [
+        "Officers : #1",
+        "Crimes Reported : #2",
+        "Arrests : #3",
+        "",
+        "Annual Cost : $#0",
+    ],
+    [
+        "Firefighters : #1",
+        "Fire Engines : #2",
+        "Response Time : #3 minutes",
+        "",
+        "Annual Cost : $#0",
+    ],
+    [
+        "Capacity : 1500",
+        "Students : #1",
+        "Teachers : #2",
+        "Grade : #G",
+        "Annual Cost : $#3",
+    ],
+    [
+        "Capacity : 25000",
+        "Attendance : #1",
+        "Local Team : #S",
+        "#T",
+        "Wins-Losses : #W",
+    ],
+    [
+        "Capacity : 10000",
+        "Inmates : #1",
+        "Guards : #2",
+        "Escapes : #0",
+        "% of Capacity : #3",
+    ],
+    [
+        "Capacity : 5000",
+        "Attendance : #1",
+        "Teachers : #2",
+        "Grade : #G",
+        "Annual Cost : $#3",
+    ],
+    [
+        "Peruvian LLamas : #1",
+        "Andean LLamas : #2",
+        "Alpacas : #3",
+        "Other Dromedaries : #0",
+        "",
+    ],
+    [
+        "Height : 65 feet",
+        "Material : Bronze",
+        "Built in : #1",
+        "Pigeons perched : #2",
+        "",
+    ],
+    [
+        "Approval Rating : #2%",
+        "Built in : #1",
+        "Employees : #3",
+        "Doorstops : #0",
+        "",
+    ],
+    [
+        "Capacity : 5,000 cubic feet/minute",
+        "",
+        "Untreated filth : #1,000 cubic feet",
+        "Treated filth : #2,000 cubic feet",
+        "",
+    ],
+    [
+        "Running at #0% of Capacity",
+        "salt/tons removed : #1",
+        "Employees : #2",
+        "",
+        "",
+    ],
+    [
+        "Design Capacity : #1000",
+        "Residents : #2",
+        "Built in : #3",
+        "",
+        "Conditions : #G",
+    ],
+    [
+        "Weddings : #0",
+        "Visitors : #1",
+        "Llama Sightings : #2",
+        "Complaints : #3",
+        "Bungee Jumps : #0",
+    ],
+    [
+        "Bus Stations : #1",
+        "Buses : #2",
+        "Passengers/day : #3",
+        "(statistics are for",
+        "citywide bus system)",
+    ],
+    [
+        "Rail Stations : #1",
+        "Passengers/day : #3",
+        "",
+        "(statistics are for",
+        "citywide rail system)",
+    ],
+    [
+        "Subway Stations : #1",
+        "Passengers/day : #3",
+        "",
+        "(statistics are for",
+        "citywide subway system)",
+    ],
+    [
+        "Wind generators : #1",
+        "Max. system Output : #2 MWatts",
+        "",
+        "(statistics are for citywide",
+        "wind power system)",
+    ],
+    [
+        "Hydro generators : #1",
+        "Max. system Output : #2 MWatts",
+        "",
+        "(statistics are for citywide",
+        "hydroelectric system)",
+    ],
+    [
+        "Attendance : #1 (last year)",
+        "Acres : #2 (citywide)",
+        "Employees : #3",
+        "(statistics are for",
+        "citywide park system)",
+    ],
+    [
+        "Attendance : #1 (last year)",
+        "Exhibits : #2",
+        "",
+        "(statistics are total",
+        "for all city museums)",
+    ],
+    [
+        "Attendance : #1",
+        "Books : #2",
+        "Grade : #G",
+        "(statistics are total",
+        "for all city libraries)",
+    ],
+    [
+        "Boats : #1",
+        "",
+        "",
+        "(statistics are total",
+        "for all city marinas)",
+    ],
+];
+
+/// `#G` strings: PE `0x44d37e` locals / Mac A5−`0x564c`, indexed by XMIC `+1`.
+const MICROSIM_QUERY_GRADES: [&str; 13] = [
+    "F", "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+",
+];
+
+/// `#S` strings: PE string `0x312 + word(+4)` / Mac A5−`0x2a66` table.
+const MICROSIM_QUERY_TEAMS: [&str; 5] = ["Football", "Baseball", "Soccer", "Cricket", "Rugby"];
+
+/// Expands the special query's five stat lines (PE `0x44d360`, Mac CODE 3
+/// `FUN_00010a6a`). `#0` is XMIC byte `+1`; `#1..#3` the words at `+2/+4/+6`,
+/// printed with `%ld` / `NumToString` (no separators). `#G` grade, `#S` sport,
+/// `#T` the XLAB name at word `+6`, `#W` `n-(40-n)` (blank when `n == 0`).
+/// Unknown codes draw nothing. Empty lines are dropped.
+pub(super) fn microsim_query_lines(
+    city: &City,
+    record: MicrosimRecord,
+    fidelity: EngineFidelity,
+) -> Vec<String> {
+    let class = microsim_query_class(record.tile_id);
+    let mut lines = Vec::new();
+    for (index, template) in MICROSIM_QUERY_TEMPLATES[class].iter().enumerate() {
+        let template = if class == 12 && index == 0 && !fidelity.uses_win95() {
+            "Approval Rating : %#2"
+        } else {
+            template
+        };
+        let mut line = String::new();
+        let mut chars = template.chars();
+        while let Some(ch) = chars.next() {
+            if ch != '#' {
+                line.push(ch);
+                continue;
+            }
+            match chars.next() {
+                Some('0') => line.push_str(&record.stat0.to_string()),
+                Some('1') => line.push_str(&record.stat1.to_string()),
+                Some('2') => line.push_str(&record.stat2.to_string()),
+                Some('3') => line.push_str(&record.stat3.to_string()),
+                Some('G') => line.push_str(
+                    MICROSIM_QUERY_GRADES
+                        .get(usize::from(record.stat0))
+                        .unwrap_or(&""),
+                ),
+                Some('S') => line.push_str(
+                    MICROSIM_QUERY_TEAMS
+                        .get(usize::from(record.stat2))
+                        .unwrap_or(&""),
+                ),
+                Some('T') => line.push_str(
+                    u8::try_from(record.stat3)
+                        .ok()
+                        .and_then(|id| city.label_at(id))
+                        .unwrap_or("")
+                        .trim(),
+                ),
+                Some('W') if record.stat0 != 0 => {
+                    let wins = i32::from(record.stat0);
+                    // PE `0x402888` masks to 16 bits; Mac export 145 is signed.
+                    let losses = if fidelity.uses_win95() {
+                        i32::from((40 - wins) as u16)
+                    } else {
+                        40 - wins
+                    };
+                    line.push_str(&format!("{wins}-{losses}"));
+                }
+                _ => {}
+            }
         }
-        216 => format!(
-            "Inmates {}  Capacity {}  Guards {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3))
-        ),
-        217 => format!(
-            "Students {}  Professors {}  Grade {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            microsim_query_letter_grade(record.tile_id, record.stat0)
-        ),
-        218 => format!(
-            "Exhibits {}  Visitors {}  Animals {}  Rating {}",
-            format_number(u32::from(record.stat0)),
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3))
-        ),
-        208 => format!(
-            "Size {}  Built {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2))
-        ),
-        219 => format!(
-            "Built {}  Fame {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2))
-        ),
-        243 => format!(
-            "Built {}  Rating {}  Approval {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat0)),
-            format_number(u32::from(record.stat2))
-        ),
-        244 | 250 => format!(
-            "Output {}  Capacity {}",
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2))
-        ),
-        251..=254 => format!(
-            "Design Capacity {}  Residents {}  Built {}  Conditions {}",
-            format_number(u32::from(record.stat1).saturating_mul(1_000)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3)),
-            format_number(u32::from(record.stat0))
-        ),
-        255 => format!(
-            "Weddings {}  Visitors {}  Sightings {}  Bungee {}",
-            format_number(u32::from(record.stat0)),
-            format_number(u32::from(record.stat1)),
-            format_number(u32::from(record.stat2)),
-            format_number(u32::from(record.stat3))
-        ),
-        _ => return None,
-    })
+        let line = line.trim();
+        if !line.is_empty() {
+            lines.push(line.to_owned());
+        }
+    }
+    lines
 }
 
 /// Win95 `QuerySpecificItem` (`0x44d209`): `XMIC[XTXT-51].tile_id` must be
@@ -657,6 +775,7 @@ impl ViewerState {
             self.show_underground,
             self.transit_passenger_stats(),
             entry_seed,
+            self.engine_fidelity,
         );
         let dialog = CityInfoDialog::Query { x, y };
         self.open_city_info_dialog(dialog);

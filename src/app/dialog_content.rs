@@ -1,7 +1,7 @@
 //! Dialog models and the data/text builders used by their views.
 
 use super::*;
-use crate::city::BLANK_MAP_BASE_HEIGHT;
+use crate::city::{BLANK_MAP_BASE_HEIGHT, MAX_SIM_TEXT_ENTRIES, MIN_SIM_TEXT_ENTRIES};
 use crate::ui::UiAction;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -427,6 +427,7 @@ pub(super) fn query_dialog_row_groups(
     prefer_underground: bool,
     passengers: TransitPassengerStats,
     entry_seed: u32,
+    fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> (Vec<(String, String)>, Vec<(String, String)>) {
     let _ = prefer_underground;
     let land = city.land_value_at(x, y).unwrap_or(0);
@@ -481,9 +482,17 @@ pub(super) fn query_dialog_row_groups(
     ];
 
     let mut specific = Vec::new();
-    if let Some(extra) = microsim_query_extra(city, x, y) {
-        for part in extra.split("  ").filter(|part| !part.is_empty()) {
-            specific.push(query_dialog_field_pair(part));
+    if let Some(record) = city
+        .text_overlay_at(x, y)
+        .filter(|text| (MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(text))
+        .and_then(|text| city.microsim_at(usize::from(text - MIN_SIM_TEXT_ENTRIES)))
+        .filter(|record| record.tile_id != 0)
+    {
+        for line in microsim_query_lines(city, record, fidelity) {
+            specific.push(match line.split_once(" : ") {
+                Some((label, value)) => (label.to_string(), value.to_string()),
+                None => (line, String::new()),
+            });
         }
     } else if let Some(extra) = transit_query_extra(city, city.building_at(x, y), passengers) {
         for part in extra.split("  ").filter(|part| !part.is_empty()) {

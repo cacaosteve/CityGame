@@ -1179,3 +1179,38 @@ fn pe_heli_traffic_sound_deadline_is_strict_and_reset_by_spawn() {
     assert_eq!(city.pe_heli_traffic_sound_deadline, 0);
     assert!(city.pe_heli_traffic_sound_due(6000));
 }
+
+#[test]
+fn pe_plane_takeoff_and_landing_sounds_follow_the_state_arms() {
+    // PE `0x453ad4` / `0x453b70`, after the `0x4539e7` preflight morph.
+    let run = |state: u8, height: u8, building: u8| {
+        let mut city = City::new_blank(std::path::Path::new("/tmp/plane-sound.sc2"), "PlaneSound")
+            .expect("city");
+        assert!(city.place_ambient_port_actor(40, 40, XTHG_AIRPLANE, 2));
+        let slot = city
+            .traffic_overlays()
+            .unwrap()
+            .iter()
+            .position(|r| r.kind == XTHG_AIRPLANE)
+            .expect("plane");
+        let record = &mut city.traffic_overlays_mut().unwrap()[slot];
+        record.state = state;
+        record.height = height;
+        record.lane = 2;
+        record.target_x = 100;
+        record.target_y = 40;
+        city.set_building(40, 40, building);
+        let mut crt = Win95CrtRand::new(1);
+        let mut lfsr = Win95Lfsr::new(1);
+        let stats = Win95OverlaySim::new()
+            .tick_pe_aircraft_slot_with_stats(&mut city, slot, &mut crt, &mut lfsr);
+        (stats.takeoff, stats.landing)
+    };
+    assert_eq!(run(0, 0, 0), (true, false));
+    assert_eq!(run(0, 1, 0), (false, false));
+    assert_eq!(run(0, 0, 0xfb), (false, false));
+    assert_eq!(run(1, 1, 0), (false, true));
+    assert_eq!(run(1, 2, 0), (false, false));
+    assert_eq!(run(1, 0, 0), (false, false));
+    assert_eq!(run(1, 1, 0xfb), (false, false));
+}

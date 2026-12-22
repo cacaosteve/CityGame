@@ -27,10 +27,10 @@ pub(super) enum PlacementSound {
     Cargo,
     /// Mac kind-9 marina actor activation requests SND 527 (`Roar1`).
     MacSailboatRoar,
-    /// Mac kind-1 phase zero requests SND 518 (`Takeoff`).
-    MacTakeoff,
-    /// Mac kind-1 phase one requests SND 519 (`Land`).
-    MacLand,
+    /// Win95 airplane state 0 and Mac kind-1 phase zero request 518 (`Takeoff`).
+    Takeoff,
+    /// Win95 airplane state 1 and Mac kind-1 phase one request 519 (`Land`).
+    Land,
     /// Win95 helicopter and Mac kind-2 state 2 request selector `0x1fe`
     /// (resource 510) over heavy traffic.
     Kind2Traffic,
@@ -64,8 +64,8 @@ impl PlacementSound {
             Self::Explode => crate::audio::SOUND_EXPLODE,
             Self::Cargo => crate::audio::SOUND_CARGO,
             Self::MacSailboatRoar => crate::audio::SOUND_MAC_SAILBOAT_ROAR,
-            Self::MacTakeoff => crate::audio::SOUND_MAC_TAKEOFF,
-            Self::MacLand => crate::audio::SOUND_MAC_LAND,
+            Self::Takeoff => crate::audio::SOUND_MAC_TAKEOFF,
+            Self::Land => crate::audio::SOUND_MAC_LAND,
             Self::Kind2Traffic => crate::audio::SOUND_MAC_KIND2_TRAFFIC,
             Self::Horns => crate::audio::SOUND_HORNS,
             Self::Prison => crate::audio::SOUND_PRISON,
@@ -96,8 +96,8 @@ impl PlacementSound {
             Self::Explode => "explode",
             Self::Cargo => "cargo",
             Self::MacSailboatRoar => "Mac sailboat Roar1",
-            Self::MacTakeoff => "Mac kind-1 Takeoff",
-            Self::MacLand => "Mac kind-1 Land",
+            Self::Takeoff => "takeoff",
+            Self::Land => "land",
             Self::Kind2Traffic => "kind-2 traffic",
             Self::Horns => "horns",
             Self::Prison => "prison",

@@ -246,6 +246,8 @@ pub(super) struct PeAircraftTickStats {
     pub(super) despawned: usize,
     pub(super) mayday_sounds: usize,
     pub(super) heavy_traffic: usize,
+    pub(super) takeoffs: usize,
+    pub(super) landings: usize,
 }
 
 impl PeAircraftTickStats {
@@ -430,7 +432,9 @@ pub(super) fn pe_disaster_xthg_tick_slots_in_order(
                     aircraft.despawned += one.despawned;
                     aircraft.mayday_sounds += one.mayday_sounds;
                 } else {
-                    overlay_sim.tick_pe_aircraft_slot(city, slot, crt, lfsr);
+                    let one = overlay_sim.tick_pe_aircraft_slot_with_stats(city, slot, crt, lfsr);
+                    aircraft.takeoffs += usize::from(one.takeoff);
+                    aircraft.landings += usize::from(one.landing);
                 }
             }
             XTHG_HELICOPTER => {

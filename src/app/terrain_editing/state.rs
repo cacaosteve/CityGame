@@ -593,7 +593,7 @@ impl ViewerState {
             self.city
                 .set_altitude(tx, ty, target_altitude, sample.water);
             // PE LevelTerrain `0x402b2b`→`0x4448f0` @ `0x444a10`: `0x401a78`→`0x445b50`
-            // after ALTM write; `0x40215d`→`0x447490` neighbor FUN_00447020 (sound skipped).
+            // after ALTM write; `0x40215d`→`0x447490` neighbor FUN_00447020 (no sound request).
             let waits_445b50 = pe_post_flatten_neighbor_altm_445b50(&mut self.city, tx, ty);
             pe_terrain_neighbor_fun_00447020_447490(
                 &mut self.city,

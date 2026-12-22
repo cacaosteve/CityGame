@@ -407,6 +407,12 @@ impl ViewerState {
         if aircraft.mayday_sounds > 0 {
             self.queue_disaster_extra_sounds(PlacementSound::Mayday, aircraft.mayday_sounds);
         }
+        if aircraft.takeoffs > 0 {
+            self.queue_disaster_extra_sounds(PlacementSound::Takeoff, aircraft.takeoffs);
+        }
+        if aircraft.landings > 0 {
+            self.queue_disaster_extra_sounds(PlacementSound::Land, aircraft.landings);
+        }
         // One walker pass reads GetTickCount once per helicopter; a second
         // helicopter in the same pass sees the deadline the first one set.
         if aircraft.heavy_traffic > 0

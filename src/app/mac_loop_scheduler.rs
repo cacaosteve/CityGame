@@ -1547,7 +1547,7 @@ pub(super) fn tick_mac_actors_with_tick_source_and_redraw(
             if record.state & 0x0f == 0 {
                 mac_kind1_move_one_step(city, slot, &mut record);
                 if record.height == 0 {
-                    sound_requests.push(PlacementSound::MacTakeoff);
+                    sound_requests.push(PlacementSound::Takeoff);
                 }
                 if record.height >= 0x0e {
                     record.state = 2;
@@ -1562,7 +1562,7 @@ pub(super) fn tick_mac_actors_with_tick_source_and_redraw(
                 mac_kind1_move_one_step(city, slot, &mut record);
                 record.height = record.height.wrapping_sub(1);
                 if record.height == 0 {
-                    sound_requests.push(PlacementSound::MacLand);
+                    sound_requests.push(PlacementSound::Land);
                     let x = usize::from(record.tile_x);
                     let y = usize::from(record.tile_y);
                     if x < CITY_WIDTH && y < CITY_HEIGHT {

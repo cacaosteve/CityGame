@@ -57,6 +57,13 @@ impl Win95OverlaySim {
         );
         let heli_freefly =
             record.kind == XTHG_HELICOPTER && record.state == 2 && !over_tall_building;
+        // PE `0x453ad4` (state 0, `+5 == 0` after the move) and `0x453b70`
+        // (state 1, `+5` decremented to 0); both arms follow the preflight morph.
+        let plane_arm = (record.kind == XTHG_AIRPLANE
+            && pe_plane_preflight_morph_building(&record, city).is_none())
+        .then_some((record.state & 0xf, record.height));
+        let takeoff = plane_arm == Some((0, 0));
+        let landing = plane_arm == Some((1, 1));
         if !step_ambient_actor(&mut record, city, crt, lfsr, slot) {
             return PeAircraftSlotTickStats::default();
         }
@@ -80,6 +87,8 @@ impl Win95OverlaySim {
             changed: true,
             mayday_sounds,
             heavy_traffic,
+            takeoff,
+            landing,
         }
     }
 
@@ -146,33 +155,37 @@ pub(super) fn pe_plane_morph_on_building_with_lfsr(
     city: &City,
     lfsr: &mut Win95Lfsr,
 ) -> bool {
-    if record.kind != XTHG_AIRPLANE {
+    let Some(xbld) = pe_plane_preflight_morph_building(record, city) else {
         return false;
+    };
+    record.kind = XTHG_EXPLOSION;
+    record.state = 5;
+    record.lane = 0;
+    record.saved_b = if xbld < 0xfb || lfsr.random_mod(0x10) == 0 {
+        1
+    } else {
+        0
+    };
+    true
+}
+
+/// The RNG-free admission half of [`pe_plane_morph_on_building_with_lfsr`]:
+/// the obstructing XBLD when the pre-dispatch check morphs this airplane.
+fn pe_plane_preflight_morph_building(record: &Win95OverlayRecord, city: &City) -> Option<u8> {
+    if record.kind != XTHG_AIRPLANE {
+        return None;
     }
     let x = record.tile_x as usize;
     let y = record.tile_y as usize;
     if !tile_in_bounds(x, y) {
-        return false;
+        return None;
     }
     let xbld = city.building_at(x, y);
     if xbld <= 0x70 || city.zone_at(x, y).is_some_and(|z| z.zone_id() == 8) {
-        return false;
+        return None;
     }
-    if xbld >= 0xfb {
-        record.kind = XTHG_EXPLOSION;
-        record.state = 5;
-        record.lane = 0;
-        record.saved_b = if lfsr.random_mod(0x10) != 0 { 0 } else { 1 };
-        return true;
-    }
-    if pe_plane_morph_xbld_sprite_width_px(xbld) / 3 > u16::from(record.height) {
-        record.kind = XTHG_EXPLOSION;
-        record.state = 5;
-        record.saved_b = 1;
-        record.lane = 0;
-        return true;
-    }
-    false
+    (xbld >= 0xfb || pe_plane_morph_xbld_sprite_width_px(xbld) / 3 > u16::from(record.height))
+        .then_some(xbld)
 }
 
 /// PE `FUN_004540C0` state 2 @ `0x4541f1` after move: if manhattan to `+8/+9` `< 2`,

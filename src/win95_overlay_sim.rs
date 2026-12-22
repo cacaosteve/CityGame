@@ -123,6 +123,10 @@ pub struct PeAircraftSlotTickStats {
     /// Helicopter state 2 ended its move over XTRF `>= 0xaa` (`0x454211`); the
     /// caller applies the `0x4e99e0` GetTickCount gate before sound `0x1fe`.
     pub heavy_traffic: bool,
+    /// PE `FUN_00401096(0x206)`: airplane state 0 moved with height 0.
+    pub takeoff: bool,
+    /// PE `FUN_00401096(0x207)`: airplane state 1 descended to height 0.
+    pub landing: bool,
 }
 
 trait Win95OverlayRng {

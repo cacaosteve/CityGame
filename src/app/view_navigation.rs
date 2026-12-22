@@ -324,6 +324,10 @@ impl ViewerState {
     /// over the view; slot 0 (arrow) in the size box `+0xe8` and for any other
     /// window: the scrollbar children and CityGame's menubar, panels and
     /// palette (`host_ui`).
+    ///
+    /// Mac CODE 10 `FUN_0003adfc` asks `FindWindow`: inside the map window's
+    /// content region, which holds its scroll bars, it keeps the tool cursor;
+    /// anywhere else it sets cursor 0, the arrow.
     pub(super) fn cursor_kind_at(
         &self,
         panning: bool,
@@ -332,11 +336,19 @@ impl ViewerState {
         pixel_scale: f32,
         host_ui: bool,
     ) -> GameCursor {
-        if self.engine_fidelity.uses_win95()
-            && !panning
-            && (host_ui
-                || self.pe_scrollbar_press_active()
-                || self.pe_point_over_scrollbars(screen, window_size, pixel_scale))
+        if panning {
+            return self.cursor_kind(panning);
+        }
+        if !self.engine_fidelity.uses_win95() {
+            return if host_ui {
+                GameCursor::Arrow
+            } else {
+                self.cursor_kind(panning)
+            };
+        }
+        if host_ui
+            || self.pe_scrollbar_press_active()
+            || self.pe_point_over_scrollbars(screen, window_size, pixel_scale)
         {
             return GameCursor::Arrow;
         }

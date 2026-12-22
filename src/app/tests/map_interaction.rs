@@ -1550,10 +1550,30 @@ fn win95_view_cursor_is_arrow_over_scrollbars_and_host_ui_like_0x4104c0() {
         state.cursor_kind_at(true, corner, WINDOW, SCALE, true),
         GameCursor::Pan
     );
+}
+
+#[test]
+fn mac_cursor_is_tool_in_the_map_window_and_arrow_elsewhere_like_3adfc() {
+    use crate::app::cursors::GameCursor;
     let mac = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    let tool = mac.cursor_kind(false);
+    assert_ne!(tool, GameCursor::Arrow);
+    // The scroll bars and grow box are in the map window's content region.
+    for point in [
+        Vec2::new(300.0, 300.0),
+        Vec2::new(WINDOW.0 as f32 - 8.0, 300.0),
+        Vec2::new(WINDOW.0 as f32 - 8.0, WINDOW.1 as f32 - 8.0),
+    ] {
+        assert_eq!(mac.cursor_kind_at(false, point, WINDOW, SCALE, false), tool);
+    }
+    // Menubar, palette and other windows are not: cursor 0.
     assert_eq!(
-        mac.cursor_kind_at(false, corner, WINDOW, SCALE, true),
-        mac.cursor_kind(false)
+        mac.cursor_kind_at(false, Vec2::new(300.0, 300.0), WINDOW, SCALE, true),
+        GameCursor::Arrow
+    );
+    assert_eq!(
+        mac.cursor_kind_at(true, Vec2::new(300.0, 300.0), WINDOW, SCALE, true),
+        GameCursor::Pan
     );
 }
 

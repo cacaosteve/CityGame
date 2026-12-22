@@ -705,13 +705,13 @@ fn win95_failed_one_click_placement_plays_the_command_failure_sound() {
 
 #[test]
 fn win95_zone_drag_sound_follows_the_worker_debit() {
-    use crate::app::map_interaction::zone_drag_release_sound;
+    use crate::app::map_interaction::drag_release_sounds;
     let release = |state: &mut ViewerState, tool: EditTool, zone: u8| {
         state.tool = tool;
         state.begin_zone_drag(40, 40, zone);
         state.update_zone_drag_to((42, 41));
         let outcome = state.release_left_mouse_drag(false);
-        zone_drag_release_sound(state, &outcome)
+        drag_release_sounds(state, &outcome).first().copied()
     };
     let mut state = fixture(
         EditTool::ZoneResidential,
@@ -797,6 +797,66 @@ fn win95_zone_drag_sound_follows_the_worker_debit() {
             ZONE_RESIDENTIAL_LIGHT
         ),
         None,
+        "Mac keeps its written-tile gate"
+    );
+}
+
+#[test]
+fn win95_line_drag_sound_follows_the_worker_debit() {
+    use crate::app::map_interaction::drag_release_sounds;
+    let network = |state: &mut ViewerState, tool: EditTool, kind: NetworkKind| {
+        state.tool = tool;
+        state.begin_network_drag(30, 30, kind);
+        state.update_network_drag_to((33, 30));
+        let outcome = state.release_left_mouse_drag(false);
+        drag_release_sounds(state, &outcome)
+    };
+    let underground = |state: &mut ViewerState, tool: EditTool, kind: UndergroundKind| {
+        state.tool = tool;
+        state.begin_underground_drag(30, 34, kind);
+        state.update_underground_drag_to((33, 34));
+        let outcome = state.release_left_mouse_drag(false);
+        drag_release_sounds(state, &outcome)
+    };
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    assert_eq!(
+        network(&mut state, EditTool::Road, NetworkKind::Road),
+        [PlacementSound::Build]
+    );
+    state.city.set_city_funds(0);
+    assert_eq!(
+        network(&mut state, EditTool::Road, NetworkKind::Road),
+        [PlacementSound::PlaceFailed],
+        "0x449bb0 cannot debit"
+    );
+    assert_eq!(
+        network(&mut state, EditTool::Power, NetworkKind::Power),
+        [PlacementSound::PlaceFailed],
+        "0x44a310 cannot debit"
+    );
+    assert_eq!(
+        underground(&mut state, EditTool::Pipes, UndergroundKind::Pipes),
+        [PlacementSound::PlaceFailed],
+        "0x44a5a0 cannot debit"
+    );
+    state.city.set_city_funds(100_000);
+    assert_eq!(
+        network(&mut state, EditTool::Power, NetworkKind::Power),
+        [PlacementSound::PowerLine]
+    );
+    assert_eq!(
+        underground(&mut state, EditTool::Pipes, UndergroundKind::Pipes),
+        [PlacementSound::Pipe]
+    );
+
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    assert_eq!(
+        network(&mut state, EditTool::Road, NetworkKind::Road),
+        [PlacementSound::Build]
+    );
+    state.city.set_city_funds(0);
+    assert!(
+        network(&mut state, EditTool::Road, NetworkKind::Road).is_empty(),
         "Mac keeps its written-tile gate"
     );
 }

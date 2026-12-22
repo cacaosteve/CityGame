@@ -354,23 +354,36 @@ fn finish_map_left_pointer_up(
     state.update_window_title(video, window.id());
 }
 
-pub(super) fn zone_drag_release_sound(
+/// Sounds for released zone, network, underground and highway drags.
+pub(super) fn drag_release_sounds(
     state: &ViewerState,
     outcome: &super::tool_controller::DragReleaseOutcome,
-) -> Option<PlacementSound> {
+) -> Vec<PlacementSound> {
+    let (sound, wrote_tiles) = if let Some((kind, placed)) = outcome.network {
+        (network_placement_sound(kind), placed > 0)
+    } else if let Some((kind, placed)) = outcome.underground {
+        (underground_placement_sound(kind), placed > 0)
+    } else if state.tool == EditTool::Highway {
+        (PlacementSound::Build, outcome.highway_segments > 0)
+    } else if zone_id_for_tool(state.tool).is_some() {
+        (zone_placement_sound(state.tool), outcome.placed_zones > 0)
+    } else {
+        return Vec::new();
+    };
     if !state.engine_fidelity.uses_win95() {
-        return (outcome.placed_zones > 0).then(|| zone_placement_sound(state.tool));
+        return if wrote_tiles { vec![sound] } else { Vec::new() };
     }
-    // PE commands 8-11 test the zone worker's debit result, not the tiles its
-    // water-skipping commit scan wrote. De-Zone reaches the same worker from
-    // Bulldozer command 0 (`0x442f0b`), which plays nothing.
+    // PE commands 3, 4 and 6-11 test their worker's debit result, not the
+    // tiles written. De-Zone reaches the zone worker from Bulldozer command 0
+    // (`0x442f0b`), which plays nothing.
     if state.tool == EditTool::DeZone {
-        return None;
+        return Vec::new();
     }
-    Some(match outcome.zone_drag_charged? {
-        true => zone_placement_sound(state.tool),
-        false => PlacementSound::PlaceFailed,
-    })
+    match outcome.drag_charged {
+        Some(true) => vec![sound],
+        Some(false) => vec![PlacementSound::PlaceFailed],
+        None => Vec::new(),
+    }
 }
 
 /// Commit/cancel tools, confirmations and held-tool cleanup before caller flag resets.
@@ -386,20 +399,10 @@ pub(super) fn release_map_tools(
     show_rail_neighbor_link_confirmation(state, window, outcome.rail_neighbor_link);
     show_road_neighbor_link_confirmation(state, window, outcome.road_neighbor_link);
     let sound_effects = state.sound_effects_player(sound);
-    if let Some(effect) = zone_drag_release_sound(state, &outcome) {
+    for effect in drag_release_sounds(state, &outcome) {
         play_placement_sound(sound_effects, effect);
     }
-    if let Some((kind, placed_tiles)) = outcome.network
-        && placed_tiles > 0
-    {
-        play_placement_sound(sound_effects, network_placement_sound(kind));
-    }
-    if let Some((kind, placed_tiles)) = outcome.underground
-        && placed_tiles > 0
-    {
-        play_placement_sound(sound_effects, underground_placement_sound(kind));
-    }
-    if outcome.highway_segments > 0 || outcome.terrain_tiles > 0 {
+    if outcome.terrain_tiles > 0 {
         play_placement_sound(sound_effects, PlacementSound::Build);
     }
     if let Some((tool, placed_tiles)) = outcome.nature {

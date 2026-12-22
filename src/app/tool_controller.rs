@@ -97,8 +97,11 @@ impl ToolPreview {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct DragReleaseOutcome {
     pub(super) placed_zones: usize,
-    /// Win95 `FUN_004495F0` returns 1 exactly when it debits the drag price.
-    pub(super) zone_drag_charged: Option<bool>,
+    /// Win95 zone/line drag workers (`FUN_004495F0`, `0x449bb0`, `0x449f50`,
+    /// `0x44a310`, `0x44a5a0`, `0x44a720`, `0x4621f0`) return 1 exactly when
+    /// they debit the drag price. `None` when no such drag was released or a
+    /// neighbor-link confirmation is still pending.
+    pub(super) drag_charged: Option<bool>,
     pub(super) network: Option<(NetworkKind, usize)>,
     pub(super) underground: Option<(UndergroundKind, usize)>,
     pub(super) highway_segments: usize,
@@ -760,20 +763,27 @@ impl ViewerState {
         {
             outcome.terrain_tiles = 1;
         }
+        let funds_before = self.city.city_funds();
         if self.zone_drag_active() {
-            let funds_before = self.city.city_funds();
             outcome.placed_zones = self.finish_zone_drag();
-            outcome.zone_drag_charged = Some(self.city.city_funds() < funds_before);
+            outcome.drag_charged = Some(self.city.city_funds() < funds_before);
         } else if let Some(network) = self.finish_network_drag() {
             outcome.network = Some((network.0, network.1));
             outcome.rail_neighbor_link = network.2;
             outcome.road_neighbor_link = network.3;
+            if network.2.is_none() && network.3.is_none() {
+                outcome.drag_charged = Some(self.city.city_funds() < funds_before);
+            }
         } else if let Some(underground) = self.finish_underground_drag() {
             outcome.underground = Some(underground);
+            outcome.drag_charged = Some(self.city.city_funds() < funds_before);
         } else if self.highway_drag_active() {
             let (segments, neighbor_link) = self.finish_highway_drag();
             outcome.highway_segments = segments;
             outcome.highway_neighbor_link = neighbor_link;
+            if neighbor_link.is_none() {
+                outcome.drag_charged = Some(self.city.city_funds() < funds_before);
+            }
         } else if self.terrain_drag_active() {
             outcome.terrain_tiles = self.finish_terrain_drag();
         } else if self.edit_map_stretch_drag_active() {

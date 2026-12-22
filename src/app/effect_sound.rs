@@ -48,6 +48,7 @@ pub(super) enum PlacementSound {
     TerrainGenerated,
     ArcologyQuery,
     AppActivated,
+    PlaceFailed,
     /// Win95 Launch arco wipe post-funds `0x212` / `530.WAV` (`0x44f2f6`).
     LaunchArcoWipeEnd,
 }
@@ -85,6 +86,7 @@ impl PlacementSound {
             Self::TerrainGenerated => crate::audio::SOUND_TERRAIN_GENERATED,
             Self::ArcologyQuery => crate::audio::SOUND_ARCOLOGY_QUERY,
             Self::AppActivated => crate::audio::SOUND_APP_ACTIVATED,
+            Self::PlaceFailed => crate::audio::SOUND_PLACE_FAILED,
             Self::LaunchArcoWipeEnd => crate::audio::SOUND_LAUNCH_ARCO_WIPE_END,
         }
     }
@@ -122,6 +124,7 @@ impl PlacementSound {
             Self::TerrainGenerated => "terrain generated",
             Self::ArcologyQuery => "arcology query",
             Self::AppActivated => "app activated",
+            Self::PlaceFailed => "place failed",
             Self::LaunchArcoWipeEnd => "launch arco wipe end",
         }
     }

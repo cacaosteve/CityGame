@@ -6,6 +6,8 @@ use sdl3::AudioSubsystem;
 use sdl3::audio::{AudioFormat, AudioSpec, AudioSpecWAV, AudioStreamOwner};
 
 pub const SOUND_BUILD: u16 = 500;
+/// Win95 selected-command failure (`0x1f5`, e.g. `0x43f3b1`, `0x43f53a`).
+pub const SOUND_PLACE_FAILED: u16 = 501;
 pub const SOUND_WIND: u16 = 502;
 pub const SOUND_PLOP: u16 = 503;
 pub const SOUND_EXPLODE: u16 = 504;

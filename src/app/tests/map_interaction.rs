@@ -670,3 +670,35 @@ fn win95_center_tool_downs_a_helicopter_then_recenters_on_the_clicked_tile() {
     }
     assert_eq!(state.tool, EditTool::Center);
 }
+
+#[test]
+fn win95_failed_one_click_placement_plays_the_command_failure_sound() {
+    for (fidelity, expected) in [
+        (
+            EngineFidelity::Win95,
+            vec![MapInteractionFeedback::PlaySound(
+                PlacementSound::PlaceFailed,
+            )],
+        ),
+        (EngineFidelity::Mac68k, Vec::new()),
+    ] {
+        let mut state = fixture(EditTool::SmallPark, AppMode::CityView, fidelity);
+        state.city.set_city_funds(0);
+        let screen = tile_screen(&state, (20, 20));
+        let mut painting = false;
+        let mut paint_tile = None;
+        let mut effects = Vec::new();
+        begin_map_pointer_interaction(
+            &mut state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            false,
+            |_, effect| effects.push(effect),
+        );
+        assert_ne!(state.city.building_at(20, 20), SMALL_PARK_BUILDING_ID);
+        assert_eq!(effects, expected, "{fidelity:?}");
+    }
+}

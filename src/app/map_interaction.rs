@@ -244,8 +244,16 @@ pub(super) fn begin_map_pointer_interaction(
         if state.sign_dialog.is_some() {
             feedback(state, MapInteractionFeedback::StartSignInput);
         }
-        if placed && let Some(effect) = one_click_placement_sound(state.tool) {
-            feedback(state, MapInteractionFeedback::PlaySound(effect));
+        if let Some(effect) = one_click_placement_sound(state.tool) {
+            if placed {
+                feedback(state, MapInteractionFeedback::PlaySound(effect));
+            } else if state.engine_fidelity.uses_win95() && state.hover_tile.is_some() {
+                // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
+                feedback(
+                    state,
+                    MapInteractionFeedback::PlaySound(PlacementSound::PlaceFailed),
+                );
+            }
         }
     }
 }

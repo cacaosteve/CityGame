@@ -702,3 +702,101 @@ fn win95_failed_one_click_placement_plays_the_command_failure_sound() {
         assert_eq!(effects, expected, "{fidelity:?}");
     }
 }
+
+#[test]
+fn win95_zone_drag_sound_follows_the_worker_debit() {
+    use crate::app::map_interaction::zone_drag_release_sound;
+    let release = |state: &mut ViewerState, tool: EditTool, zone: u8| {
+        state.tool = tool;
+        state.begin_zone_drag(40, 40, zone);
+        state.update_zone_drag_to((42, 41));
+        let outcome = state.release_left_mouse_drag(false);
+        zone_drag_release_sound(state, &outcome)
+    };
+    let mut state = fixture(
+        EditTool::ZoneResidential,
+        AppMode::CityView,
+        EngineFidelity::Win95,
+    );
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        Some(PlacementSound::Plop)
+    );
+    // Re-zoning the same type prices zero: FUN_004495F0 returns 0 → 0x1f5.
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        Some(PlacementSound::PlaceFailed)
+    );
+    state.city.set_city_funds(0);
+    assert_eq!(
+        release(&mut state, EditTool::ZoneCommercial, ZONE_COMMERCIAL_LIGHT),
+        Some(PlacementSound::PlaceFailed),
+        "insufficient funds"
+    );
+    state.city.set_city_funds(100_000);
+    assert_eq!(
+        release(&mut state, EditTool::DeZone, 0),
+        None,
+        "Bulldozer De-Zone"
+    );
+
+    // Priced water cells: debit succeeds though the commit scan writes nothing.
+    let mut state = fixture(
+        EditTool::ZoneResidential,
+        AppMode::CityView,
+        EngineFidelity::Win95,
+    );
+    for x in 40..=42 {
+        for y in 40..=41 {
+            state
+                .city
+                .set_tile_bits(x, y, crate::city::TileBits::new(0x04));
+        }
+    }
+    let funds = state.city.city_funds();
+    let sound = release(
+        &mut state,
+        EditTool::ZoneResidential,
+        ZONE_RESIDENTIAL_LIGHT,
+    );
+    assert!(state.city.city_funds() < funds, "water cells are priced");
+    assert!(
+        state
+            .city
+            .zone_at(40, 40)
+            .is_none_or(|zone| zone.zone_id() != ZONE_RESIDENTIAL_LIGHT),
+        "commit scan skips water"
+    );
+    assert_eq!(sound, Some(PlacementSound::Plop));
+
+    let mut state = fixture(
+        EditTool::ZoneResidential,
+        AppMode::CityView,
+        EngineFidelity::Mac68k,
+    );
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        Some(PlacementSound::Plop)
+    );
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        None,
+        "Mac keeps its written-tile gate"
+    );
+}

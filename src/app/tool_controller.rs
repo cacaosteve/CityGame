@@ -97,6 +97,8 @@ impl ToolPreview {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct DragReleaseOutcome {
     pub(super) placed_zones: usize,
+    /// Win95 `FUN_004495F0` returns 1 exactly when it debits the drag price.
+    pub(super) zone_drag_charged: Option<bool>,
     pub(super) network: Option<(NetworkKind, usize)>,
     pub(super) underground: Option<(UndergroundKind, usize)>,
     pub(super) highway_segments: usize,
@@ -759,7 +761,9 @@ impl ViewerState {
             outcome.terrain_tiles = 1;
         }
         if self.zone_drag_active() {
+            let funds_before = self.city.city_funds();
             outcome.placed_zones = self.finish_zone_drag();
+            outcome.zone_drag_charged = Some(self.city.city_funds() < funds_before);
         } else if let Some(network) = self.finish_network_drag() {
             outcome.network = Some((network.0, network.1));
             outcome.rail_neighbor_link = network.2;

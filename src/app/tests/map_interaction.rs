@@ -1247,6 +1247,52 @@ fn win95_centering_clamps_the_scroll_like_0x411770() {
 }
 
 #[test]
+fn win95_hidden_vertical_scrollbar_strip_pages_like_0x4106c0() {
+    use crate::app::map_interaction::begin_win95_scrollbar_strip_page;
+    let setup = |mode, fidelity| {
+        let mut state = fixture(EditTool::Road, mode, fidelity);
+        state.zoom = 1.0;
+        state.center_tile_at_viewport(64, 64, WINDOW, SCALE);
+        state
+    };
+    let right = WINDOW.0 as f32 - 8.0;
+    for mode in [AppMode::CityView, AppMode::EditNewMap] {
+        for (y, delta) in [(400.0, -768_i16), (58.0, 768)] {
+            let mut state = setup(mode, EngineFidelity::Win95);
+            let mut expected = setup(mode, EngineFidelity::Win95);
+            expected.native_scroll_view_by((0, delta), WINDOW, SCALE);
+            assert!(begin_win95_scrollbar_strip_page(
+                &mut state,
+                Vec2::new(right, y),
+                WINDOW,
+                SCALE
+            ));
+            assert_ne!(state.camera, setup(mode, EngineFidelity::Win95).camera);
+            assert_eq!(state.camera, expected.camera, "{mode:?} y={y}");
+        }
+        // The hidden horizontal band and the rest of the view reach the tool.
+        let mut state = setup(mode, EngineFidelity::Win95);
+        let before = state.camera;
+        for point in [
+            Vec2::new(right, WINDOW.1 as f32 - 8.0),
+            Vec2::new(WINDOW.0 as f32 - 17.0, 400.0),
+        ] {
+            assert!(!begin_win95_scrollbar_strip_page(
+                &mut state, point, WINDOW, SCALE
+            ));
+        }
+        assert_eq!(state.camera, before);
+        let mut mac = setup(mode, EngineFidelity::Mac68k);
+        assert!(!begin_win95_scrollbar_strip_page(
+            &mut mac,
+            Vec2::new(right, 400.0),
+            WINDOW,
+            SCALE
+        ));
+    }
+}
+
+#[test]
 fn win95_right_click_shortcut_menu_centers_queries_and_bulldozes() {
     use crate::app::shortcut_menu::MapShortcutItem;
     let item_point = |state: &ViewerState, item: MapShortcutItem| {

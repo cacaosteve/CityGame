@@ -291,6 +291,37 @@ impl ViewerState {
         self.camera = pe_scroll_camera(center, scroll, self.zoom, native_zoom, display_scale);
     }
 
+    /// Win95 view `WM_LBUTTONDOWN` `0x4106c0`: the hidden vertical scrollbar's
+    /// strip (`SM_CXVSCROLL` wide, above the `SM_CYHSCROLL` band) still takes
+    /// presses. Its arrow and thumb rects from `0x411000` are empty, so a
+    /// press below the fixed thumb top `(100 + SM_CYVTHUMB) / 2` is
+    /// `SB_PAGEDOWN`, otherwise `SB_PAGEUP`; `0x411560` scrolls by
+    /// `∓2 * (client height / 2)`. The bottom band has no handler and falls
+    /// through to the tool. Returns whether the press paged the view.
+    pub(super) fn pe_scrollbar_strip_page(
+        &mut self,
+        screen: Vec2,
+        window_size: (u32, u32),
+        pixel_scale: f32,
+    ) -> bool {
+        const SCROLLBAR: f32 = 16.0;
+        const THUMB_TOP: f32 = (100.0 + SCROLLBAR) / 2.0;
+        let display_scale = pixel_scale.max(1.0);
+        let client = Vec2::new(window_size.0 as f32, window_size.1 as f32) / display_scale;
+        let point = screen / display_scale;
+        if point.x < client.x - SCROLLBAR
+            || point.x >= client.x
+            || point.y < 0.0
+            || point.y >= client.y - SCROLLBAR
+        {
+            return false;
+        }
+        let page = (client.y as i16 / 2) * 2;
+        let delta = if point.y > THUMB_TOP { -page } else { page };
+        self.native_scroll_view_by((0, delta), window_size, pixel_scale);
+        true
+    }
+
     /// Win95 Center Map shortcut `0x412960`: scroll by the client centre minus
     /// the saved click point, without picking a tile.
     pub(super) fn pe_center_view_on_point(

@@ -128,6 +128,11 @@ pub(super) fn handle_map_left_pointer_down(
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
+    if begin_win95_scrollbar_strip_page(state, screen, window_size, pixel_scale) {
+        *painting = false;
+        *paint_tile = None;
+        return;
+    }
     if begin_mac_option_center(
         state,
         screen,
@@ -152,6 +157,19 @@ pub(super) fn handle_map_left_pointer_down(
         ctrl_down,
         |state, effect| apply_map_feedback(state, effect, video, window, sound),
     );
+}
+
+/// Win95 city and terrain views share `0x4106c0`, which pages from the hidden
+/// vertical scrollbar strip before any tool runs. Returns whether it took the press.
+pub(super) fn begin_win95_scrollbar_strip_page(
+    state: &mut ViewerState,
+    screen: Vec2,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+) -> bool {
+    state.engine_fidelity.uses_win95()
+        && matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
+        && state.pe_scrollbar_strip_page(screen, window_size, pixel_scale)
 }
 
 /// Mac map presses replace the selected tool with the Option centring path.

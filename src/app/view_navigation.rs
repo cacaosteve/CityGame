@@ -271,6 +271,25 @@ fn pe_clamped_scroll(
     ))
 }
 
+/// Mac CODE 5 `FUN_000065f6`, run after export 87's clamp, the thumb drop
+/// `FUN_0000678a` and zooms 101/102: `fffffdb4 &= mask[ffffe0c8]`, with the
+/// A5 table `ffff9e56` = `fffc`/`fff8`/`fff0` (R26 RAM), i.e. the scroll x is
+/// floored to `4 << mode`. The Mac scroll is the map-window origin of
+/// `MacMapRedrawView::from_host`, whose anchor is half the window less its
+/// 16 px scroll bar, so the mask is applied there and mapped back.
+fn mac_masked_scroll_x(
+    mode: u32,
+    center_x: i16,
+    scroll_x: i16,
+    window_size: (u32, u32),
+    display_scale: f32,
+) -> i16 {
+    let anchor = (((window_size.0 as f32 / display_scale) as i32 - 16).max(1) / 2) as i16;
+    let mac = scroll_x.wrapping_sub(center_x).wrapping_add(anchor);
+    let masked = (mac as u16 & !((4_u16 << mode) - 1)) as i16;
+    scroll_x.wrapping_sub(mac.wrapping_sub(masked))
+}
+
 impl ViewerState {
     /// Win95 scroll step `0x411770` (scrollbars, CENTER tool, command 17 and
     /// the Center Map shortcut). Mac CODE 5 export 87 applies the same bounds
@@ -291,9 +310,12 @@ impl ViewerState {
         else {
             return;
         };
-        let Some(scroll) = pe_clamped_scroll(mode, center, scroll, delta) else {
+        let Some(mut scroll) = pe_clamped_scroll(mode, center, scroll, delta) else {
             return;
         };
+        if !self.engine_fidelity.uses_win95() {
+            scroll.0 = mac_masked_scroll_x(mode, center.0, scroll.0, window_size, display_scale);
+        }
         self.viewport_pixel_scale = pixel_scale;
         self.camera = pe_scroll_camera(center, scroll, self.zoom, native_zoom, display_scale);
     }

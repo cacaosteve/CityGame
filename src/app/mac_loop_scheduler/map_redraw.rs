@@ -1636,6 +1636,35 @@ mod tests {
     }
 
     #[test]
+    fn mac_export87_floors_scroll_x_to_the_mode_mask_like_65f6() {
+        let mut city = City::new_blank("/tmp/mac-map-center.sc2", "Center").unwrap();
+        city.set_altitude(63, 66, 3, 0);
+        // Anchor x 312 is a multiple of 4 and 8 but not 16, so only mode 2's
+        // `fff0` moves an Option-click centring, 8 px left.
+        for (zoom, shift) in [(0.25_f32, 0), (0.5, 0), (1.0, 8)] {
+            let mut state = crate::app::tests::test_state(city.clone());
+            state.engine_fidelity = crate::app::EngineFidelity::Mac68k;
+            state.zoom = zoom;
+            state.center_tile_at_viewport(63, 66, (640, 480), 1.0);
+            state.native_scroll_view_by((0, 0), (640, 480), 1.0);
+            let host = MacMapRedrawView::from_host((640, 480), 1.0, zoom, state.camera, 0);
+            let mut native = host;
+            native.center_on(&city, 63, 66);
+            assert_eq!(host.origin_x, native.origin_x - shift, "zoom {zoom}");
+            assert_eq!(host.origin_x % (4 << host.zoom), 0, "zoom {zoom}");
+            assert_eq!(host.origin_y, native.origin_y, "zoom {zoom}");
+
+            let mut pe = crate::app::tests::test_state(city.clone());
+            pe.engine_fidelity = crate::app::EngineFidelity::Win95;
+            pe.zoom = zoom;
+            pe.center_tile_at_viewport(63, 66, (640, 480), 1.0);
+            let before = pe.camera;
+            pe.native_scroll_view_by((0, 0), (640, 480), 1.0);
+            assert_eq!(pe.camera, before, "zoom {zoom}");
+        }
+    }
+
+    #[test]
     #[ignore = "requires the retained R26 RAM and Flint.city"]
     fn flint_saved_view_matches_r26_native_scroll() {
         let city = City::load(std::path::Path::new(

@@ -683,6 +683,8 @@ fn mac_option_click_downs_a_helicopter_and_centres_instead_of_the_tool() {
     let mut expected = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
     expected.zoom = 1.0;
     expected.center_tile_at_viewport(20, 20, WINDOW, SCALE);
+    // Export 87 then floors the Mac scroll x to `fff0` (`FUN_000065f6`).
+    expected.native_scroll_view_by((0, 0), WINDOW, SCALE);
     assert_eq!(state.camera, expected.camera);
     assert_eq!(state.city.city_funds(), funds, "the Road tool did not run");
     assert!(!NetworkKind::Road.contains(state.city.building_at(20, 20)));

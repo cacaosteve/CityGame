@@ -2372,6 +2372,31 @@ fn opening_newspaper_dialog_persists_pe_choice_misc() {
     state
         .city
         .set_misc_u32_at(MISC_CITY_PROGRESSION_OFFSET, NEWSPAPER_COURIER_CHOICE);
+    state.city.pe_w_city_progression = NEWSPAPER_COURIER_CHOICE as u16;
+    // Win95 `0x8019 + i` handlers store slot `i`; only slots up to the
+    // progression level are appended by `0x406d70`.
+    state.close_city_info_dialog();
+    state.apply_state_app_command(&AppCommand::OpenMacPaper(3));
+    assert_eq!(state.city_info_dialog, None);
+    state.apply_state_app_command(&AppCommand::OpenMacPaper(NEWSPAPER_COURIER_CHOICE as u8));
+    assert_eq!(
+        state.city_info_dialog,
+        Some(CityInfoDialog::Newspaper(NewspaperEdition::Courier))
+    );
+    assert_eq!(
+        state.city.misc_u32_at(MISC_NEWSPAPER_CHOICE_OFFSET),
+        Some(NEWSPAPER_COURIER_CHOICE)
+    );
+    assert!(state.menu_checks.pe_paper_list);
+    assert_eq!(state.menu_checks.mac_paper_count, 3);
+    assert_eq!(state.menu_checks.mac_paper_selected, 2);
+    let tables = state.city.pe_newspaper_tables().expect("PE paper records");
+    for slot in 0..3 {
+        assert_eq!(
+            state.menu_checks.mac_paper_names[slot],
+            tables.papers[slot * 5] as u8
+        );
+    }
     state.open_city_info_dialog(CityInfoDialog::Newspaper(NewspaperEdition::Courier));
     assert_eq!(
         state.city.misc_u32_at(MISC_NEWSPAPER_CHOICE_OFFSET),

@@ -15,7 +15,13 @@ unsafe extern "C" {
     fn sc2000_set_no_disasters(enabled: i32, manual_enabled: i32);
     fn sc2000_set_newspaper_subscription(enabled: i32);
     fn sc2000_set_newspaper_extra(enabled: i32);
-    fn sc2000_set_newspaper_papers(enabled: i32, names: *const u8, count: i32, selected: i32);
+    fn sc2000_set_newspaper_papers(
+        mac_mode: i32,
+        show_list: i32,
+        names: *const u8,
+        count: i32,
+        selected: i32,
+    );
     fn sc2000_set_balloon_help(enabled: i32);
     fn sc2000_set_pe_debug_menu(visible: i32);
     fn sc2000_set_graphics_preference(prefer_replacement: i32);
@@ -122,10 +128,17 @@ pub fn set_newspaper_extra(enabled: bool) {
 }
 
 #[cfg(target_os = "macos")]
-pub fn set_newspaper_papers(enabled: bool, names: [u8; 6], count: u8, selected: u8) {
+pub fn set_newspaper_papers(
+    mac_mode: bool,
+    show_list: bool,
+    names: [u8; 6],
+    count: u8,
+    selected: u8,
+) {
     unsafe {
         sc2000_set_newspaper_papers(
-            i32::from(enabled),
+            i32::from(mac_mode),
+            i32::from(show_list),
             names.as_ptr(),
             i32::from(count),
             i32::from(selected),
@@ -321,7 +334,14 @@ pub fn set_newspaper_subscription(_enabled: bool) {}
 pub fn set_newspaper_extra(_enabled: bool) {}
 
 #[cfg(not(target_os = "macos"))]
-pub fn set_newspaper_papers(_enabled: bool, _names: [u8; 6], _count: u8, _selected: u8) {}
+pub fn set_newspaper_papers(
+    _mac_mode: bool,
+    _show_list: bool,
+    _names: [u8; 6],
+    _count: u8,
+    _selected: u8,
+) {
+}
 
 #[cfg(not(target_os = "macos"))]
 pub fn set_balloon_help(_enabled: bool) {}

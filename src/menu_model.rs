@@ -176,7 +176,7 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
             pe_row(CMD_OPEN_SCENARIO_PROGRESS, "Scenario Progress"),
         ];
     }
-    if menu.title != "Newspaper" || !checks.mac_newspaper {
+    if menu.title != "Newspaper" || !checks.paper_list_active() {
         return menu.items.to_vec();
     }
     let mut items = menu.items[..3].to_vec();
@@ -806,6 +806,8 @@ pub struct MenuCheckState {
     pub newspaper_subscription: bool,
     pub newspaper_extra: bool,
     pub mac_newspaper: bool,
+    /// Win95 `0x406d70` rebuilds the Newspaper menu from the saved paper records.
+    pub pe_paper_list: bool,
     pub mac_paper_count: u8,
     pub mac_paper_names: [u8; 6],
     pub mac_paper_selected: u8,
@@ -838,6 +840,7 @@ impl Default for MenuCheckState {
             newspaper_subscription: false,
             newspaper_extra: false,
             mac_newspaper: false,
+            pe_paper_list: false,
             mac_paper_count: 0,
             mac_paper_names: [0; 6],
             mac_paper_selected: 0,
@@ -856,7 +859,7 @@ impl Default for MenuCheckState {
 impl MenuCheckState {
     pub fn item_checked(self, id: i32) -> bool {
         if (CMD_MAC_PAPER_FIRST..CMD_MAC_PAPER_FIRST + 6).contains(&id) {
-            return self.mac_newspaper
+            return self.paper_list_active()
                 && id - CMD_MAC_PAPER_FIRST == i32::from(self.mac_paper_selected);
         }
         match id {
@@ -948,6 +951,10 @@ impl MenuCheckState {
             return false;
         }
         !(self.edit_map && (title == "Speed" || (self.mac_newspaper && title == "Newspaper")))
+    }
+
+    fn paper_list_active(self) -> bool {
+        self.mac_newspaper || self.pe_paper_list
     }
 
     fn win95_edit_map(self) -> bool {

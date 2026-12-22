@@ -442,7 +442,7 @@ fn dropdown_metrics(items: &[MenuEntry], text_scale: f32, scale: f32) -> (f32, f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu_model::{MenuCheckState, CMD_LOAD_TILE_SET, CMD_SPEED_LLAMA};
+    use crate::menu_model::{CMD_LOAD_TILE_SET, CMD_SPEED_LLAMA, MenuCheckState};
     use crate::traffic::GameSpeed;
 
     #[test]
@@ -549,6 +549,37 @@ mod tests {
                 MenubarClick::Command(CMD_OPEN_CITY)
             );
         }
+    }
+
+    #[test]
+    fn win95_newspaper_menu_lists_saved_paper_slots() {
+        let mut checks = MenuCheckState::default();
+        checks.pe_paper_list = true;
+        checks.mac_paper_count = 3;
+        checks.mac_paper_names = [4, 1, 0, 2, 3, 5];
+        checks.mac_paper_selected = 1;
+        let menu = menu_model::menus()
+            .iter()
+            .find(|menu| menu.title == "Newspaper")
+            .unwrap();
+        let labels: Vec<_> = menu_model::visible_items(menu, checks)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                MenuEntry::Command { id, label, .. } => Some((id, label)),
+                MenuEntry::Separator => None,
+            })
+            .collect();
+        let first = menu_model::CMD_MAC_PAPER_FIRST;
+        assert_eq!(
+            labels[2..],
+            [
+                (first, "Times"),
+                (first + 1, "Courier"),
+                (first + 2, "Picayune")
+            ]
+        );
+        assert!(checks.item_checked(first + 1));
+        assert!(!checks.item_checked(first));
     }
 
     #[test]

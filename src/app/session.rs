@@ -1320,6 +1320,18 @@ impl ViewerState {
                         }
                         effect.update_title = true;
                     }
+                } else if self.engine_fidelity.uses_win95()
+                    && self.city.kind != CityFileKind::MacCity
+                    && u32::from(*page) <= super::newspaper_max_choice_for_city(&self.city)
+                {
+                    // Win95 `0x40faf0` (`0x8019 + i`): store slot `i` in
+                    // `[0x4ca808]`, then run the newspaper dialog.
+                    super::set_city_newspaper_choice(&mut self.city, u32::from(*page));
+                    self.refresh_mac_newspaper_menu();
+                    self.open_city_info_dialog(CityInfoDialog::Newspaper(
+                        NewspaperEdition::Courier,
+                    ));
+                    effect.update_title = true;
                 }
             }
             AppCommand::SetSpeed(speed) => {
@@ -1441,8 +1453,14 @@ impl ViewerState {
         mac_menu::set_edit_map_mode(self.menu_checks.edit_map);
         mac_menu::set_data_map_mode(self.menu_checks.data_map_mode);
         mac_menu::set_underground_view(self.menu_checks.show_underground);
-        mac_menu::set_auto_budget(self.menu_checks.auto_budget);
-        mac_menu::set_auto_goto(self.menu_checks.auto_goto);
+        mac_menu::set_auto_budget(
+            self.menu_checks
+                .item_checked(crate::menu_model::CMD_TOGGLE_AUTO_BUDGET),
+        );
+        mac_menu::set_auto_goto(
+            self.menu_checks
+                .item_checked(crate::menu_model::CMD_TOGGLE_AUTO_GOTO),
+        );
         mac_menu::set_sound_effects(self.menu_checks.sound_effects);
         mac_menu::set_music(self.menu_checks.music);
         mac_menu::set_no_disasters(
@@ -1457,40 +1475,57 @@ impl ViewerState {
 
     pub(super) fn refresh_mac_newspaper_menu(&mut self) {
         let is_mac = self.engine_fidelity == EngineFidelity::Mac68k;
-        let level = self.city.mac_state_misc_u32_at(0x20).unwrap_or(0) as u16 as i16;
-        let count = if is_mac && level >= 0 {
-            (level.min(5) + 1) as u8
-        } else {
-            0
-        };
-        let names = if is_mac {
-            std::array::from_fn(|i| {
+        let pe_list = self.engine_fidelity.uses_win95() && self.city.kind != CityFileKind::MacCity;
+        let (level, names, selected) = if is_mac {
+            (
+                self.city.mac_state_misc_u32_at(0x20).unwrap_or(0) as u16 as i16,
+                std::array::from_fn(|i| {
+                    self.city
+                        .mac_state_misc_u32_at(super::MISC_NEWSPAPER_LIST_OFFSET + i * 20)
+                        .unwrap_or(0) as u8
+                }),
                 self.city
-                    .mac_state_misc_u32_at(super::MISC_NEWSPAPER_LIST_OFFSET + i * 20)
-                    .unwrap_or(0) as u8
-            })
+                    .mac_state_misc_u32_at(super::MISC_NEWSPAPER_CHOICE_OFFSET)
+                    .unwrap_or(0) as u8,
+            )
+        } else if pe_list {
+            // Win95 `0x406dd7..0x406ef8`: `min([0x4cb010], 5) + 1` slots named
+            // through record byte 0 at `[0x4cad24]`, checking slot `[0x4ca808]`.
+            let papers = self.city.pe_newspaper_tables().map(|tables| tables.papers);
+            (
+                self.city.pe_w_city_progression as i16,
+                std::array::from_fn(|i| {
+                    papers
+                        .as_ref()
+                        .and_then(|papers| papers.get(i * 5))
+                        .map_or(0xff, |&byte| byte as u8)
+                }),
+                self.city
+                    .misc_u32_at(super::MISC_NEWSPAPER_CHOICE_OFFSET)
+                    .unwrap_or(0) as u8,
+            )
         } else {
-            [0; 6]
+            (-1, [0; 6], 0)
         };
-        let selected = if is_mac {
-            self.city
-                .mac_state_misc_u32_at(super::MISC_NEWSPAPER_CHOICE_OFFSET)
-                .unwrap_or(0) as u8
+        let count = if (is_mac || pe_list) && level >= 0 {
+            (level.min(5) + 1) as u8
         } else {
             0
         };
         if (
             self.menu_checks.mac_newspaper,
+            self.menu_checks.pe_paper_list,
             self.menu_checks.mac_paper_count,
             self.menu_checks.mac_paper_names,
             self.menu_checks.mac_paper_selected,
-        ) != (is_mac, count, names, selected)
+        ) != (is_mac, pe_list, count, names, selected)
         {
             self.menu_checks.mac_newspaper = is_mac;
+            self.menu_checks.pe_paper_list = pe_list;
             self.menu_checks.mac_paper_count = count;
             self.menu_checks.mac_paper_names = names;
             self.menu_checks.mac_paper_selected = selected;
-            mac_menu::set_newspaper_papers(is_mac, names, count, selected);
+            mac_menu::set_newspaper_papers(is_mac, is_mac || pe_list, names, count, selected);
         }
     }
 

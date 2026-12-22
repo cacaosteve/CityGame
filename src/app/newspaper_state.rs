@@ -595,16 +595,6 @@ impl ViewerState {
     }
 }
 
-pub(super) fn newspaper_open_choice_for_edition(city: &City, edition: NewspaperEdition) -> u32 {
-    let max_choice = newspaper_max_choice_for_city(city);
-    match edition {
-        NewspaperEdition::Courier if max_choice >= NEWSPAPER_COURIER_CHOICE => {
-            NEWSPAPER_COURIER_CHOICE
-        }
-        _ => newspaper_choice_for_city(city).min(max_choice),
-    }
-}
-
 pub(super) fn newspaper_paper_name(choice: u32) -> &'static str {
     NEWSPAPER_PAPER_NAMES[(choice.min(NEWSPAPER_CHOICE_MAX)) as usize]
 }

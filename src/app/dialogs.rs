@@ -9,7 +9,7 @@ use super::{
     GraphScale, MILITARY_BASE_AIR_FORCE, MILITARY_BASE_ARMY, MILITARY_BASE_DECLINED,
     MILITARY_BASE_MISSILE_SILOS, MILITARY_BASE_NAVY, MISC_MILITARY_BASE_TYPE_OFFSET,
     PlacementSound, SIGN_LABEL_MAX_BYTES, ViewerState, newspaper_choice_for_city,
-    newspaper_open_choice_for_edition, ordinance_enabled_for_city_with_fidelity,
+    ordinance_enabled_for_city_with_fidelity,
     ordinance_index_is_valid, pe_powerline_post_place_power_recalc_43f396, raw_tax_rate_for_city,
     set_city_newspaper_choice, set_city_ordinance_enabled_with_fidelity,
 };
@@ -284,7 +284,7 @@ impl ViewerState {
             && edition != NewspaperEdition::Founding
             && !edition.is_mac()
         {
-            let choice = newspaper_open_choice_for_edition(&self.city, edition);
+            let choice = newspaper_choice_for_city(&self.city);
             set_city_newspaper_choice(&mut self.city, choice);
         }
         let next_dialog = (self.city_info_dialog != Some(dialog)).then_some(dialog);

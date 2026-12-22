@@ -562,44 +562,41 @@ void sc2000_install_menu(SC2KMenuCallback callback, SC2KDocumentOpenCallback doc
     }
 }
 
+// Mirrors `MenuCheckState::menu_enabled`; Win95 mode-0 setup `0x406aa0` greys
+// Speed/Disasters/Windows/Newspaper and update handlers disable the auto items.
+static void SC2KRefreshMenuRoots(void) {
+    BOOL win95Edit = gWin95Fidelity && gEditMapMode;
+    BOOL cityActive = gWin95Fidelity || gCityRuntimeActive;
+    if (gSpeedMenuRoot != nil) gSpeedMenuRoot.enabled = cityActive && !gEditMapMode;
+    if (gDisastersMenuRoot != nil) gDisastersMenuRoot.enabled = cityActive && !win95Edit;
+    if (gWindowsMenuRoot != nil) gWindowsMenuRoot.enabled = cityActive && !win95Edit;
+    if (gNewspaperRoot != nil) {
+        gNewspaperRoot.enabled =
+            cityActive && !win95Edit && !(gMacNewspaperMode && gEditMapMode);
+    }
+    if (gAutoBudgetItem != nil) gAutoBudgetItem.enabled = !win95Edit;
+    if (gAutoGotoItem != nil) gAutoGotoItem.enabled = !win95Edit;
+}
+
 void sc2000_set_city_runtime_active(int active) {
     gCityRuntimeActive = active != 0;
-    if (!gWin95Fidelity) {
-        BOOL cityActive = gCityRuntimeActive;
-        if (gSpeedMenuRoot != nil) gSpeedMenuRoot.enabled = cityActive && !gEditMapMode;
-        if (gDisastersMenuRoot != nil) gDisastersMenuRoot.enabled = cityActive;
-        if (gWindowsMenuRoot != nil) gWindowsMenuRoot.enabled = cityActive;
-        if (gNewspaperRoot != nil) {
-            gNewspaperRoot.enabled = cityActive && !(gMacNewspaperMode && gEditMapMode);
-        }
-    }
+    SC2KRefreshMenuRoots();
 }
 
 void sc2000_set_edit_map_mode(int edit_map) {
     @autoreleasepool {
         gEditMapMode = edit_map != 0;
-        if (gSpeedMenuRoot != nil) {
-            gSpeedMenuRoot.enabled = gWin95Fidelity ? !gEditMapMode : (gCityRuntimeActive && !gEditMapMode);
-        }
-        if (gNewspaperRoot != nil) {
-            gNewspaperRoot.enabled = gWin95Fidelity
-                ? !(gMacNewspaperMode && gEditMapMode)
-                : (gCityRuntimeActive && !(gMacNewspaperMode && gEditMapMode));
-        }
+        SC2KRefreshMenuRoots();
     }
 }
 
-void sc2000_set_newspaper_papers(int enabled, const unsigned char *names, int count, int selected) {
+void sc2000_set_newspaper_papers(int mac_mode, int show_list, const unsigned char *names, int count, int selected) {
     @autoreleasepool {
-        gMacNewspaperMode = enabled != 0;
-        if (gNewspaperRoot != nil) {
-            gNewspaperRoot.enabled = gWin95Fidelity
-                ? !(gMacNewspaperMode && gEditMapMode)
-                : (gCityRuntimeActive && !(gMacNewspaperMode && gEditMapMode));
-        }
+        gMacNewspaperMode = mac_mode != 0;
+        SC2KRefreshMenuRoots();
         if (gNewspaperMenu == nil) return;
         while (gNewspaperMenu.numberOfItems > 3) [gNewspaperMenu removeItemAtIndex:3];
-        if (!gMacNewspaperMode) {
+        if (!show_list) {
             [gNewspaperMenu addItem:SC2KCheckedMenuItem(@"Courier", @selector(openCourier:), @"", 0)];
             return;
         }

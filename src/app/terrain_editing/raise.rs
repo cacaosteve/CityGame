@@ -3,7 +3,6 @@ use super::*;
 
 pub(in crate::app) const PE_RAISE_SUBMODE_DEFAULT: u16 = 0;
 
-#[cfg(test)]
 const PE_RAISE_SUBMODE_ADJUST_TOWARD: u16 = 1;
 
 /// PE Raise tool-0 entry @ `0x442e10`: MapTool UI tool-id byte `[0x4ca434]+0` = 4.
@@ -57,7 +56,6 @@ pub(in crate::app) fn pe_raise_adjust_land_toward_443200(
 /// PE `0x443200`: one step toward press-tile land. Raise arm is `0x443c60` (waits);
 /// dig arm is mode-1 `0x444440`, including its queue and dirty-rectangle refresh.
 /// Equal land returns success with 0 waits.
-#[cfg(test)]
 pub(in crate::app) fn pe_raise_adjust_land_toward_443200_with_crt(
     city: &mut City,
     mut crt: Option<&mut Win95CrtRand>,

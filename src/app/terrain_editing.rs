@@ -25,22 +25,19 @@ mod raise;
 pub(super) use raise::{
     PE_RAISE_SUBMODE_DEFAULT, PE_RAISE_TOOL0_UI_TOOL_ID, pe_raise_drag_step_dir_445da0,
     pe_raise_epilogue_surface_reshape_kind_44c7a0,
-    pe_raise_epilogue_underground_reshape_kind_44c9b0, pe_raise_land_inc_443c60_with_crt,
-    pe_raise_tool0_ui_tile_xy_443003,
+    pe_raise_adjust_land_toward_443200_with_crt, pe_raise_epilogue_underground_reshape_kind_44c9b0,
+    pe_raise_land_inc_443c60_with_crt, pe_raise_tool0_ui_tile_xy_443003,
 };
 #[cfg(test)]
-pub(super) use raise::{
-    pe_raise_adjust_land_toward_443200, pe_raise_adjust_land_toward_443200_with_crt,
-    pe_raise_land_inc_443c60,
-};
+pub(super) use raise::{pe_raise_adjust_land_toward_443200, pe_raise_land_inc_443c60};
 
 pub(super) use lower::pe_lower_terrain_from_packed_443900;
+pub(super) use lower::pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt_effects;
 #[cfg(test)]
 pub(super) use lower::{
     PeTerrainCoordinateQueue, pe_lower_444440_mode_cost, pe_lower_terrain_444440_mode_skips_funds,
     pe_lower_terrain_land_dec_444440_mode_with_submode,
     pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt,
-    pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt_effects,
 };
 #[cfg(test)]
 pub(super) use lower::{pe_lower_terrain_crt_step_443900, pe_lower_terrain_land_dec_444440};

@@ -3723,7 +3723,13 @@ fn visible_city_palette_tools_execute_expected_first_action() {
             }
             CityToolBehavior::TerrainEdit => {
                 state.begin_terrain_drag(tile.0, tile.1);
-                assert!(state.finish_terrain_drag() > 0, "{tool:?}");
+                let placed = state.finish_terrain_drag();
+                if tool == EditTool::LevelTerrain && state.engine_fidelity.uses_win95() {
+                    // `0x443200`: the press tile already has the target land.
+                    assert_eq!(placed, 0, "{tool:?}");
+                } else {
+                    assert!(placed > 0, "{tool:?}");
+                }
             }
             CityToolBehavior::SurfaceWater => {
                 state.begin_nature_drag(tile.0, tile.1, tool);

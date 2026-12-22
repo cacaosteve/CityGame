@@ -2297,46 +2297,6 @@ fn lower_terrain_slope_0x32_still_applies_second_altm_land_plus() {
 }
 
 #[test]
-fn level_terrain_445b50_pulls_cliff_neighbor_within_one() {
-    // PE LevelTerrain `0x444a10`→`0x445b50` after ALTM write, then `0x447490`.
-    let mut city = City::new_blank("/tmp/sc2000-level-445b50.sc2", "LevelSmooth").expect("blank");
-    city.set_city_funds(20_000);
-    for y in 18..23 {
-        for x in 18..23 {
-            city.set_altitude(x, y, 8, 0);
-        }
-    }
-    city.set_altitude(20, 19, 4, 0);
-    let mut state = test_state(city);
-    state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
-    assert_eq!(state.city.altitude_at(20, 20), 8);
-    // `0x445b50` pulls 4→7; `0x447490`/`FUN_00447020` slope `0x32` then land++ → 8.
-    assert_eq!(state.city.altitude_at(20, 19), 8);
-    // PE @ `0x4449c4` pre-write `0x4012c1` + cliff `0x445b50` adjust + `0x447490` ×18.
-    assert!(state.pe_level_hold_ui_wait_4012c1_count >= 1 + 1 + 18);
-}
-
-#[test]
-fn level_terrain_445b50_skips_xbld_ge_0x0d_neighbor() {
-    let mut city = City::new_blank("/tmp/sc2000-level-445b50b.sc2", "LevelSmoothB").expect("blank");
-    city.set_city_funds(20_000);
-    for y in 18..23 {
-        for x in 18..23 {
-            city.set_altitude(x, y, 8, 0);
-        }
-    }
-    city.set_altitude(20, 19, 4, 0);
-    city.set_building(20, 19, PE_POST_FLATTEN_NEIGHBOR_XBLD_GATE);
-    let mut state = test_state(city);
-    state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
-    // `0x445b50` skips XBLD `>= 0x0d`; `0x447490` DestroyBuilding then slope `0x32` land++.
-    assert!(state.city.building_at(20, 19) < PE_POST_FLATTEN_NEIGHBOR_XBLD_GATE);
-    assert_eq!(state.city.altitude_at(20, 19), 5);
-}
-
-#[test]
 fn stretch_terrain_hill_step_raises_when_neighbors_ge_center() {
     // PE StretchTerrain `0x443a50` / gate `0x444ff0`: land++ when NESW >= center.
     let mut city = City::new_blank("/tmp/sc2000-stretch-hill.sc2", "StretchHill").expect("blank");
@@ -2459,30 +2419,6 @@ fn city_spread_terrain_counts_445b50_447490_4012c1_waits() {
     assert!(state.place_city_spread_terrain_at(20, 20));
     // Four NESW neighbors each get `0x447490` (×18); cliff also yields `0x445b50` waits.
     assert!(state.pe_spread_ui_wait_4012c1_count >= 4 * 18);
-}
-
-#[test]
-fn city_level_terrain_2x2_counts_per_tile_4012c1_waits() {
-    // PE LevelTerrain per footprint tile: `0x4449c4` + `0x445b50`/`0x447490` waits.
-    let mut city =
-        City::new_blank("/tmp/sc2000-city-level-2x2-wait.sc2", "CLevel2").expect("blank");
-    city.set_city_funds(20_000);
-    for y in 18..24 {
-        for x in 18..24 {
-            city.set_altitude(x, y, 8, 0);
-            city.set_terrain(x, y, 0);
-        }
-    }
-    // Highway footprint is 2×2 via `pe_destroy_building_footprint`.
-    city.set_building(20, 20, 0x61);
-    city.set_building(21, 20, 0x61);
-    city.set_building(20, 21, 0x61);
-    city.set_building(21, 21, 0x61);
-    let mut state = test_state(city);
-    state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_level_at(20, 20, 8));
-    // Four footprint tiles × (pre-write `0x4012c1` + `0x447490` ×18).
-    assert!(state.pe_level_hold_ui_wait_4012c1_count >= 4 * (1 + 18));
 }
 
 #[test]
@@ -13726,8 +13662,9 @@ fn raise_lower_city_terrain_edit_tools_change_altitude_and_clear_buildings() {
     assert!(state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.altitude_at(20, 20), 8);
 
+    // `0x443200` leaves a tile already at the press land alone.
     state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
+    assert!(!state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.altitude_at(20, 20), 8);
 
     state.tool = EditTool::RaiseTerrain;
@@ -13739,7 +13676,9 @@ fn raise_lower_city_terrain_edit_tools_change_altitude_and_clear_buildings() {
     assert!(state.place_city_terrain_edit_at(30, 30));
     // Flat neighbors isolate the structure-clear contract from slope reclassification.
     assert_eq!(state.city.altitude_at(30, 30), 6);
-    assert_eq!(state.city.building_at(30, 30), 0);
+    // DestroyBuilding's rubble survives or not by the CRT draw.
+    let left = state.city.building_at(30, 30);
+    assert!(left == 0 || is_rubble_tile(left), "{left:#x}");
 }
 
 #[test]
@@ -14159,82 +14098,6 @@ fn mac_make_map_persists_generated_water_height_in_packed_misc_slot_912() {
 }
 
 #[test]
-fn level_terrain_clears_surface_objects_without_dezoning() {
-    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    city.set_mac_selected_water_height(8);
-    city.set_city_funds(20_000);
-    city.set_building(20, 20, 112);
-    city.set_zone(20, 20, ZONE_RESIDENTIAL_LIGHT);
-    // Keep the cases outside each other's DestroyBuilding/reclassifier footprints.
-    city.set_building(28, 20, 6);
-    city.set_zone(28, 20, ZONE_COMMERCIAL_LIGHT);
-    city.set_building(
-        36,
-        20,
-        network_building_for_mask(NetworkKind::Power, NETWORK_LEFT | NETWORK_RIGHT),
-    );
-    city.set_altitude(44, 20, 4, 5);
-    city.set_terrain(44, 20, 0x30);
-
-    let corner_bits = city.footprint_corner_bits();
-    for (index, (x, y)) in building_footprint_from_origin(30, 30, 2)
-        .expect("building footprint")
-        .into_iter()
-        .enumerate()
-    {
-        city.set_building(x, y, 141);
-        city.set_zone(x, y, ZONE_INDUSTRIAL_LIGHT | corner_bits[index]);
-    }
-
-    let mut state = test_state(city);
-    state.tool = EditTool::LevelTerrain;
-
-    assert!(state.apply_tool_at_tile(20, 20));
-    // `FUN_00447020` re-enters DestroyBuilding on the rubble and then its
-    // gameplay-city-mode arm calls PlaceTile(0), so the final cell is empty.
-    assert_eq!(state.city.building_at(20, 20), 0);
-    assert_eq!(
-        state.city.zone_at(20, 20).unwrap().raw_bits(),
-        ZONE_RESIDENTIAL_LIGHT
-    );
-
-    assert!(state.apply_tool_at_tile(28, 20));
-    assert_eq!(state.city.building_at(28, 20), 0);
-    assert_eq!(
-        state.city.zone_at(28, 20).unwrap().raw_bits(),
-        ZONE_COMMERCIAL_LIGHT
-    );
-
-    assert!(state.apply_tool_at_tile(36, 20));
-    assert_eq!(state.city.building_at(36, 20), 0);
-
-    assert!(state.apply_tool_at_tile(44, 20));
-    let water_sample = state.city.altm_at(44, 20);
-    // Shared FUN_00447020 classifies the cleared low land as wet under sea level.
-    assert_eq!(state.city.terrain_at(44, 20), 0x10);
-    assert_eq!(water_sample.water, BLANK_MAP_BASE_HEIGHT);
-
-    let placement = state.tool_placement_at(31, 31).expect("level preview");
-    assert_eq!(placement.valid_tiles.len(), 4);
-    assert!(placement.invalid_tiles.is_empty());
-    assert!(state.apply_tool_at_tile(31, 31));
-    for (index, (x, y)) in building_footprint_from_origin(30, 30, 2)
-        .expect("building footprint")
-        .into_iter()
-        .enumerate()
-    {
-        assert_eq!(state.city.building_at(x, y), 0);
-        // PE DestroyBuilding @ `0x45a0b9`: XZON &= 0x0f (keep type, clear corners).
-        assert_eq!(
-            state.city.zone_at(x, y).unwrap().raw_bits(),
-            ZONE_INDUSTRIAL_LIGHT
-        );
-    }
-
-    assert_eq!(state.city.city_funds(), 19_875);
-}
-
-#[test]
 fn level_terrain_clears_xtxt_footprint() {
     // PE DestroyStructure / level terrain clears XTXT occupancy with XBLD.
     let mut city = City::new_blank("/tmp/sc2000-level-xtxt.sc2", "LevelXtxt").expect("blank");
@@ -14345,44 +14208,6 @@ fn mac68k_level_terrain_clears_highway_2x2_preserves_xtrf() {
 }
 
 #[test]
-fn level_terrain_drag_uses_first_tile_altitude() {
-    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    city.set_city_funds(20_000);
-    // Local plateau so PE `0x445b50` after level does not cascade from blank-map height 8.
-    for y in 8..13 {
-        for x in 8..15 {
-            city.set_altitude(x, y, 4, 0);
-        }
-    }
-    city.set_altitude(11, 10, 9, 0);
-    city.set_altitude(12, 10, 8, 0);
-    city.set_building(12, 10, 112);
-    city.set_zone(12, 10, ZONE_RESIDENTIAL_LIGHT);
-    let mut state = test_state(city);
-    state.tool = EditTool::LevelTerrain;
-
-    state.begin_terrain_drag(10, 10);
-    assert_eq!(state.city.altitude_at(10, 10), 4);
-    assert_eq!(state.city.city_funds(), 19_975);
-
-    assert_eq!(state.update_terrain_drag_to((12, 10)), 2);
-    for x in 10..=12 {
-        assert_eq!(state.city.altitude_at(x, 10), 4, "altitude at {x},10");
-    }
-    // The preceding tile's 3×3 reclassifier destroys this building to rubble;
-    // the later drag step then clears that low rubble XBLD through PlaceTile(0).
-    assert_eq!(state.city.building_at(12, 10), 0);
-    assert_eq!(
-        state.city.zone_at(12, 10).unwrap().raw_bits(),
-        ZONE_RESIDENTIAL_LIGHT
-    );
-    assert_eq!(state.city.city_funds(), 19_925);
-
-    state.cancel_terrain_drag();
-    assert_eq!(state.update_terrain_drag_to((13, 10)), 0);
-}
-
-#[test]
 fn raise_and_lower_terrain_drag_step_each_path_tile() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(20_000);
@@ -14435,15 +14260,17 @@ fn city_view_terrain_edit_tools_debit_per_successful_tile() {
     assert!(state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.city_funds(), 19_950);
 
+    // Level at the press tile's own land is a free no-op in `0x443200`.
     state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
-    assert_eq!(state.city.city_funds(), 19_925);
+    assert!(!state.place_city_terrain_edit_at(20, 20));
+    assert_eq!(state.city.city_funds(), 19_950);
 
     state.tool = EditTool::RaiseTerrain;
     // PE FUN_00447020: no vacant-only gate — DestroyBuilding for XBLD >= 0x0D then raise.
     assert!(state.place_city_terrain_edit_at(30, 30));
-    assert_eq!(state.city.building_at(30, 30), 0);
-    assert_eq!(state.city.city_funds(), 19_900);
+    let left = state.city.building_at(30, 30);
+    assert!(left == 0 || is_rubble_tile(left), "{left:#x}");
+    assert_eq!(state.city.city_funds(), 19_925);
 }
 
 #[test]
@@ -17162,4 +16989,65 @@ fn pe_density_plane_fingerprint(step: usize, byte: impl Fn(usize, usize) -> u8) 
         }
     }
     hash
+}
+
+#[test]
+fn win95_city_level_steps_each_entered_tile_toward_the_press_land_like_443200() {
+    // MENU 136 `0x8040` is Bulldozer sub-tool 1: `0x442db0` calls `0x443200`
+    // once per entered tile with the press tile's land, which raises through
+    // `0x443c60` or digs through `0x444440(…, 1)` by one step.
+    for plateau in [10u8, 6] {
+        let mut city =
+            City::new_blank("/tmp/sc2000-win95-level.sc2", "Level443200").expect("blank");
+        city.set_city_funds(20_000);
+        for y in 4..17 {
+            for x in 4..20 {
+                city.set_altitude(x, y, plateau, 0);
+            }
+        }
+        city.set_altitude(10, 10, 8, 0);
+        let mut state = test_state(city);
+        assert_eq!(state.engine_fidelity, EngineFidelity::Win95);
+        state.tool = EditTool::LevelTerrain;
+
+        let mut expected = state.city.clone();
+        let mut crt = state.pe_process_crt;
+        for x in [11, 12, 13] {
+            assert!(
+                pe_raise_adjust_land_toward_443200_with_crt(
+                    &mut expected,
+                    Some(&mut crt),
+                    x,
+                    10,
+                    8
+                )
+                .is_some()
+            );
+        }
+
+        // The press tile already has the target land: nothing to do.
+        state.begin_terrain_drag(10, 10);
+        assert_eq!(state.city.city_funds(), 20_000);
+        state.update_terrain_drag_to((13, 10));
+        for y in 4..17 {
+            for x in 4..20 {
+                assert_eq!(
+                    state.city.altitude_at(x, y),
+                    expected.altitude_at(x, y),
+                    "plateau {plateau} at ({x},{y})"
+                );
+            }
+        }
+        assert_eq!(state.city.city_funds(), expected.city_funds());
+        assert_eq!(state.pe_process_crt.seed(), crt.seed());
+        // Each entered tile moved toward 8 through the raise or dig worker.
+        for x in 11..=13 {
+            let land = state.city.altitude_at(x, 10);
+            assert!(
+                land != plateau && land.abs_diff(8) < plateau.abs_diff(8),
+                "({x},10)"
+            );
+        }
+        assert!(state.city.city_funds() < 20_000);
+    }
 }

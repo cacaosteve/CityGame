@@ -561,6 +561,30 @@ impl ViewerState {
         y: usize,
         target_altitude: u8,
     ) -> bool {
+        if self.engine_fidelity.uses_win95() {
+            // MENU 136 `0x8040` is Bulldozer sub-tool 1: `0x442db0` calls
+            // `0x401b9f`→`0x443200` once per entered tile, one step toward the
+            // press tile's land, billed by the raise or dig worker it picks.
+            if !self.can_edit_city_terrain_tile(x, y) {
+                return false;
+            }
+            let before = self.city.altm_at(x, y).land;
+            if pe_raise_adjust_land_toward_443200_with_crt(
+                &mut self.city,
+                Some(&mut self.pe_process_crt),
+                x,
+                y,
+                target_altitude,
+            )
+            .is_none()
+                || self.city.altm_at(x, y).land == before
+            {
+                return false;
+            }
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return true;
+        }
         if self
             .city_terrain_level_tiles(x, y)
             .iter()

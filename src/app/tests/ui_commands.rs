@@ -23,7 +23,7 @@ fn mac_saved_view_uses_native_picker_and_restores_native_zoom() {
     // At 640x480 this corresponds to native origin (220,34) and anchor
     // (320,240). The point (312,212) has its own original-instruction
     // fixture; shift both native origin and anchor by (8,28) to preserve it.
-    state.camera = glam::Vec2::new(-96.0, -171.0);
+    state.camera = glam::Vec2::new(-92.0, -171.0);
     let expected = state.saved_mac_view_for_window((640, 480), 1.0).unwrap();
     assert_eq!(expected, (0x394f, 0));
     assert_eq!(
@@ -10273,7 +10273,7 @@ fn win95_saved_camera_matches_live_original_views() {
         state.camera_rotation = 0;
         state.zoom = [0.25, 0.5, 1.0][mode as usize];
         state.camera = Vec2::new(
-            sx - 626.0 - 16.0 * state.zoom,
+            sx - 626.0,
             sy - 351.0 + 28.0 * state.zoom,
         );
         assert_eq!(
@@ -10447,10 +10447,10 @@ fn win95_rotation_command_matches_live_original_scroll() {
     state.zoom = 0.25;
     state.viewport_pixel_scale = 1.0;
     state.mac_loop_scheduler.set_viewport_size((1252, 702));
-    state.camera = Vec2::new(873.0 - 626.0 - 4.0, -17.0 - 351.0 + 7.0);
+    state.camera = Vec2::new(873.0 - 626.0, -17.0 - 351.0 + 7.0);
     for (delta, sx, sy, rotation) in [(1, 869.0, 237.0, 3), (-1, 873.0, -13.0, 0)] {
         state.rotate_view(delta);
-        let native_x = 626.0 + state.camera.x + 4.0;
+        let native_x = 626.0 + state.camera.x;
         let native_y = 351.0 + state.camera.y - 7.0;
         assert_eq!((native_x, native_y), (sx, sy));
         assert_eq!(state.city.pe_w_city_rotation, rotation);
@@ -10475,7 +10475,7 @@ fn win95_rotated_save_matches_live_original() {
         state.camera_rotation = turn;
         state.zoom = 0.25;
         state.camera = Vec2::new(
-            sx - 626.0 - 16.0 * state.zoom,
+            sx - 626.0,
             sy - 351.0 + 28.0 * state.zoom,
         );
         let original_tile = state.city.building_at(62, 72);

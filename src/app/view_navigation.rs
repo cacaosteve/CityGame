@@ -202,8 +202,10 @@ fn pe_view_scroll(
     let center = viewport_center(window_size) / display_scale;
     let center = (center.x as i16, center.y as i16);
     let camera = camera / display_scale * (native_zoom / zoom);
+    // PE `0x444e20` projects a tile to its sprite's bottom-left corner;
+    // CityGame anchors sprites bottom-centre, `TILE_WIDTH_HALF` to the right.
     let scroll = (
-        (f32::from(center.0) + camera.x + 16.0 * native_zoom).round() as i16,
+        (f32::from(center.0) + camera.x).round() as i16,
         (f32::from(center.1) + camera.y - 28.0 * native_zoom).round() as i16,
     );
     Some((center, scroll))
@@ -302,8 +304,7 @@ impl ViewerState {
                         (i32::from(rotation) + if clockwise { 1 } else { -1 }).rem_euclid(4) as u8;
                 }
                 Some(Vec2::new(
-                    (f32::from(scroll.0.wrapping_sub(center.0)) - 16.0 * native_zoom) * self.zoom
-                        / native_zoom
+                    f32::from(scroll.0.wrapping_sub(center.0)) * self.zoom / native_zoom
                         * display_scale,
                     (f32::from(scroll.1.wrapping_sub(center.1)) + 28.0 * native_zoom) * self.zoom
                         / native_zoom
@@ -493,54 +494,36 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
     ) -> Option<(usize, usize)> {
-        if !self.engine_fidelity.uses_win95() {
-            let mode = pe_saved_view_mode(self.zoom);
-            let native_zoom = pe_saved_view_zoom(mode)?;
-            let display_scale = pixel_scale.max(1.0);
-            let (center, origin) = pe_view_scroll(
-                self.view_camera(),
-                self.zoom,
-                pixel_scale,
-                window_size,
-                mode,
-            )?;
-            let center_vec = Vec2::new(f32::from(center.0), f32::from(center.1));
-            let point =
-                center_vec + (screen / display_scale - center_vec) * (native_zoom / self.zoom);
-            let point = (point.x.round() as i16, point.y.round() as i16);
-            let (x, y) = mac_inverse_view_tile(mode as u8, point, origin, |x, y| {
-                let (x, y) = rotate_tile_coords(x, y, (4 - self.camera_rotation) & 3);
-                let land = self.city.altitude_at(x, y);
-                if self.show_underground {
-                    land
-                } else {
-                    land.max(self.city.water_height_at(x, y))
-                }
-            })?;
-            return Some(rotate_tile_coords(
-                usize::from(x),
-                usize::from(y),
-                (4 - self.camera_rotation) & 3,
-            ));
-        }
-        // PE `0x444bf0` returns -1 unless its inverse lands on a map tile, so a
-        // point outside every tile's diamond is off-map rather than an edge tile.
-        let map_point = self.screen_to_map_units(screen, window_size, pixel_scale);
-        let mut best: Option<(usize, usize, f32)> = None;
-        let mut on_map = false;
-        for y in 0..CITY_HEIGHT {
-            for x in 0..CITY_WIDTH {
-                let offset = map_point - self.projected_tile_units_for_view(x, y);
-                on_map |= offset.x.abs() / TILE_WIDTH_HALF
-                    + offset.y.abs() / (TILE_HEIGHT_HALF * 0.5)
-                    <= 1.0;
-                let distance = offset.length_squared();
-                if best.is_none_or(|(_, _, best_distance)| distance < best_distance) {
-                    best = Some((x, y, distance));
-                }
+        // PE `0x444bf0` runs the same staircase inverse per zoom
+        // (`0x445460`/`0x445690`/`0x4458c0`) over `0x445ad0` heights, so
+        // both engines share it.
+        let mode = pe_saved_view_mode(self.zoom);
+        let native_zoom = pe_saved_view_zoom(mode)?;
+        let display_scale = pixel_scale.max(1.0);
+        let (center, origin) = pe_view_scroll(
+            self.view_camera(),
+            self.zoom,
+            pixel_scale,
+            window_size,
+            mode,
+        )?;
+        let center_vec = Vec2::new(f32::from(center.0), f32::from(center.1));
+        let point = center_vec + (screen / display_scale - center_vec) * (native_zoom / self.zoom);
+        let point = (point.x.round() as i16, point.y.round() as i16);
+        let (x, y) = mac_inverse_view_tile(mode as u8, point, origin, |x, y| {
+            let (x, y) = rotate_tile_coords(x, y, (4 - self.camera_rotation) & 3);
+            let land = self.city.altitude_at(x, y);
+            if self.show_underground {
+                land
+            } else {
+                land.max(self.city.water_height_at(x, y))
             }
-        }
-        best.filter(|_| on_map).map(|(x, y, _)| (x, y))
+        })?;
+        Some(rotate_tile_coords(
+            usize::from(x),
+            usize::from(y),
+            (4 - self.camera_rotation) & 3,
+        ))
     }
 
     fn tile_at_screen_with_surface_height(
@@ -613,8 +596,10 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
     ) {
+        // Recentre `0x4412e0` puts the `0x444e20` point (the sprite's
+        // bottom-left corner) on the client centre.
         self.place_map_units_at_screen(
-            self.projected_tile_units_for_view(x, y),
+            self.projected_tile_units_for_view(x, y) - Vec2::new(TILE_WIDTH_HALF, 0.0),
             viewport_center(window_size),
             window_size,
             pixel_scale,

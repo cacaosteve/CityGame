@@ -2229,13 +2229,16 @@ fn center_tile_at_viewport_places_tile_on_viewport_center() {
 
     state.center_tile_at_viewport(target.0, target.1, window_size, pixel_scale);
 
+    // `0x4412e0` centres the `0x444e20` point: the sprite's bottom-left corner.
     let (sx, sy) = rotate_tile_coords(target.0, target.1, state.camera_rotation);
-    let screen = viewport_origin(window_size)
+    let anchor = viewport_origin(window_size)
         + state.camera
         + projected_tile_units(sx, sy, state.city.altitude_at(target.0, target.1) as f32)
             * render_zoom(state.zoom, pixel_scale);
+    let bottom_left = anchor
+        - Vec2::new(view_navigation::TILE_WIDTH_HALF, 0.0) * render_zoom(state.zoom, pixel_scale);
 
-    assert!((screen - viewport_center(window_size)).length() < 0.001);
+    assert!((bottom_left - viewport_center(window_size)).length() < 0.001);
 }
 
 #[test]
@@ -2307,9 +2310,11 @@ fn tile_picking_round_trips_at_non_default_zoom_and_retina_scale() {
     let pixel_scale = 2.0;
     let target = (37, 82);
     let (sx, sy) = rotate_tile_coords(target.0, target.1, state.camera_rotation);
+    // The centre of the drawn ground diamond, half a tile above its anchor.
     let screen = viewport_origin(window_size)
         + state.camera
-        + projected_tile_units(sx, sy, state.city.altitude_at(target.0, target.1) as f32)
+        + (projected_tile_units(sx, sy, state.city.altitude_at(target.0, target.1) as f32)
+            - Vec2::new(0.0, view_navigation::TILE_HEIGHT_HALF * 0.5))
             * render_zoom(state.zoom, pixel_scale);
 
     assert_eq!(

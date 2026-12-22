@@ -845,7 +845,9 @@ fn win95_line_drag_sound_follows_the_worker_debit() {
     );
     assert_eq!(state.city.city_funds(), funds - 10);
     assert_eq!(
-        (30..=33).map(|x| state.city.building_at(x, 30)).collect::<Vec<_>>(),
+        (30..=33)
+            .map(|x| state.city.building_at(x, 30))
+            .collect::<Vec<_>>(),
         tiles
     );
     state.city.set_city_funds(0);
@@ -915,6 +917,28 @@ fn win95_shift_cancelled_drag_plays_the_command_failure_sound() {
     let mut idle = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
     let outcome = idle.release_left_mouse_drag(true);
     assert!(drag_release_sounds(&idle, &outcome).is_empty(), "no drag");
+}
+
+#[test]
+fn win95_pick_walks_the_altitude_staircase_to_the_frontmost_tile() {
+    // 0x445690 steps x/y alternately from the ground-level guess and keeps the
+    // last tile whose `8*coord - 6*height` is still above the click, so a
+    // raised tile wins the screen area it covers.
+    let mut state = fixture(EditTool::Query, AppMode::CityView, EngineFidelity::Win95);
+    let ground = tile_screen(&state, (34, 34));
+    assert_eq!(state.tile_at_screen(ground, WINDOW, SCALE), Some((34, 34)));
+    // Eight 12-unit layers lift (40,40) by twelve 8-unit diagonal rows.
+    let base = state.city.altitude_at(40, 40);
+    state.city.set_altitude(40, 40, base + 8, 0);
+    assert_eq!(state.tile_at_screen(ground, WINDOW, SCALE), Some((40, 40)));
+    state.city.set_altitude(40, 40, base, base + 8);
+    assert_eq!(
+        state.tile_at_screen(ground, WINDOW, SCALE),
+        Some((40, 40)),
+        "0x445ad0 uses the higher of land and water"
+    );
+    state.show_underground = true;
+    assert_eq!(state.tile_at_screen(ground, WINDOW, SCALE), Some((34, 34)));
 }
 
 #[test]

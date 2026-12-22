@@ -8990,7 +8990,7 @@ fn cursor_resources_follow_extracted_sc2k_tool_art() {
         GameCursor::for_tool(EditTool::PowerPlantCoal).resource_id(),
         1008
     );
-    assert_eq!(GameCursor::for_tool(EditTool::Road).resource_id(), 1017);
+    assert_eq!(GameCursor::for_tool(EditTool::Road).resource_id(), 1021);
     assert_eq!(GameCursor::for_tool(EditTool::Highway).resource_id(), 1021);
     assert_eq!(GameCursor::for_tool(EditTool::Rail).resource_id(), 1022);
     assert_eq!(GameCursor::for_tool(EditTool::Subway).resource_id(), 1022);
@@ -9008,7 +9008,7 @@ fn cursor_resources_follow_extracted_sc2k_tool_art() {
     );
     assert_eq!(
         GameCursor::for_tool(EditTool::StretchTerrain).resource_id(),
-        1012
+        1014
     );
     assert_eq!(
         GameCursor::for_tool(EditTool::SpreadTerrain).resource_id(),
@@ -9035,8 +9035,8 @@ fn cursor_resources_follow_extracted_sc2k_tool_art() {
         1006
     );
     assert_eq!(GameCursor::for_tool(EditTool::Water).resource_id(), 1016);
-    assert_eq!(GameCursor::for_tool(EditTool::Stream).resource_id(), 1016);
-    assert_eq!(GameCursor::for_tool(EditTool::Forest).resource_id(), 1003);
+    assert_eq!(GameCursor::for_tool(EditTool::Stream).resource_id(), 1017);
+    assert_eq!(GameCursor::for_tool(EditTool::Forest).resource_id(), 1018);
     assert_eq!(GameCursor::for_tool(EditTool::Pipes).resource_id(), 1019);
     assert_eq!(
         GameCursor::for_tool(EditTool::WaterPump).resource_id(),
@@ -9064,6 +9064,50 @@ fn cursor_resources_follow_extracted_sc2k_tool_art() {
         GameCursor::for_tool(EditTool::DispatchPolice).resource_id(),
         1028
     );
+}
+
+#[test]
+fn city_cursors_follow_the_toolbar_command_like_0x422276_and_mac_table_3170() {
+    // Win95 `0x422276..0x422471` and the Mac A5 -0x3170 table (R26 RAM:
+    // 2,3,0x1c,8,0x13,0x18,0x15,0x16,0x19,4,5,6,7,0x14,0x1a,0x1b,0x17,0xb).
+    for win95 in [false, true] {
+        let city = |tool| GameCursor::for_city_tool(tool, win95).resource_id();
+        for tool in [
+            EditTool::Bulldoze,
+            EditTool::RaiseTerrain,
+            EditTool::LowerTerrain,
+            EditTool::LevelTerrain,
+            EditTool::SpreadTerrain,
+            EditTool::DeZone,
+        ] {
+            assert_eq!(city(tool), 1000 + 2, "{tool:?}");
+        }
+        assert_eq!(city(EditTool::Trees), 1000 + 3);
+        for tool in [
+            EditTool::Road,
+            EditTool::Highway,
+            EditTool::Tunnel,
+            EditTool::Onramp,
+            EditTool::BusDepot,
+        ] {
+            assert_eq!(city(tool), 1000 + 0x15, "{tool:?}");
+        }
+        assert_eq!(city(EditTool::Rail), 1000 + 0x16);
+        assert_eq!(city(EditTool::Query), 1000 + 0x17);
+        assert_eq!(city(EditTool::Center), 1000 + 0xb);
+        assert_eq!(city(EditTool::DispatchPolice), 1000 + 0x1c);
+        // Win95 sub-tool Water (1) gets `0x10` (`0x4222a3`); the Mac table
+        // has one Landscape entry.
+        let water = if win95 { 0x10 } else { 3 };
+        assert_eq!(city(EditTool::Water), 1000 + water);
+    }
+    // The map editor keeps one cursor per tool (`0x47dea5..`, A5 -0x314c).
+    let mut state = test_state(City::new_blank("/tmp/sc2000-cursor.sc2", "Cursor").expect("blank"));
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::RaiseTerrain;
+    assert_eq!(state.cursor_kind(false).resource_id(), 1000 + 2);
+    state.mode = AppMode::EditNewMap;
+    assert_eq!(state.cursor_kind(false).resource_id(), 1000 + 0xc);
 }
 
 #[test]

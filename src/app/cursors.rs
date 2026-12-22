@@ -19,7 +19,6 @@ pub(super) enum GameCursor {
     Bulldoze,
     Power,
     Road,
-    Highway,
     Rail,
     ZoneResidential,
     ZoneCommercial,
@@ -34,9 +33,12 @@ pub(super) enum GameCursor {
     Dispatch,
     RaiseTerrain,
     LowerTerrain,
+    StretchTerrain,
     LevelTerrain,
     Water,
+    Stream,
     Trees,
+    Forest,
     Pan,
     Help,
 }
@@ -51,14 +53,13 @@ pub(super) struct HeldCursorKeys {
 }
 
 impl GameCursor {
-    const ALL: [Self; 26] = [
+    const ALL: [Self; 28] = [
         Self::Arrow,
         Self::Center,
         Self::Query,
         Self::Bulldoze,
         Self::Power,
         Self::Road,
-        Self::Highway,
         Self::Rail,
         Self::ZoneResidential,
         Self::ZoneCommercial,
@@ -73,9 +74,12 @@ impl GameCursor {
         Self::Dispatch,
         Self::RaiseTerrain,
         Self::LowerTerrain,
+        Self::StretchTerrain,
         Self::LevelTerrain,
         Self::Water,
+        Self::Stream,
         Self::Trees,
+        Self::Forest,
         Self::Pan,
         Self::Help,
     ];
@@ -87,13 +91,18 @@ impl GameCursor {
             EditTool::Bulldoze => Self::Bulldoze,
             EditTool::RaiseTerrain => Self::RaiseTerrain,
             EditTool::LowerTerrain => Self::LowerTerrain,
-            EditTool::StretchTerrain => Self::RaiseTerrain,
+            EditTool::StretchTerrain => Self::StretchTerrain,
             EditTool::LevelTerrain => Self::LevelTerrain,
             EditTool::SpreadTerrain => Self::LevelTerrain,
-            EditTool::Water | EditTool::Stream => Self::Water,
-            EditTool::Trees | EditTool::Forest => Self::Trees,
-            EditTool::Road | EditTool::Tunnel | EditTool::Onramp | EditTool::BusDepot => Self::Road,
-            EditTool::Highway => Self::Highway,
+            EditTool::Water => Self::Water,
+            EditTool::Stream => Self::Stream,
+            EditTool::Trees => Self::Trees,
+            EditTool::Forest => Self::Forest,
+            EditTool::Road
+            | EditTool::Highway
+            | EditTool::Tunnel
+            | EditTool::Onramp
+            | EditTool::BusDepot => Self::Road,
             EditTool::Rail
             | EditTool::Subway
             | EditTool::RailDepot
@@ -147,6 +156,25 @@ impl GameCursor {
         }
     }
 
+    /// City-mode cursors are per toolbar command, not per sub-tool: Win95
+    /// `0x422276..0x422471` and Mac table A5 `-0x3170` give the Bulldozer's
+    /// terrain and De-zone sub-tools cursor 2 and Landscape cursor 3, except
+    /// that Win95 gives a nonzero Landscape sub-tool (Water) `0x10`
+    /// (`0x4222a3`). The map editor (`0x47dea5..`, Mac A5 `-0x314c`) keeps
+    /// one cursor per tool.
+    pub(super) fn for_city_tool(tool: EditTool, win95: bool) -> Self {
+        match tool {
+            EditTool::RaiseTerrain
+            | EditTool::LowerTerrain
+            | EditTool::StretchTerrain
+            | EditTool::LevelTerrain
+            | EditTool::SpreadTerrain => Self::Bulldoze,
+            EditTool::Water | EditTool::Stream if win95 => Self::Water,
+            EditTool::Water | EditTool::Stream | EditTool::Forest => Self::Trees,
+            _ => Self::for_tool(tool),
+        }
+    }
+
     pub(super) fn resource_id(self) -> u16 {
         match self {
             Self::Arrow => 1000,
@@ -156,8 +184,7 @@ impl GameCursor {
             Self::Query => 1023,
             Self::Bulldoze => 1002,
             Self::Power => 1008,
-            Self::Road => 1017,
-            Self::Highway => 1021,
+            Self::Road => 1021,
             Self::Rail => 1022,
             Self::ZoneResidential => 1004,
             Self::ZoneCommercial => 1005,
@@ -172,9 +199,12 @@ impl GameCursor {
             Self::Dispatch => 1028,
             Self::RaiseTerrain => 1012,
             Self::LowerTerrain => 1013,
+            Self::StretchTerrain => 1014,
             Self::LevelTerrain => 1015,
             Self::Water => 1016,
+            Self::Stream => 1017,
             Self::Trees => 1003,
+            Self::Forest => 1018,
             Self::Pan => 1010,
             Self::Help => 1029,
         }

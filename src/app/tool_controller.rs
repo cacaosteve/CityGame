@@ -521,6 +521,8 @@ impl ViewerState {
     pub(super) fn cursor_kind(&self, panning: bool) -> GameCursor {
         if panning {
             GameCursor::Pan
+        } else if self.mode == AppMode::CityView {
+            GameCursor::for_city_tool(self.displayed_tool(), self.engine_fidelity.uses_win95())
         } else {
             GameCursor::for_tool(self.displayed_tool())
         }

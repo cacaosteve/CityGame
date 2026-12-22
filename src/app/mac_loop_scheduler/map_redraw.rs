@@ -448,7 +448,9 @@ impl MacMapRedrawView {
         Self {
             width,
             height,
-            origin_x: width / 2 + (camera.x * ratio).round() as i32 + unit,
+            // TileToPoint (export 82) gives the sprite's bottom-left corner,
+            // which the host already places half a tile left of its anchor.
+            origin_x: width / 2 + (camera.x * ratio).round() as i32,
             origin_y: height / 2 + (camera.y * ratio).round() as i32 - 7 * (1 << zoom),
             zoom,
             rotation,
@@ -1615,6 +1617,39 @@ mod tests {
                 right: 48
             })
         );
+    }
+
+    #[test]
+    fn host_centring_matches_native_center_on_for_every_mode() {
+        let mut city = City::new_blank("/tmp/mac-map-center.sc2", "Center").unwrap();
+        city.set_altitude(63, 66, 3, 0);
+        for zoom in [0.25_f32, 0.5, 1.0] {
+            let mut state = crate::app::tests::test_state(city.clone());
+            state.engine_fidelity = crate::app::EngineFidelity::Mac68k;
+            state.zoom = zoom;
+            state.center_tile_at_viewport(63, 66, (640, 480), 1.0);
+            let host = MacMapRedrawView::from_host((640, 480), 1.0, zoom, state.camera, 0);
+            let mut native = host;
+            native.center_on(&city, 63, 66);
+            assert_eq!(host, native, "zoom {zoom}");
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the retained R26 RAM and Flint.city"]
+    fn flint_saved_view_matches_r26_native_scroll() {
+        let city = City::load(std::path::Path::new(
+            &std::env::var("CITYGAME_MAC_R31_FLINT_CITY")
+                .expect("set CITYGAME_MAC_R31_FLINT_CITY to the original Flint.city save"),
+        ))
+        .unwrap();
+        let mut state = crate::app::tests::test_state(city);
+        state.engine_fidelity = crate::app::EngineFidelity::Mac68k;
+        assert!(state.restore_saved_city_view((640, 480), 1.0));
+        let view = MacMapRedrawView::from_host((640, 480), 1.0, state.zoom, state.camera, 0);
+        // R26 RAM: `fffffdb4/fffffdb6` = (324, -31) at mode 0, anchor (312, 212).
+        assert_eq!((view.width, view.height), (624, 425));
+        assert_eq!((view.origin_x, view.origin_y, view.zoom), (324, -31, 0));
     }
 
     #[test]

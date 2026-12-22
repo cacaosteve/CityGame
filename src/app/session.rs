@@ -977,6 +977,7 @@ impl ViewerState {
             sound_effects_enabled,
             pe_app_active: false,
             pe_modifier_tool_restore: None,
+            map_shortcut_menu: None,
             music_enabled,
             no_disasters_enabled,
             balloon_help_enabled: false,

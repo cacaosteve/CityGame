@@ -945,3 +945,67 @@ fn win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool() {
     assert_eq!(state.tool, EditTool::Road);
     assert!(state.network_drag.is_some(), "Mac keeps the selected tool");
 }
+
+#[test]
+fn win95_right_click_shortcut_menu_centers_queries_and_bulldozes() {
+    use crate::app::shortcut_menu::MapShortcutItem;
+    let item_point = |state: &ViewerState, item: MapShortcutItem| {
+        // The popup is clamped on screen, so search the whole window.
+        (0..WINDOW.1)
+            .flat_map(|y| {
+                (0..WINDOW.0)
+                    .step_by(4)
+                    .map(move |x| Vec2::new(x as f32, y as f32))
+            })
+            .find(|&point| state.map_shortcut_item_at(point, WINDOW, SCALE) == Some(item))
+            .expect("menu item on screen")
+    };
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    state.begin_network_drag(20, 20, NetworkKind::Road);
+    state.update_network_drag_to((22, 20));
+    state.release_left_mouse_drag(false);
+    let road = tile_screen(&state, (21, 20));
+
+    assert!(state.open_map_shortcut_menu(road, WINDOW, SCALE));
+    let point = item_point(&state, MapShortcutItem::QueryTile);
+    assert_eq!(
+        state.click_map_shortcut_menu(point, WINDOW, SCALE),
+        Some(MapShortcutItem::QueryTile)
+    );
+    assert!(state.map_shortcut_menu.is_none());
+    assert!(state.city_info_dialog.is_some());
+    assert_eq!(state.tool, EditTool::Road);
+    state.close_city_info_dialog();
+
+    assert!(state.open_map_shortcut_menu(road, WINDOW, SCALE));
+    let point = item_point(&state, MapShortcutItem::BulldozeTile);
+    state.click_map_shortcut_menu(point, WINDOW, SCALE);
+    assert!(!NetworkKind::Road.contains(state.city.building_at(21, 20)));
+    assert!(NetworkKind::Road.contains(state.city.building_at(22, 20)));
+    assert_eq!(state.tool, EditTool::Road);
+
+    let mut expected = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    expected.camera = state.camera;
+    expected.zoom = state.zoom;
+    let target = tile_screen(&state, (40, 30));
+    expected.center_view_on_tile(40, 30, WINDOW, SCALE);
+    assert!(state.open_map_shortcut_menu(target, WINDOW, SCALE));
+    let point = item_point(&state, MapShortcutItem::CenterMap);
+    state.click_map_shortcut_menu(point, WINDOW, SCALE);
+    assert_eq!(
+        state.camera, expected.camera,
+        "no helicopter check or sound"
+    );
+
+    assert!(state.open_map_shortcut_menu(target, WINDOW, SCALE));
+    assert_eq!(
+        state.click_map_shortcut_menu(target - Vec2::new(50.0, 50.0), WINDOW, SCALE),
+        None
+    );
+    assert!(state.map_shortcut_menu.is_none(), "outside click dismisses");
+
+    let mut mac = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    assert!(!mac.open_map_shortcut_menu(road, WINDOW, SCALE));
+    let mut edit = fixture(EditTool::Road, AppMode::EditNewMap, EngineFidelity::Win95);
+    assert!(!edit.open_map_shortcut_menu(road, WINDOW, SCALE));
+}

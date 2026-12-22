@@ -21,6 +21,8 @@ pub(super) struct InputState {
     pub(super) paint_tile: Option<(usize, usize)>,
     pub(super) shift_down: bool,
     pub(super) ctrl_down: bool,
+    /// Right press that may still become the Win95 shortcut menu (no pan yet).
+    pub(super) right_press: Option<Vec2>,
     pub(super) mouse_pos: Vec2,
     mac_budget_review_pointer_down: Option<Vec2>,
     pub(super) touch: TouchTracker,
@@ -43,6 +45,7 @@ impl InputState {
             paint_tile: None,
             shift_down: false,
             ctrl_down: false,
+            right_press: None,
             mouse_pos: Vec2::ZERO,
             mac_budget_review_pointer_down: None,
             touch: TouchTracker::new(),
@@ -961,7 +964,8 @@ fn handle_keyboard_event(
             keycode: Some(Keycode::Escape),
             ..
         } => {
-            if state.sign_dialog.is_some() {
+            if state.close_map_shortcut_menu() {
+            } else if state.sign_dialog.is_some() {
                 state.cancel_sign_dialog();
                 video.text_input().stop(window);
             } else if state.military_base_dialog.is_some() {
@@ -1383,6 +1387,18 @@ fn handle_mouse_event(
             mac_menu::focus_main_window(window);
             let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
             input.mouse_pos = screen;
+            if state.map_shortcut_menu.is_some() {
+                let ps = pixel_scale(window, renderer.size());
+                if state
+                    .click_map_shortcut_menu(screen, renderer.size(), ps)
+                    .is_some()
+                {
+                    state.update_window_title(video, window.id());
+                }
+                input.painting = false;
+                input.dragging = false;
+                return Ok(());
+            }
             if input.mac_budget_review_pointer_down(state, screen, renderer.size()) {
                 input.painting = false;
                 input.dragging = false;
@@ -1554,6 +1570,11 @@ fn handle_mouse_event(
         } if window_id == window.id() => {
             let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
             input.mouse_pos = screen;
+            if state.close_map_shortcut_menu() {
+                input.painting = false;
+                input.dragging = false;
+                return Ok(());
+            }
             if state.sign_dialog.is_some() {
                 state.cancel_sign_dialog();
                 video.text_input().stop(window);
@@ -1618,6 +1639,7 @@ fn handle_mouse_event(
             input.paint_tile = None;
             input.painting = false;
             input.dragging = true;
+            input.right_press = Some(screen);
         }
         Event::MouseButtonUp {
             window_id,
@@ -1736,6 +1758,12 @@ fn handle_mouse_event(
         } => {
             input.dragging = false;
             input.painting = false;
+            // Host right-drag pans, so the PE's press-time popup opens on an
+            // unmoved release instead.
+            if let Some(screen) = input.right_press.take() {
+                let ps = pixel_scale(window, renderer.size());
+                state.open_map_shortcut_menu(screen, renderer.size(), ps);
+            }
         }
         Event::MouseMotion {
             window_id, x, y, ..
@@ -1781,6 +1809,9 @@ fn handle_mouse_event(
                 state.update_window_title(video, window.id());
             }
             input.mouse_pos = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
+            if state.hover_map_shortcut_menu(input.mouse_pos) {
+                return Ok(());
+            }
             if single_window && let Some(slider) = state.edit_map_slider_drag {
                 let ps = pixel_scale(window, renderer.size());
                 let origin = input
@@ -1836,6 +1867,12 @@ fn handle_mouse_event(
             );
             if !input.painting && input.dragging {
                 state.camera += Vec2::new(xrel, yrel) * input_pixel_scale(window, renderer.size());
+                if input
+                    .right_press
+                    .is_some_and(|press| press.distance(input.mouse_pos) > 4.0)
+                {
+                    input.right_press = None;
+                }
             }
         }
         Event::MouseWheel {

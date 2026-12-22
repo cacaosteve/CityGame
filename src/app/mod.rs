@@ -187,6 +187,7 @@ mod runtime;
 mod scenario;
 mod scenario_lifecycle;
 mod session;
+mod shortcut_menu;
 mod special_building_growth;
 mod special_zone_growth;
 mod startup_assets;
@@ -1002,6 +1003,7 @@ struct ViewerState {
     pe_app_active: bool,
     /// Tool selected before a Win95 Shift/Ctrl click borrowed Query or Bulldoze.
     pe_modifier_tool_restore: Option<ui::EditTool>,
+    map_shortcut_menu: Option<shortcut_menu::MapShortcutMenu>,
     music_enabled: bool,
     no_disasters_enabled: bool,
     balloon_help_enabled: bool,

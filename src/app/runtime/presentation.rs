@@ -148,6 +148,7 @@ pub(super) fn present_frame(
         Some(renderer),
         &mut ui_images,
     );
+    state.push_map_shortcut_menu(renderer.size(), main_ps, &mut ui_solids);
     let dialog_solids_start = ui_solids.len();
     state.push_win95_new_city_setup(renderer.size(), &mut ui_solids);
     state.push_sign_dialog(renderer.size(), &mut ui_solids);

@@ -293,6 +293,115 @@ fn push_tool_menu_popup(
     }
 }
 
+/// Geometry of a popup anchored at its top-left `origin` and clamped on screen,
+/// as `TrackPopupMenu(TPM_LEFTALIGN | TPM_TOPALIGN)` places it.
+struct ShortcutMenuLayout {
+    x: f32,
+    y: f32,
+    w: f32,
+    item_h: f32,
+    scale: f32,
+}
+
+fn shortcut_menu_layout(
+    origin: Vec2,
+    labels: &[&str],
+    window_size: (u32, u32),
+    pixel_scale: f32,
+) -> ShortcutMenuLayout {
+    let logical_h = (window_size.1 as f32 / pixel_scale.max(1.0)) as u32;
+    let metrics = UiMetrics::for_logical_height(logical_h);
+    let scale = (metrics.palette_scale * pixel_scale).round().max(1.0);
+    let item_h = 9.0 * scale;
+    let text_w = labels
+        .iter()
+        .map(|label| menu_text_width(label, scale))
+        .fold(0.0, f32::max);
+    let w = text_w + 8.0 * scale;
+    let h = labels.len() as f32 * item_h;
+    ShortcutMenuLayout {
+        x: origin.x.clamp(0.0, (window_size.0 as f32 - w).max(0.0)),
+        y: origin.y.clamp(0.0, (window_size.1 as f32 - h).max(0.0)),
+        w,
+        item_h,
+        scale,
+    }
+}
+
+pub fn shortcut_menu_item_at(
+    point: Vec2,
+    origin: Vec2,
+    labels: &[&str],
+    window_size: (u32, u32),
+    pixel_scale: f32,
+) -> Option<usize> {
+    let layout = shortcut_menu_layout(origin, labels, window_size, pixel_scale);
+    if point.x < layout.x || point.x >= layout.x + layout.w || point.y < layout.y {
+        return None;
+    }
+    let index = ((point.y - layout.y) / layout.item_h) as usize;
+    (index < labels.len()).then_some(index)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn push_shortcut_menu(
+    solids: &mut Vec<UiSolid>,
+    origin: Vec2,
+    labels: &[&str],
+    hovered: Option<usize>,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+    dark: bool,
+) {
+    let layout = shortcut_menu_layout(origin, labels, window_size, pixel_scale);
+    let scale = layout.scale;
+    let h = labels.len() as f32 * layout.item_h;
+    let depth = UI_DEPTH + 30.0;
+    solids.push(UiSolid {
+        x: layout.x,
+        y: layout.y,
+        w: layout.w,
+        h,
+        color: if dark {
+            [0.10, 0.18, 0.25, 0.98]
+        } else {
+            [0.82, 0.88, 0.90, 0.99]
+        },
+        depth,
+    });
+    push_rect_outline(solids, layout.x, layout.y, layout.w, h, scale, depth + 0.1);
+    for (index, label) in labels.iter().enumerate() {
+        let item_y = layout.y + index as f32 * layout.item_h;
+        if hovered == Some(index) {
+            solids.push(UiSolid {
+                x: layout.x + scale,
+                y: item_y + scale,
+                w: (layout.w - 2.0 * scale).max(1.0),
+                h: (layout.item_h - 2.0 * scale).max(1.0),
+                color: if dark {
+                    [0.08, 0.40, 0.43, 1.0]
+                } else {
+                    [0.30, 0.65, 0.63, 1.0]
+                },
+                depth: depth + 0.2,
+            });
+        }
+        push_pixel_text(
+            solids,
+            label,
+            layout.x + 4.0 * scale,
+            item_y + 2.0 * scale,
+            scale,
+            if dark {
+                [0.86, 0.94, 0.94, 1.0]
+            } else {
+                [0.08, 0.16, 0.20, 1.0]
+            },
+            depth + 0.4,
+        );
+    }
+}
+
 fn menu_item_matches_active_tool(item_tool: EditTool, active_tool: EditTool) -> bool {
     match item_tool {
         EditTool::PowerPlant => matches!(

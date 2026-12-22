@@ -520,6 +520,7 @@ pub fn run() -> Result<()> {
             let mac_budget_review_was_pending =
                 state.mac_loop_scheduler.january_budget_review_pending;
             let mac_fiscal_notice_was_pending = state.mac_loop_scheduler.fiscal_notice.is_some();
+            state.advance_pe_joke_dialog(elapsed);
             let clock_advance = if input.holds_pe_idle_for_common_dialog() {
                 state.advance_pe_common_dialog_timers(elapsed);
                 GameClockAdvance::default()

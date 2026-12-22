@@ -202,11 +202,14 @@ pub fn load_sprite_sources(asset_root: impl AsRef<Path>) -> Result<Vec<AtlasSour
 /// Private UI namespace, separate from the world sprite and traffic banks.
 pub const NEWSPAPER_PICTURE_BASE: u32 = 70_000;
 pub const WIN95_NEWSPAPER_PICTURE_BASE: u32 = 71_000;
+/// Win95 `GRAPHICS\2000win.bmp`, painted unscaled by the `joke` cheat dialog.
+pub const WIN95_JOKE_PICTURE_ID: u32 = 72_000;
+const JOKE_PICTURE_Y: u32 = 938;
 
 /// Load imported editorial pictures and Mac weather PICTs into a private UI atlas.
 /// Keep their UI IDs separate from road-traffic masks, which also use IDs 400..411.
 pub fn load_newspaper_pictures(roots: &[PathBuf]) -> Result<Option<AtlasSource>> {
-    let mut atlas = RgbaImage::new(640, 936);
+    let mut atlas = RgbaImage::new(640, JOKE_PICTURE_Y + 333);
     let mut frames = Vec::new();
     let pictures = (400..=411u32)
         .map(|id| (id, false, id - 400))
@@ -248,6 +251,37 @@ pub fn load_newspaper_pictures(roots: &[PathBuf]) -> Result<Option<AtlasSource>>
             source_offset: 0,
             x,
             y,
+            w: image.width(),
+            h: image.height(),
+            logical_size: None,
+            anchor: None,
+        });
+    }
+    if let Some(path) = roots.iter().find_map(|root| {
+        ["2000WIN.png", "2000win.png"]
+            .into_iter()
+            .map(|name| root.join("bitmaps_png").join(name))
+            .find(|path| path.is_file())
+    }) {
+        let image = image::open(&path)
+            .with_context(|| format!("loading joke picture {}", path.display()))?
+            .to_rgba8();
+        let image = image::imageops::crop_imm(
+            &image,
+            0,
+            0,
+            image.width().min(640),
+            image.height().min(333),
+        )
+        .to_image();
+        image::imageops::overlay(&mut atlas, &image, 0, i64::from(JOKE_PICTURE_Y));
+        frames.push(AtlasFrame {
+            index: 36,
+            id: WIN95_JOKE_PICTURE_ID,
+            file: path.to_string_lossy().into_owned(),
+            source_offset: 0,
+            x: 0,
+            y: JOKE_PICTURE_Y,
             w: image.width(),
             h: image.height(),
             logical_size: None,

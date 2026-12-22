@@ -140,3 +140,33 @@ fn win95_budget_bond_buttons_prompt_like_0x473a40_and_0x473bb0() {
         Some(PeBondPrompt::RepayNeedsCash)
     );
 }
+
+#[test]
+fn win95_joke_cheat_opens_the_timed_modal_dialog_0xe8() {
+    let mut state = win95_city();
+    type_text(&mut state, "joke");
+    assert!(state.pe_joke_dialog.is_some());
+    assert!(state.pe_dialog_owns_input());
+    // Modal: typing does not reach the cheat matcher.
+    let funds = state.city.city_funds();
+    type_text(&mut state, "cass");
+    assert_eq!(state.city.city_funds(), funds);
+
+    let window = (1024, 768);
+    assert!(state.pe_joke_dialog_pointer_down(Vec2::new(2.0, 2.0), window));
+    assert!(state.pe_joke_dialog.is_some());
+
+    state.advance_pe_joke_dialog(Duration::from_millis(4999));
+    assert!(state.pe_joke_dialog.is_some());
+    state.advance_pe_joke_dialog(Duration::from_millis(1));
+    assert!(state.pe_joke_dialog.is_none());
+    assert!(!state.pe_dialog_owns_input());
+
+    type_text(&mut state, "joke");
+    let close = crate::app::joke_dialog::pe_joke_close_rect(
+        crate::app::joke_dialog::pe_joke_dialog_rect(window),
+    );
+    assert!(state.pe_joke_dialog_pointer_down(Vec2::new(close.x + 2.0, close.y + 2.0), window));
+    assert!(state.pe_joke_dialog.is_none());
+    assert!(!state.pe_joke_dialog_pointer_down(Vec2::new(2.0, 2.0), window));
+}

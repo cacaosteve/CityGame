@@ -905,6 +905,24 @@ fn handle_keyboard_event(
         }
         return;
     }
+    if state.pe_joke_dialog.is_some() {
+        match event {
+            Event::KeyDown {
+                keycode: Some(Keycode::Escape | Keycode::Return | Keycode::KpEnter),
+                ..
+            } => state.close_pe_joke_dialog(),
+            Event::KeyUp {
+                keycode: Some(Keycode::LShift | Keycode::RShift),
+                ..
+            } => input.shift_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
+                ..
+            } => input.ctrl_down = false,
+            _ => {}
+        }
+        return;
+    }
     if state.pe_newspaper_article.is_some() {
         match event {
             Event::KeyDown {

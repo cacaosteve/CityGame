@@ -188,6 +188,7 @@ impl PeIdleScheduler {
 impl ViewerState {
     pub(super) fn pe_dialog_owns_input(&self) -> bool {
         self.pe_modal_active()
+            || self.pe_joke_dialog.is_some()
             || (self.engine_fidelity.uses_win95()
                 && self.city_info_dialog == Some(CityInfoDialog::FiscalCrisis))
     }

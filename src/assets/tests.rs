@@ -78,6 +78,23 @@ mod tests {
     }
 
     #[test]
+    fn win95_joke_picture_enters_ui_atlas_unscaled() {
+        let root = scratch("joke-picture");
+        fs::create_dir_all(root.join("bitmaps_png")).unwrap();
+        let ink = Rgba([12, 34, 56, 255]);
+        RgbaImage::from_pixel(371, 331, ink)
+            .save(root.join("bitmaps_png/2000WIN.png"))
+            .unwrap();
+        let atlas = load_newspaper_pictures(&[root.clone()]).unwrap().unwrap();
+        let image = atlas.load_rgba().unwrap();
+        let frame = atlas.frame_by_id(WIN95_JOKE_PICTURE_ID).unwrap();
+        assert_eq!((frame.w, frame.h), (371, 331));
+        assert!(frame.y + frame.h <= image.height());
+        assert_eq!(*image.get_pixel(frame.x + 370, frame.y + 330), ink);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn newspaper_pictures_load_both_editions_without_using_traffic_ids() {
         let root = scratch("newspaper");
         let mac = root.join("mac");

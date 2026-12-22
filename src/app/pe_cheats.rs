@@ -87,6 +87,7 @@ impl ViewerState {
         self.engine_fidelity.uses_win95()
             && self.mode == AppMode::CityView
             && !self.pe_modal_active()
+            && self.pe_joke_dialog.is_none()
             && self.city_info_dialog.is_none()
             && self.sign_dialog.is_none()
             && self.military_base_dialog.is_none()
@@ -129,6 +130,7 @@ impl ViewerState {
             3 => self.set_pe_cheat_trigger_disaster(DisasterKind::BlizzardFlood),
             4 => self.set_pe_cheat_trigger_disaster(DisasterKind::Firestorm),
             6 => self.open_military_base_dialog(),
+            7 => self.open_pe_joke_dialog(),
             _ => {}
         }
         None

@@ -153,6 +153,12 @@ pub(super) fn present_frame(
     state.push_win95_new_city_setup(renderer.size(), &mut ui_solids);
     state.push_sign_dialog(renderer.size(), &mut ui_solids);
     state.push_military_base_dialog(renderer.size(), &mut ui_solids);
+    state.push_pe_joke_dialog(
+        Some(renderer),
+        renderer.size(),
+        &mut ui_solids,
+        &mut ui_images,
+    );
     state.push_power_plant_dialog(renderer, renderer.size(), &mut ui_images, &mut ui_solids);
     state.push_arcology_dialog(renderer, renderer.size(), &mut ui_images, &mut ui_solids);
     let info_solid_start = ui_solids.len();

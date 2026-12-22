@@ -377,6 +377,11 @@ impl ViewerState {
             };
             rate
         };
+        self.issue_bond_at_rate_scaled(rate_scaled)
+    }
+
+    /// PE `FUN_00473A40` after its Yes answer: append the rate, add $10,000.
+    pub(super) fn issue_bond_at_rate_scaled(&mut self, rate_scaled: u32) -> bool {
         if !append_bond_rate_for_city(&mut self.city, rate_scaled) {
             return false;
         }

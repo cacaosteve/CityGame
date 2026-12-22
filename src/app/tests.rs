@@ -108,6 +108,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         pe_app_active: false,
         pe_modifier_tool_restore: None,
         map_shortcut_menu: None,
+        pe_cheat_matcher: Default::default(),
         music_enabled,
         no_disasters_enabled,
         balloon_help_enabled: false,
@@ -2104,6 +2105,7 @@ mod mac_cgms_phase2_probe;
 #[path = "tests/mac_cgms_rust_scan_probe.rs"]
 mod mac_cgms_rust_scan_probe;
 mod map_interaction;
+mod pe_cheats;
 mod scenario_disaster;
 mod terrain_rendering;
 mod traffic_transit;

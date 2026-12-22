@@ -978,6 +978,7 @@ impl ViewerState {
             pe_app_active: false,
             pe_modifier_tool_restore: None,
             map_shortcut_menu: None,
+            pe_cheat_matcher: Default::default(),
             music_enabled,
             no_disasters_enabled,
             balloon_help_enabled: false,

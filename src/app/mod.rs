@@ -183,6 +183,7 @@ pub(super) fn mac_rci_candidate_finalizer_probe(
     }
     Ok(finalized)
 }
+mod pe_cheats;
 mod runtime;
 mod scenario;
 mod scenario_lifecycle;
@@ -1004,6 +1005,7 @@ struct ViewerState {
     /// Tool selected before a Win95 Shift/Ctrl click borrowed Query or Bulldoze.
     pe_modifier_tool_restore: Option<ui::EditTool>,
     map_shortcut_menu: Option<shortcut_menu::MapShortcutMenu>,
+    pe_cheat_matcher: pe_cheats::PeCheatMatcher,
     music_enabled: bool,
     no_disasters_enabled: bool,
     balloon_help_enabled: bool,

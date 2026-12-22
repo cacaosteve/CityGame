@@ -259,8 +259,8 @@ impl City {
         self.pe_clear_neighbor_fame_ranks_and_rebuild_412290();
     }
 
-    /// PE cheat UI sound arm @ `0x40cb0a`: `push 0x19; call 0x40191f` → `0x473a40`.
-    /// Records the PE sound id; host audio playback stays outside City.
+    /// PE cheat `fund` arm @ `0x40cb0a`: `push 0x19; call 0x40191f` → `0x473a40`, the
+    /// bond prompt at 25%. Records the rate only; `app::pe_cheats` runs the prompt.
     pub fn pe_cheat_sound_40cb0a(&mut self) {
         self.pe_w_last_cheat_sound_id = 0x19;
     }
@@ -308,22 +308,23 @@ impl City {
     }
 
     /// PE cheat military dialog @ `0x4142c0` (caller `0x40cc8e`→`0x403017`): when
-    /// MessageBox result is `7` (IDYES), `[0x4cc4e4] = 1`.
+    /// the MB_YESNO result is `7` (IDNO), `[0x4cc4e4] = 1` (offer declined).
     pub fn pe_cheat_military_dialog_4142c0(&mut self, dialog_result: i32) {
         if dialog_result == 7 {
             self.pe_cheat_accept_military_base_4136da();
         }
     }
 
-    /// PE cheat military-base accept @ `0x4136da` / `0x4142da` (dialog returns 7):
+    /// PE military-offer decline @ `0x4136da` / `0x4142da` (dialog returns IDNO):
     /// `[0x4cc4e4] = 1`.
     pub fn pe_cheat_accept_military_base_4136da(&mut self) {
         self.set_pe_military_base_type(1);
     }
 
     /// PE cheat jump table @ `0x40cd08` (indices `0..=7` from BSS `0x4e6520`).
-    /// Wired arms: `0` sound id `0x19`, `1` funds+`0xfa`, `2` clear-fame, `3`/`4`
-    /// trigger `0xe`/`0xc`, `6` military dialog YES. UI-only arms `5`/`7` omitted.
+    /// Arms: `0` bond rate `0x19`, `1` funds+`0xfa`, `2` clear-fame, `3`/`4`
+    /// trigger `0xe`/`0xc`, `6` military offer declined. UI-only arms `5`/`7` omitted;
+    /// typed input is matched in `app::pe_cheats`.
     pub fn pe_cheat_jump_table_40cd08(&mut self, index: u32) {
         match index {
             0 => self.pe_cheat_sound_40cb0a(),

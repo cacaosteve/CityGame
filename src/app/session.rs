@@ -233,7 +233,7 @@ pub(super) fn game_speed_from_sc2k_misc(value: u32) -> Option<GameSpeed> {
 }
 
 /// The Win95 city-mode reset (`FUN_0040e250`, `0x40e3ea`) selects command 17.
-fn default_city_view_tool(engine_fidelity: EngineFidelity) -> EditTool {
+pub(super) fn default_city_view_tool(engine_fidelity: EngineFidelity) -> EditTool {
     if engine_fidelity.uses_win95() {
         EditTool::Center
     } else {

@@ -6123,7 +6123,8 @@ fn successful_one_shot_reward_placement_consumes_only_its_grant() {
 
     assert_eq!(state.city.building_at(20, 20), 243);
     assert_eq!(state.city.rewards_available_mask(), 0b1_1110);
-    assert_eq!(state.tool, EditTool::Query);
+    // PE command 5 success with subtype < 4 restores command 17 (`0x43f491`).
+    assert_eq!(state.tool, EditTool::Center);
 }
 
 #[test]

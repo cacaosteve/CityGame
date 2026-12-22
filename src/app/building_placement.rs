@@ -1106,7 +1106,7 @@ impl ViewerState {
             self.city
                 .set_mac_civic_latch(self.city.mac_civic_latch() & (0xff - mask));
         }
-        self.apply_selected_tool(EditTool::Query);
+        self.apply_selected_tool(super::session::default_city_view_tool(self.engine_fidelity));
         self.close_tool_menu();
         self.refresh_status_line();
     }

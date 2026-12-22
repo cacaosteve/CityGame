@@ -637,11 +637,11 @@ impl ViewerState {
                 self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
             }
         }
-        if self.engine_fidelity.uses_win95() {
-            if let Some(record) = pe_query_specific_item_record(&self.city, x, y) {
-                for sound in pe_query_specific_item_sounds(record) {
-                    self.queue_disaster_extra_sounds(sound, 1);
-                }
+        // Mac CODE 3 export 158 (slot 16 for overlay 0x33..0xc8) plays the
+        // same sound switch before its rename window.
+        if let Some(record) = pe_query_specific_item_record(&self.city, x, y) {
+            for sound in pe_query_specific_item_sounds(record) {
+                self.queue_disaster_extra_sounds(sound, 1);
             }
         }
         let building = self.city.building_at(x, y);

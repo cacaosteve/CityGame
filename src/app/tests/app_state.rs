@@ -3432,7 +3432,7 @@ fn mac68k_pe_fun_00447020_wet_keeps_radioactivity_xbld_5_like_447210() {
 }
 
 #[test]
-fn win95_query_specific_item_paint_requests_the_building_sounds() {
+fn query_specific_item_requests_the_building_sounds_on_both_engines() {
     use PlacementSound::*;
     for (fidelity, tile_id, stat0, expected) in [
         (EngineFidelity::Win95, 0xc9, 0, vec![PowerLine]),
@@ -3442,7 +3442,20 @@ fn win95_query_specific_item_paint_requests_the_building_sounds() {
         (EngineFidelity::Win95, 0xfc, 10, vec![ArcologyQuery, Cheers]),
         (EngineFidelity::Win95, 0xfc, 3, vec![ArcologyQuery, Riot]),
         (EngineFidelity::Win95, 0xfc, 9, vec![ArcologyQuery]),
-        (EngineFidelity::Mac68k, 0xc9, 0, Vec::new()),
+        // Mac export 158 (`0x105f0`) switch: same ids 0x202/0x1fd/0x20f/0x20e
+        // with the +1 byte > 9 (0x201) and < 4 (0x200) arcology checks.
+        (EngineFidelity::Mac68k, 0xc9, 0, vec![PowerLine]),
+        (EngineFidelity::Mac68k, 0xd3, 0, vec![FireTruck]),
+        (EngineFidelity::Mac68k, 0xd4, 0, Vec::new()),
+        (
+            EngineFidelity::Mac68k,
+            0xfc,
+            10,
+            vec![ArcologyQuery, Cheers],
+        ),
+        (EngineFidelity::Mac68k, 0xfc, 3, vec![ArcologyQuery, Riot]),
+        // Tile id 0 falls back to export 156 (plain query).
+        (EngineFidelity::Mac68k, 0, 0, Vec::new()),
     ] {
         let mut city = City::new_blank("/tmp/query-sound.sc2", "QuerySound").unwrap();
         city.set_text_overlay(20, 20, MIN_SIM_TEXT_ENTRIES + 10);

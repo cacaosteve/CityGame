@@ -470,11 +470,33 @@ impl ViewerState {
     }
 
     fn place_city_raise_terrain_at(&mut self, x: usize, y: usize) -> bool {
-        if !self.engine_fidelity.uses_win95() {
-            return self.place_city_terrain_step_at(x, y, EditTool::RaiseTerrain);
-        }
         if !self.can_edit_city_terrain_tile(x, y) {
             return false;
+        }
+        if !self.engine_fidelity.uses_win95() {
+            // Mac CODE 5 `FUN_00008e58`: export 84 marks the tile and every
+            // lower cardinal neighbour (refusing near military zones), then
+            // export 85 raises the marked region bottom-up at $25 per tile.
+            if !mac_terrain_editing::mac_mark_terrain_raise(&mut self.city, x, y) {
+                return false;
+            }
+            let before_funds = self.city.city_funds();
+            let before_land = self.city.altm_at(x, y).land;
+            let mut funds = before_funds;
+            mac_terrain_editing::mac_apply_marked_terrain_raise(
+                &mut self.city,
+                x,
+                y,
+                &mut funds,
+                &mut self.mac_process_rng,
+            );
+            self.city.set_city_funds(funds);
+            if funds == before_funds && self.city.altm_at(x, y).land == before_land {
+                return false;
+            }
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return true;
         }
         // MENU 136 command 0x8041 selects Bulldozer group 0, Raise subtool 2.
         let waits = pe_raise_land_inc_443c60_with_crt(
@@ -516,6 +538,26 @@ impl ViewerState {
             {
                 return false;
             }
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return true;
+        }
+        if tool == EditTool::LowerTerrain {
+            // Mac CODE 5 `FUN_000091ca` (sub-tool 3): no destroy of its own;
+            // it bills `A5-0x2700[3]` (25) per lowered tile and reclassifies
+            // the touched rectangle through export 135.
+            let mut funds = self.city.city_funds();
+            if !mac_terrain_editing::mac_city_lower_terrain(
+                &mut self.city,
+                x,
+                y,
+                25,
+                &mut funds,
+                &mut self.mac_process_rng,
+            ) {
+                return false;
+            }
+            self.city.set_city_funds(funds);
             self.query_is_inspect = false;
             self.refresh_status_line();
             return true;

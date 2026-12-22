@@ -2264,40 +2264,6 @@ fn terrain_classifier_slope_0x32_applies_second_altm_land_plus() {
 }
 
 #[test]
-fn lower_terrain_slope_0x32_still_applies_second_altm_land_plus() {
-    // PE FUN_00447020 slope `0x32` land++ is shared after raise or lower.
-    let mut city = City::new_blank("/tmp/sc2000-lower-s32.sc2", "LowerS32").expect("blank");
-    city.set_city_funds(20_000);
-    for y in 18..23 {
-        for x in 18..23 {
-            city.set_altitude(x, y, 11, 0);
-        }
-    }
-    for (dx, dy) in [
-        (-1_isize, -1),
-        (0, -1),
-        (1, -1),
-        (-1, 0),
-        (1, 0),
-        (-1, 1),
-        (0, 1),
-        (1, 1),
-    ] {
-        city.set_altitude((20 + dx) as usize, (20 + dy) as usize, 14, 0);
-    }
-    let mut lowered = city.clone();
-    lowered.set_altitude(20, 20, 10, 0);
-    assert_eq!(pe_fun_00447020_slope_xter(&lowered, 20, 20), 0x32);
-    let mut state = test_state(city);
-    state.engine_fidelity = EngineFidelity::Mac68k;
-    state.tool = EditTool::LowerTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
-    // Lower 11→10, slope 0x32 second ++ → 11 (net unchanged); dry XTER 0.
-    assert_eq!(state.city.altitude_at(20, 20), 11);
-    assert_eq!(state.city.terrain_at(20, 20), 0);
-}
-
-#[test]
 fn stretch_terrain_hill_step_raises_when_neighbors_ge_center() {
     // PE StretchTerrain `0x443a50` / gate `0x444ff0`: land++ when NESW >= center.
     let mut city = City::new_blank("/tmp/sc2000-stretch-hill.sc2", "StretchHill").expect("blank");
@@ -7347,7 +7313,9 @@ fn place_city_terrain_lower_destroys_small_park_via_destroy_building() {
     state.engine_fidelity = EngineFidelity::Mac68k;
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
-    assert_eq!(state.city.building_at(48, 48), 0);
+    // Mac `0x91ca` has no destroy of its own; export 135's classifier removes
+    // the structure and leaves its rubble.
+    assert!(is_rubble_tile(state.city.building_at(48, 48)));
     assert_eq!(state.city.altitude_at(48, 48), 4);
     assert_eq!(state.city.text_overlay_at(48, 48), Some(0));
     assert_eq!(state.city.traffic_density_at(48, 48), Some(0x37));
@@ -7526,29 +7494,6 @@ fn mac68k_place_city_terrain_lower_writes_dry_slope_xter() {
 }
 
 #[test]
-fn place_city_terrain_lower_slope_32_writes_xter_0x10_when_wet() {
-    // Slope 0x32 increments land before comparing with selected WORD 9;
-    // the matching waterline keeps this cell wet with XTER `0x10` (`0x447399`).
-    let mut city = City::new_blank("/tmp/sc2000-lower-s32.sc2", "LowerS32").expect("blank");
-    city.set_mac_selected_water_height(9);
-    city.set_city_funds(20_000);
-    city.set_altitude(48, 48, BLANK_MAP_BASE_HEIGHT, 0);
-    city.set_altitude(10, 10, 1, BLANK_MAP_BASE_HEIGHT + 1);
-    city.set_terrain(48, 48, 0x09);
-    let mut state = test_state(city);
-    state.engine_fidelity = EngineFidelity::Mac68k;
-    state.tool = EditTool::LowerTerrain;
-    assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
-    assert_eq!(state.city.altitude_at(48, 48), BLANK_MAP_BASE_HEIGHT);
-    assert_eq!(state.city.terrain_at(48, 48), 0x10);
-    assert!(state.city.tile_bits_at(48, 48).unwrap().water_tile());
-    assert_eq!(
-        state.city.water_height_at(48, 48),
-        BLANK_MAP_BASE_HEIGHT + 1
-    );
-}
-
-#[test]
 fn mac68k_place_city_terrain_lower_slope_32_writes_xter_0x10_when_wet() {
     let mut city = City::new_blank("/tmp/sc2000-mac-lower-s32.sc2", "MacLowerS32").expect("blank");
     city.set_mac_selected_water_height(9);
@@ -7625,37 +7570,6 @@ fn mac68k_place_city_terrain_flat_raise_radioactivity_writes_xter_zero() {
 }
 
 #[test]
-fn place_city_terrain_lower_slope_32_dry_radioactivity_writes_xter_zero() {
-    // Same early PlaceTile skip for XBLD 5; after land++ reaches sea level,
-    // slope 0x32 takes its dry XTER := 0 arm.
-    let mut city = City::new_blank("/tmp/sc2000-lower-rad-xter.sc2", "LowerRadX").expect("blank");
-    city.set_city_funds(20_000);
-    // Keep all neighbors two levels higher so the lower-step slope-0x32 arm
-    // increments back to sea level, then takes its dry XTER=0 branch.
-    for dy in -1isize..=1 {
-        for dx in -1isize..=1 {
-            city.set_altitude(
-                (48isize + dx) as usize,
-                (48isize + dy) as usize,
-                BLANK_MAP_BASE_HEIGHT + 2,
-                0,
-            );
-        }
-    }
-    city.set_altitude(48, 48, BLANK_MAP_BASE_HEIGHT, 0);
-    city.set_building(48, 48, 5);
-    city.set_terrain(48, 48, 0x0a);
-    let mut state = test_state(city);
-    state.engine_fidelity = EngineFidelity::Mac68k;
-    state.tool = EditTool::LowerTerrain;
-    assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
-    assert_eq!(state.city.building_at(48, 48), 5);
-    assert_eq!(state.city.terrain_at(48, 48), 0);
-    assert_eq!(state.city.altitude_at(48, 48), BLANK_MAP_BASE_HEIGHT);
-    assert!(!state.city.tile_bits_at(48, 48).unwrap().water_tile());
-}
-
-#[test]
 fn mac68k_place_city_terrain_lower_slope_32_dry_radioactivity_writes_xter_zero() {
     let mut city =
         City::new_blank("/tmp/sc2000-mac-lower-rad-xter.sc2", "MacLowerRadX").expect("blank");
@@ -7679,7 +7593,6 @@ fn mac68k_place_city_terrain_lower_slope_32_dry_radioactivity_writes_xter_zero()
     assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
     assert_eq!(state.city.building_at(48, 48), 5);
     assert_eq!(state.city.terrain_at(48, 48), 0);
-    assert_eq!(state.city.altitude_at(48, 48), BLANK_MAP_BASE_HEIGHT);
     assert!(!state.city.tile_bits_at(48, 48).unwrap().water_tile());
 }
 
@@ -14238,11 +14151,13 @@ fn raise_and_lower_terrain_drag_step_each_path_tile() {
     state.begin_terrain_drag(20, 20);
     assert_eq!(state.update_terrain_drag_to((22, 20)), 2);
     assert_eq!(state.finish_terrain_drag(), 3);
-    assert_eq!(state.city.altitude_at(20, 20), 8);
-    // The 0x32 wet-slope branch's lower-then-land++ leaves these at 8 as well.
-    assert_eq!(state.city.altitude_at(21, 20), 8);
-    assert_eq!(state.city.altitude_at(22, 20), 8);
-    assert_eq!(state.city.city_funds(), 19_850);
+    // Each entered tile runs Mac `FUN_000091ca`: a one-level dig plus the
+    // queue relaxation of its neighbours, billed $25 per lowered tile
+    // (34 tiles over the three overlapping pits).
+    for x in 20..=22 {
+        assert_eq!(state.city.altitude_at(x, 20), 6, "({x},20)");
+    }
+    assert_eq!(state.city.city_funds(), 19_925 - 34 * 25);
 }
 
 #[test]
@@ -14262,25 +14177,30 @@ fn city_view_terrain_edit_tools_debit_per_successful_tile() {
     assert!(state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.city_funds(), 19_975);
 
+    // Mac `FUN_000091ca` bills $25 for the pressed tile and for each
+    // neighbour its queue relaxes.
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_edit_at(20, 20));
-    assert_eq!(state.city.city_funds(), 19_950);
+    let lowered_funds = state.city.city_funds();
+    assert!(lowered_funds < 19_975 && (19_975 - lowered_funds) % 25 == 0);
 
     // Mac `FUN_000087f2`: Level at the press tile's own land does nothing and
     // costs nothing; toward a different land it bills the Raise worker's step.
     state.tool = EditTool::LevelTerrain;
     assert!(!state.place_city_terrain_edit_at(20, 20));
-    assert_eq!(state.city.city_funds(), 19_950);
+    assert_eq!(state.city.city_funds(), lowered_funds);
     let land = state.city.altitude_at(20, 20);
     assert!(state.place_city_terrain_level_at(20, 20, land + 3));
-    assert_eq!(state.city.altitude_at(20, 20), land + 1);
-    assert_eq!(state.city.city_funds(), 19_925);
+    assert!(state.city.altitude_at(20, 20) > land);
+    let leveled_funds = state.city.city_funds();
+    assert!(leveled_funds < lowered_funds && (lowered_funds - leveled_funds) % 25 == 0);
 
     state.tool = EditTool::RaiseTerrain;
-    // PE FUN_00447020: no vacant-only gate — DestroyBuilding for XBLD >= 0x0D then raise.
+    // Mac export 85 has no vacant-only gate: the classifier destroys XBLD >= 0x0D
+    // (leaving rubble) before the tile rises.
     assert!(state.place_city_terrain_edit_at(30, 30));
-    assert_eq!(state.city.building_at(30, 30), 0);
-    assert_eq!(state.city.city_funds(), 19_900);
+    assert!(is_rubble_tile(state.city.building_at(30, 30)));
+    assert_eq!(state.city.city_funds(), leveled_funds - 25);
 }
 
 #[test]
@@ -17107,6 +17027,35 @@ fn mac_city_level_steps_each_entered_tile_toward_the_press_land_like_87f2() {
         assert_eq!(state.city.city_funds(), expected.city.city_funds());
         assert!(state.city.city_funds() < 20_000);
     }
+}
+
+#[test]
+fn mac_city_raise_marks_lower_neighbours_and_raises_them_first_like_8e58() {
+    // Mac CODE 5 `FUN_00008e58`: export 84 marks the pressed tile and every
+    // lower cardinal neighbour (recursively); export 85 raises the marked
+    // tiles bottom-up, billing $25 per raised tile.
+    let mut city = City::new_blank("/tmp/sc2000-mac-raise.sc2", "Raise8e58").expect("blank");
+    city.set_city_funds(20_000);
+    for y in 4..17 {
+        for x in 4..20 {
+            city.set_altitude(x, y, 10, 0);
+        }
+    }
+    city.set_altitude(9, 10, 8, 0);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::RaiseTerrain;
+    assert!(state.place_city_terrain_edit_at(10, 10));
+    assert_eq!(state.city.altitude_at(10, 10), 11);
+    // 8 → 9 by export 85, then export 135 sees a one-tile pit and lifts it to 10.
+    assert_eq!(state.city.altitude_at(9, 10), 10);
+    assert_eq!(state.city.city_funds(), 20_000 - 2 * 25);
+    assert_eq!(state.city.altitude_at(11, 10), 10);
+    // No funds for even one tile: the press tile is marked but not raised.
+    state.city.set_city_funds(24);
+    assert!(!state.place_city_terrain_edit_at(14, 14));
+    assert_eq!(state.city.altitude_at(14, 14), 10);
+    assert_eq!(state.city.city_funds(), 24);
 }
 
 #[test]

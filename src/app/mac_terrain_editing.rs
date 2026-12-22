@@ -413,6 +413,101 @@ fn classify_neighborhood(city: &mut City, x: usize, y: usize, rng: &mut MacToolb
     }
 }
 
+/// CODE 5 `FUN_000091ca`: city-view Bulldozer Lower (sub-tool 3).
+///
+/// Needs `cost <= funds` and land above zero. It bills `cost`, lowers the
+/// pressed tile by one, then relaxes neighbours through the CODE 14 coordinate
+/// ring (`0x6ba` seed, `0x6ca` pop, `0x6c2` push): each popped tile clears its
+/// XZON low nibble, and every in-bounds neighbour more than one level above it
+/// (or one level above it when its higher-neighbour mask is `0xf`) is billed
+/// `cost` while funds last, lowered one level and queued. The union rectangle of
+/// the seed and every popped tile is then handed tile by tile (x outer, y
+/// inner, no padding) to export 135 through `A5+0x45a`.
+pub(super) fn mac_city_lower_terrain(
+    city: &mut City,
+    x: usize,
+    y: usize,
+    cost: i32,
+    funds: &mut i32,
+    rng: &mut MacToolboxRng,
+) -> bool {
+    // A5-relative DATA tables `ffff9e6c` (dx), `ffff9e7e` (dy), `ffff9eac` (bits),
+    // read from the R26 RAM capture.
+    const DX: [i16; 8] = [0, 1, 1, 1, 0, -1, -1, -1];
+    const DY: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
+    const BITS: [u16; 8] = [3, 2, 6, 4, 12, 8, 9, 1];
+    if x >= CITY_WIDTH || y >= CITY_HEIGHT || cost > *funds {
+        return false;
+    }
+    let sample = city.altm_at(x, y);
+    if sample.land & 0x1f == 0 {
+        return false;
+    }
+    city.set_altitude(x, y, (sample.land & 0x1f) - 1, sample.water);
+    *funds -= cost;
+
+    // CODE 14 shared deque `ffffe538`: 512 four-byte records, cursors masked
+    // with `0x1ff`; a push that catches the read cursor drops the oldest entry.
+    let mut ring = [(0i16, 0i16); 512];
+    let (mut read, mut write) = (0usize, 0usize);
+    let mut push = |ring: &mut [(i16, i16); 512], read: &mut usize, write: &mut usize, c| {
+        ring[*write] = c;
+        *write = (*write + 1) & 0x1ff;
+        if *write == *read {
+            *read = (*read + 1) & 0x1ff;
+        }
+    };
+    push(&mut ring, &mut read, &mut write, (x as i16, y as i16));
+    let (mut left, mut right, mut top, mut bottom) = (x as i16, x as i16, y as i16, y as i16);
+    while read != write {
+        let (cx, cy) = ring[read];
+        read = (read + 1) & 0x1ff;
+        left = left.min(cx);
+        right = right.max(cx);
+        top = top.min(cy);
+        bottom = bottom.max(cy);
+        let center = city.altitude_at(cx as usize, cy as usize) & 0x1f;
+        if let Some(zone) = city.zone_at(cx as usize, cy as usize) {
+            city.set_zone(cx as usize, cy as usize, zone.raw_bits() & 0xf0);
+        }
+        let mut higher_mask = 0u16;
+        for i in 0..8 {
+            let nx = cx + DX[i];
+            let ny = cy + DY[i];
+            if (0..0x80).contains(&nx)
+                && (0..0x80).contains(&ny)
+                && city.altitude_at(nx as usize, ny as usize) & 0x1f > center
+            {
+                higher_mask |= BITS[i];
+            }
+        }
+        for i in 0..8 {
+            if cost > *funds {
+                break;
+            }
+            let nx = cx + DX[i];
+            let ny = cy + DY[i];
+            if !(0..0x80).contains(&nx) || !(0..0x80).contains(&ny) {
+                continue;
+            }
+            let (nx, ny) = (nx as usize, ny as usize);
+            let neighbor = city.altm_at(nx, ny);
+            let land = neighbor.land & 0x1f;
+            if u16::from(center) + 1 < u16::from(land) || (center < land && higher_mask == 0x0f) {
+                *funds -= cost;
+                push(&mut ring, &mut read, &mut write, (nx as i16, ny as i16));
+                city.set_altitude(nx, ny, land - 1, neighbor.water);
+            }
+        }
+    }
+    for tx in left..=right {
+        for ty in top..=bottom {
+            classify_neighborhood(city, tx as usize, ty as usize, rng);
+        }
+    }
+    true
+}
+
 /// CODE 5 0x9fa0 recurses immediately after each neighbor height write and
 /// classifies that neighbor's nine cells only on return. Explicit frames keep
 /// that depth-first order without consuming the host thread's call stack.
@@ -548,6 +643,77 @@ mod tests {
         assert_eq!(city.text_overlay_at(0, 127), Some(0));
         assert_eq!(rng.seed(), 42);
         assert!(LevelDrag::begin(&mut city, CITY_WIDTH, 0).is_none());
+    }
+
+    fn plateau_city(land: u8) -> City {
+        let mut city = City::new_blank("/tmp/mac-city-lower.sc2", "MacCityLower").unwrap();
+        for y in 4..17 {
+            for x in 4..20 {
+                city.set_altitude(x, y, land, 0);
+            }
+        }
+        city
+    }
+
+    #[test]
+    fn mac_city_lower_pits_a_flat_plateau_like_91ca() {
+        // The pressed tile drops one level. Every neighbour is then one level
+        // above it with all four higher-neighbour bits set (mask `0xf`), so each
+        // is lowered and queued; the ring tiles' own masks stay below `0xf`.
+        let mut city = plateau_city(10);
+        city.set_zone(10, 10, 0xab);
+        let mut funds = 1_000;
+        let mut rng = MacToolboxRng::new(7);
+        assert!(mac_city_lower_terrain(
+            &mut city, 10, 10, 25, &mut funds, &mut rng
+        ));
+        for y in 4..17 {
+            for x in 4..20 {
+                let pit = (9..=11).contains(&x) && (9..=11).contains(&y);
+                assert_eq!(
+                    city.altitude_at(x, y) & 0x1f,
+                    if pit { 9 } else { 10 },
+                    "({x},{y})"
+                );
+            }
+        }
+        assert_eq!(funds, 1_000 - 9 * 25);
+        // XZON low nibble cleared on every dequeued tile.
+        assert_eq!(city.zone_at(10, 10).unwrap().raw_bits() & 0x0f, 0);
+    }
+
+    #[test]
+    fn mac_city_lower_stops_relaxing_when_funds_run_out_and_refuses_unaffordable() {
+        let mut city = plateau_city(10);
+        let mut funds = 75;
+        let mut rng = MacToolboxRng::new(7);
+        assert!(mac_city_lower_terrain(
+            &mut city, 10, 10, 25, &mut funds, &mut rng
+        ));
+        // Centre, then the first two neighbours in table order (N, NE), are
+        // billed. Export 135 then sees three one-tile pits (every neighbour
+        // higher, slope class `0x32`) and raises each back by one level.
+        assert_eq!(funds, 0);
+        for y in 4..17 {
+            for x in 4..20 {
+                assert_eq!(city.altitude_at(x, y) & 0x1f, 10, "({x},{y})");
+            }
+        }
+
+        let mut city = plateau_city(10);
+        let mut funds = 24;
+        assert!(!mac_city_lower_terrain(
+            &mut city, 10, 10, 25, &mut funds, &mut rng
+        ));
+        assert_eq!(funds, 24);
+        assert_eq!(city.altitude_at(10, 10) & 0x1f, 10);
+
+        let mut city = plateau_city(0);
+        let mut funds = 1_000;
+        assert!(!mac_city_lower_terrain(
+            &mut city, 10, 10, 25, &mut funds, &mut rng
+        ));
+        assert_eq!(funds, 1_000);
     }
 
     #[test]

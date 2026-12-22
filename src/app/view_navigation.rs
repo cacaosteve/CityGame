@@ -216,7 +216,100 @@ fn pe_view_scroll(
     Some((center, scroll))
 }
 
+/// Inverse of [`pe_view_scroll`].
+fn pe_scroll_camera(
+    center: (i16, i16),
+    scroll: (i16, i16),
+    zoom: f32,
+    native_zoom: f32,
+    display_scale: f32,
+) -> Vec2 {
+    Vec2::new(
+        f32::from(scroll.0.wrapping_sub(center.0)),
+        f32::from(scroll.1.wrapping_sub(center.1)) + 28.0 * native_zoom,
+    ) * zoom
+        / native_zoom
+        * display_scale
+}
+
+/// PE `0x411770`: add a client-pixel delta to the scroll, then keep
+/// `scroll.x - center.x` within ±bound and `scroll.y - center.y + bias`
+/// within ±bound for the view mode.
+fn pe_clamped_scroll(
+    mode: u32,
+    center: (i16, i16),
+    scroll: (i16, i16),
+    delta: (i16, i16),
+) -> Option<(i16, i16)> {
+    let (x_bound, y_bias, y_bound) = match mode {
+        0 => (500_i16, 220_i16, 250_i16),
+        1 => (1000, 440, 500),
+        2 => (2000, 880, 1200),
+        _ => return None,
+    };
+    let x = scroll
+        .0
+        .wrapping_add(delta.0)
+        .wrapping_sub(center.0)
+        .clamp(-x_bound, x_bound);
+    let y = scroll
+        .1
+        .wrapping_add(delta.1)
+        .wrapping_sub(center.1)
+        .wrapping_add(y_bias)
+        .clamp(-y_bound, y_bound);
+    Some((
+        center.0.wrapping_add(x),
+        center.1.wrapping_add(y).wrapping_sub(y_bias),
+    ))
+}
+
 impl ViewerState {
+    /// Win95 scroll step `0x411770` (scrollbars, CENTER tool, command 17 and
+    /// the Center Map shortcut).
+    pub(super) fn pe_scroll_view_by(
+        &mut self,
+        delta: (i16, i16),
+        window_size: (u32, u32),
+        pixel_scale: f32,
+    ) {
+        let mode = pe_saved_view_mode(self.zoom);
+        let Some(native_zoom) = pe_saved_view_zoom(mode) else {
+            return;
+        };
+        let display_scale = pixel_scale.max(1.0);
+        let Some((center, scroll)) =
+            pe_view_scroll(self.camera, self.zoom, display_scale, window_size, mode)
+        else {
+            return;
+        };
+        let Some(scroll) = pe_clamped_scroll(mode, center, scroll, delta) else {
+            return;
+        };
+        self.viewport_pixel_scale = pixel_scale;
+        self.camera = pe_scroll_camera(center, scroll, self.zoom, native_zoom, display_scale);
+    }
+
+    /// Win95 Center Map shortcut `0x412960`: scroll by the client centre minus
+    /// the saved click point, without picking a tile.
+    pub(super) fn pe_center_view_on_point(
+        &mut self,
+        screen: Vec2,
+        window_size: (u32, u32),
+        pixel_scale: f32,
+    ) {
+        let mode = pe_saved_view_mode(self.zoom);
+        let Some(native_zoom) = pe_saved_view_zoom(mode) else {
+            return;
+        };
+        let display_scale = pixel_scale.max(1.0);
+        let center = viewport_center(window_size) / display_scale;
+        let center = Vec2::new(center.x.trunc(), center.y.trunc());
+        let point = center + (screen / display_scale - center) * (native_zoom / self.zoom);
+        let delta = center - point.round();
+        self.pe_scroll_view_by((delta.x as i16, delta.y as i16), window_size, pixel_scale);
+    }
+
     /// Restore the Mac CODE 4 view target and discrete zoom from MISC.
     pub(super) fn restore_saved_city_view(
         &mut self,
@@ -308,12 +401,12 @@ impl ViewerState {
                     rotation =
                         (i32::from(rotation) + if clockwise { 1 } else { -1 }).rem_euclid(4) as u8;
                 }
-                Some(Vec2::new(
-                    f32::from(scroll.0.wrapping_sub(center.0)) * self.zoom / native_zoom
-                        * display_scale,
-                    (f32::from(scroll.1.wrapping_sub(center.1)) + 28.0 * native_zoom) * self.zoom
-                        / native_zoom
-                        * display_scale,
+                Some(pe_scroll_camera(
+                    center,
+                    scroll,
+                    self.zoom,
+                    native_zoom,
+                    display_scale,
                 ))
             })
         } else {
@@ -483,6 +576,9 @@ impl ViewerState {
         pixel_scale: f32,
     ) {
         self.center_tile_at_viewport(x, y, window_size, pixel_scale);
+        if self.engine_fidelity.uses_win95() {
+            self.pe_scroll_view_by((0, 0), window_size, pixel_scale);
+        }
     }
 
     pub(super) fn center_map(&mut self, window_size: (u32, u32), pixel_scale: f32) {
@@ -819,8 +915,28 @@ pub(super) fn layer_height(zoom: f32) -> f32 {
 #[cfg(test)]
 mod pe_inverse_tests {
     use super::{
-        mac_inverse_view_tile, pe_inverse_view_tile, pe_rotate_view_scroll, pe_view_scroll,
+        mac_inverse_view_tile, pe_clamped_scroll, pe_inverse_view_tile, pe_rotate_view_scroll,
+        pe_view_scroll,
     };
+
+    #[test]
+    fn pe_scroll_clamp_matches_original_bounds() {
+        let center = (400, 300);
+        assert_eq!(
+            pe_clamped_scroll(0, center, (400, 300), (600, 100)),
+            Some((900, 330))
+        );
+        assert_eq!(
+            pe_clamped_scroll(0, center, (400, 300), (-600, -100)),
+            Some((-100, 200))
+        );
+        assert_eq!(pe_clamped_scroll(1, center, (0, 0), (0, 0)), Some((0, 0)));
+        assert_eq!(
+            pe_clamped_scroll(2, center, (3000, -2000), (0, 0)),
+            Some((2400, -1780))
+        );
+        assert_eq!(pe_clamped_scroll(3, center, (0, 0), (0, 0)), None);
+    }
 
     #[test]
     fn mac_picker_matches_original_instructions_on_synthetic_surfaces() {

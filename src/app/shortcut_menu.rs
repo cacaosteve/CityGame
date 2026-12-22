@@ -102,9 +102,7 @@ impl ViewerState {
     ) {
         match item {
             MapShortcutItem::CenterMap => {
-                if let Some((x, y)) = self.tile_at_screen(screen, window_size, pixel_scale) {
-                    self.center_view_on_tile(x, y, window_size, pixel_scale);
-                }
+                self.pe_center_view_on_point(screen, window_size, pixel_scale);
             }
             MapShortcutItem::QueryTile => self.inspect_tile_at(screen, window_size, pixel_scale),
             MapShortcutItem::BulldozeTile => {

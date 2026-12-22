@@ -1031,6 +1031,29 @@ fn win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool() {
 }
 
 #[test]
+fn win95_centering_clamps_the_scroll_like_0x411770() {
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let mut state = fixture(EditTool::Center, AppMode::CityView, fidelity);
+        state.zoom = 1.0;
+        state.center_view_on_tile(127, 0, WINDOW, SCALE);
+        let corner = state.camera;
+        state.center_view_on_tile(126, 1, WINDOW, SCALE);
+        if fidelity == EngineFidelity::Win95 {
+            // Mode 2 keeps `scroll.x - center.x` within ±2000; both tiles
+            // project past it, so both clamp to the same scroll.
+            assert_eq!(state.camera, corner);
+            state.center_view_on_tile(64, 64, WINDOW, SCALE);
+            let mut free = fixture(EditTool::Center, AppMode::CityView, fidelity);
+            free.zoom = 1.0;
+            free.center_tile_at_viewport(64, 64, WINDOW, SCALE);
+            assert_eq!(state.camera, free.camera, "in-bounds centring is unchanged");
+        } else {
+            assert_ne!(state.camera, corner);
+        }
+    }
+}
+
+#[test]
 fn win95_right_click_shortcut_menu_centers_queries_and_bulldozes() {
     use crate::app::shortcut_menu::MapShortcutItem;
     let item_point = |state: &ViewerState, item: MapShortcutItem| {
@@ -1072,13 +1095,24 @@ fn win95_right_click_shortcut_menu_centers_queries_and_bulldozes() {
     expected.camera = state.camera;
     expected.zoom = state.zoom;
     let target = tile_screen(&state, (40, 30));
-    expected.center_view_on_tile(40, 30, WINDOW, SCALE);
+    expected.pe_center_view_on_point(target, WINDOW, SCALE);
     assert!(state.open_map_shortcut_menu(target, WINDOW, SCALE));
     let point = item_point(&state, MapShortcutItem::CenterMap);
     state.click_map_shortcut_menu(point, WINDOW, SCALE);
     assert_eq!(
         state.camera, expected.camera,
         "no helicopter check or sound"
+    );
+    // `0x412960` moves the clicked pixel itself to the centre.
+    let center = view_navigation::viewport_center(WINDOW);
+    assert_eq!(state.tile_at_screen(center, WINDOW, SCALE), Some((40, 30)));
+    let mut shifted = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    shifted.camera = expected.camera;
+    shifted.zoom = expected.zoom;
+    shifted.center_view_on_tile(40, 30, WINDOW, SCALE);
+    assert_ne!(
+        state.camera, shifted.camera,
+        "the shortcut does not snap to the tile point"
     );
 
     assert!(state.open_map_shortcut_menu(target, WINDOW, SCALE));

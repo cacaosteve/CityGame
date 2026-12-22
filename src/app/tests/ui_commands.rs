@@ -3049,6 +3049,94 @@ fn query_tile_status_line_shows_microsim_stats() {
 }
 
 #[test]
+fn win95_query_general_rows_follow_the_native_paint_layout() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_misc_u32_at(0x0e40, 4);
+    for (x, y) in [
+        (10, 10),
+        (12, 10),
+        (14, 10),
+        (30, 30),
+        (40, 40),
+        (50, 50),
+        (60, 60),
+    ] {
+        city.set_altitude(x, y, 6, 0);
+    }
+    let rows = |city: &City, x, y| pe_query_general_rows(city, x, y, pe_power_recalc_seed(city));
+    let value = |rows: &[(String, String)], label: &str| {
+        rows.iter()
+            .find(|(k, _)| k == label)
+            .map(|(_, v)| v.clone())
+    };
+
+    city.set_zone(10, 10, 1);
+    let zoned = rows(&city, 10, 10);
+    assert_eq!(zoned.len(), 8, "{zoned:?}");
+    assert_eq!(zoned[0], ("Zoned".to_string(), "Residential".to_string()));
+    assert_eq!(zoned[1], (String::new(), "low-density".to_string()));
+    assert_eq!(value(&zoned, "Altitude").as_deref(), Some("250 feet"));
+    assert_eq!(value(&zoned, "Land Value").as_deref(), Some("1,000 acre"));
+    assert_eq!(
+        value(&zoned, "Powered"),
+        None,
+        "building < 0x0d skips Powered"
+    );
+
+    city.set_zone(12, 10, 7);
+    city.set_building(12, 10, 0x0e);
+    assert_eq!(
+        value(&rows(&city, 12, 10), "Powered"),
+        None,
+        "military skips Powered"
+    );
+
+    city.set_terrain(14, 10, 1);
+    assert_eq!(
+        value(&rows(&city, 14, 10), "Altitude").as_deref(),
+        Some("300 feet")
+    );
+
+    city.set_building(30, 30, 0x1d);
+    city.set_traffic_density(29, 30, 40);
+    city.set_traffic_density(30, 29, 20);
+    city.set_traffic_density(31, 30, 60);
+    let road = rows(&city, 30, 30);
+    assert_eq!(
+        road[0],
+        ("Traffic".to_string(), "22 cars/minute".to_string())
+    );
+    assert_eq!(road[1], (String::new(), String::new()));
+    city.set_building(30, 30, 0x61);
+    assert_eq!(rows(&city, 30, 30)[0].1, "45 cars/minute");
+
+    city.set_altitude(20, 20, 2, 4);
+    city.set_building(20, 20, 0x0e);
+    let deep = rows(&city, 20, 20);
+    assert_eq!(value(&deep, "Altitude").as_deref(), Some("150 feet deep"));
+    assert_eq!(value(&deep, "Land Value"), None);
+    assert_eq!(value(&deep, "Powered"), None);
+    assert_eq!(deep.len(), 8);
+
+    city.set_building(40, 40, 0xdc);
+    assert_eq!(
+        value(&rows(&city, 40, 40), "Watered").as_deref(),
+        Some("0 Gallons per Month"),
+        "unpowered pump pumps nothing"
+    );
+    city.set_building(50, 50, 0xeb);
+    assert_eq!(
+        value(&rows(&city, 50, 50), "Watered").as_deref(),
+        Some("0 Stored Gallons")
+    );
+    city.set_building(60, 60, 0x0e);
+    assert_eq!(
+        value(&rows(&city, 60, 60), "Watered").as_deref(),
+        Some("No")
+    );
+}
+
+#[test]
 fn query_dialog_shows_general_and_microsim_fields() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(500_000);
@@ -3074,21 +3162,19 @@ fn query_dialog_shows_general_and_microsim_fields() {
         pe_power_recalc_seed(&state.city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
+    assert_eq!(general.len(), 8, "{general:?}");
     let general_map: std::collections::HashMap<_, _> = general.into_iter().collect();
-    assert_eq!(
-        general_map.get("Location").map(String::as_str),
-        Some("(20,20)")
-    );
+    assert!(!general_map.contains_key("Location"), "{general_map:?}");
     assert!(
         general_map
             .get("Altitude")
-            .is_some_and(|v| v.contains("feet")),
+            .is_some_and(|v| v.ends_with(" feet")),
         "{general_map:?}"
     );
     assert!(
         general_map
             .get("Land Value")
-            .is_some_and(|v| v.contains(",000/acre")),
+            .is_some_and(|v| v.ends_with(",000 acre")),
         "{general_map:?}"
     );
     assert_eq!(general_map.get("Crime").map(String::as_str), Some("Medium"));
@@ -3096,7 +3182,8 @@ fn query_dialog_shows_general_and_microsim_fields() {
         general_map.get("Pollution").map(String::as_str),
         Some("Low")
     );
-    assert_eq!(general_map.get("Traffic").map(String::as_str), Some("High"));
+    assert!(!general_map.contains_key("Traffic"), "{general_map:?}");
+    assert!(general_map.contains_key("Powered"), "{general_map:?}");
 
     let specific_map: std::collections::HashMap<_, _> = specific.into_iter().collect();
     assert_eq!(
@@ -7549,7 +7636,7 @@ fn query_tile_power_status_uses_process_crt_seed_not_city_name() {
     );
     let power = general
         .iter()
-        .find(|(k, _)| k == "Power")
+        .find(|(k, _)| k == "Powered")
         .map(|(_, v)| v.as_str());
     assert_eq!(
         power,

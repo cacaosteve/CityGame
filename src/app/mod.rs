@@ -363,7 +363,7 @@ use dialogs::{
     population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,
     power_plant_cancel_rect, power_plant_card_rect, power_plant_dialog_rect, power_plant_info_rect,
-    query_dialog_row_groups, road_bridge_choice_rect,
+    pe_query_general_rows, query_dialog_row_groups, road_bridge_choice_rect,
 };
 use disaster_actors::*;
 use disaster_model::*;

@@ -430,6 +430,174 @@ pub(super) fn query_dialog_row_groups(
     fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> (Vec<(String, String)>, Vec<(String, String)>) {
     let _ = prefer_underground;
+    let general = if fidelity.uses_win95() {
+        pe_query_general_rows(city, x, y, entry_seed)
+    } else {
+        legacy_query_general_rows(city, x, y, entry_seed)
+    };
+
+    let mut specific = Vec::new();
+    if let Some(record) = city
+        .text_overlay_at(x, y)
+        .filter(|text| (MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(text))
+        .and_then(|text| city.microsim_at(usize::from(text - MIN_SIM_TEXT_ENTRIES)))
+        .filter(|record| record.tile_id != 0)
+    {
+        for line in microsim_query_lines(city, record, fidelity) {
+            specific.push(match line.split_once(" : ") {
+                Some((label, value)) => (label.to_string(), value.to_string()),
+                None => (line, String::new()),
+            });
+        }
+    } else if let Some(extra) = transit_query_extra(city, city.building_at(x, y), passengers) {
+        for part in extra.split("  ").filter(|part| !part.is_empty()) {
+            specific.push(query_dialog_field_pair(part));
+        }
+    }
+    (general, specific)
+}
+
+/// Win95 QueryGeneral paint (`0x428180`): eight fixed text lines; skipped lines stay blank.
+/// The `X= Y=` line is only drawn while Alt is held (`0x42b480`), so it is omitted here.
+pub(super) fn pe_query_general_rows(
+    city: &City,
+    x: usize,
+    y: usize,
+    entry_seed: u32,
+) -> Vec<(String, String)> {
+    let blank = || (String::new(), String::new());
+    let building = city.building_at(x, y);
+    let zone = city.zone_at(x, y).map_or(0, |zone| zone.raw_bits() & 0xf);
+    let mut rows = Vec::with_capacity(8);
+
+    if zone != 0 {
+        let name = match zone {
+            1 | 2 => "Residential",
+            3 | 4 => "Commercial",
+            5 | 6 => "Industrial",
+            7 => "Military",
+            8 => "Airport",
+            _ => "Seaport",
+        };
+        let density = match zone {
+            1 | 3 | 5 => "low-density",
+            2 | 4 | 6 => "high-density",
+            _ => "",
+        };
+        rows.push(("Zoned".to_string(), name.to_string()));
+        rows.push((String::new(), density.to_string()));
+    } else if matches!(building, 0x1d..=0x2b | 0x3f..=0x46 | 0x49..=0x5b | 0x5d..=0x6b) {
+        let traffic = |tx: Option<usize>, ty: Option<usize>| match (tx, ty) {
+            (Some(tx), Some(ty)) => i32::from(city.traffic_density_at(tx, ty).unwrap_or(0)),
+            _ => 0,
+        };
+        let mut cars = traffic(x.checked_sub(1), Some(y))
+            + traffic(Some(x), y.checked_sub(1))
+            + traffic(Some(x + 1), Some(y))
+            + traffic(Some(x), Some(y + 1));
+        if matches!(building, 0x49..=0x50 | 0x61..=0x6b) {
+            cars *= 2;
+        }
+        rows.push((
+            "Traffic".to_string(),
+            format!("{} cars/minute", cars / 4 / 2),
+        ));
+        rows.push(blank());
+    } else {
+        rows.push(blank());
+        rows.push(blank());
+    }
+
+    let height = i32::from(city.altitude_at(x, y) & 0x1f);
+    let water_level = city.misc_water_table_level().unwrap_or(0) as u8 as i32;
+    let terrain = city.terrain_at(x, y);
+    let (feet, deep, under_water) = if height >= water_level {
+        let feet = (height - water_level) * 100;
+        match terrain {
+            0 => (feet + 50, false, false),
+            1..=0x0f => (feet + 100, false, false),
+            _ => (feet + 50, false, true),
+        }
+    } else {
+        ((water_level - height) * 100 - 50, true, true)
+    };
+    let unit = if deep { "feet deep" } else { "feet" };
+    rows.push(("Altitude".to_string(), format!("{feet} {unit}")));
+
+    if under_water {
+        rows.push(blank());
+    } else {
+        let land = u32::from(city.land_value_at(x, y).unwrap_or(0)) + 1;
+        rows.push(("Land Value".to_string(), format!("{land},000 acre")));
+    }
+    let crime = city.crime_density_at(x, y).unwrap_or(0);
+    rows.push(("Crime".to_string(), query_metric_band(crime).to_string()));
+    let pollution = city.pollution_density_at(x, y).unwrap_or(0);
+    rows.push((
+        "Pollution".to_string(),
+        query_metric_band(pollution).to_string(),
+    ));
+
+    if building < 0x0d || zone == 7 || under_water {
+        rows.push(blank());
+        rows.push(blank());
+        return rows;
+    }
+    let powered = query_service_yes_no(tile_power_status_text_with_entry_seed(
+        city, x, y, entry_seed,
+    )) == "Yes";
+    rows.push((
+        "Powered".to_string(),
+        if powered { "Yes" } else { "No" }.to_string(),
+    ));
+    let watered = match building {
+        0xdc => {
+            let mut output = 0;
+            if powered {
+                output = water_level * 5 + i32::from(city.pe_b_weather_humid >> 1);
+                for ny in y.saturating_sub(1)..=(y + 1).min(CITY_HEIGHT - 1) {
+                    for nx in x.saturating_sub(1)..=(x + 1).min(CITY_WIDTH - 1) {
+                        if city
+                            .tile_bits_at(nx, ny)
+                            .is_some_and(|bits| bits.raw_bits() & 5 == 4)
+                        {
+                            output += 10;
+                        }
+                    }
+                }
+            }
+            format!("{} Gallons per Month", output * 720)
+        }
+        0xeb => {
+            let water = water_service_maps_with_entry_seed(city, entry_seed);
+            let stored = pe_destroy_building_footprint(city, x, y)
+                .into_iter()
+                .filter(|&(tx, ty)| {
+                    query_service_yes_no(water.status_text_at(city, tx, ty)) == "Yes"
+                })
+                .count();
+            format!("{} Stored Gallons", stored * 10_000)
+        }
+        _ => {
+            let status = tile_water_status_text_with_entry_seed(city, x, y, entry_seed);
+            if query_service_yes_no(status) == "Yes" {
+                "Yes"
+            } else {
+                "No"
+            }
+            .to_string()
+        }
+    };
+    rows.push(("Watered".to_string(), watered));
+    rows
+}
+
+fn legacy_query_general_rows(
+    city: &City,
+    x: usize,
+    y: usize,
+    entry_seed: u32,
+) -> Vec<(String, String)> {
     let land = city.land_value_at(x, y).unwrap_or(0);
     let crime = city.crime_density_at(x, y).unwrap_or(0);
     let pollution = city.pollution_density_at(x, y).unwrap_or(0);
@@ -449,7 +617,7 @@ pub(super) fn query_dialog_row_groups(
         format!("{feet} feet")
     };
 
-    let general = vec![
+    vec![
         ("Location".to_string(), format!("({x},{y})")),
         ("Altitude".to_string(), altitude_value),
         (
@@ -479,27 +647,7 @@ pub(super) fn query_dialog_row_groups(
             ))
             .to_string(),
         ),
-    ];
-
-    let mut specific = Vec::new();
-    if let Some(record) = city
-        .text_overlay_at(x, y)
-        .filter(|text| (MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(text))
-        .and_then(|text| city.microsim_at(usize::from(text - MIN_SIM_TEXT_ENTRIES)))
-        .filter(|record| record.tile_id != 0)
-    {
-        for line in microsim_query_lines(city, record, fidelity) {
-            specific.push(match line.split_once(" : ") {
-                Some((label, value)) => (label.to_string(), value.to_string()),
-                None => (line, String::new()),
-            });
-        }
-    } else if let Some(extra) = transit_query_extra(city, city.building_at(x, y), passengers) {
-        for part in extra.split("  ").filter(|part| !part.is_empty()) {
-            specific.push(query_dialog_field_pair(part));
-        }
-    }
-    (general, specific)
+    ]
 }
 
 pub(super) fn population_panel_transit_rows(

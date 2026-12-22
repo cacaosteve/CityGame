@@ -138,6 +138,7 @@ pub(super) enum AppCommand {
     OpenCityInfo(CityInfoDialog),
     OpenMacPaper(u8),
     PeDebug(u8),
+    OpenPeAbout,
     SetSpeed(GameSpeed),
     SetTool(EditTool),
     RotateView(i32),
@@ -285,6 +286,7 @@ pub(super) fn app_command_for_menu_command(command: i32) -> Option<AppCommand> {
         }
         80 => AppCommand::OpenCityInfo(CityInfoDialog::Help),
         81 => AppCommand::ToggleBalloonHelp,
+        menu_model::CMD_PE_ABOUT => AppCommand::OpenPeAbout,
         90 => AppCommand::OpenImportOriginalAssetsDialog,
         91 => AppCommand::OpenOriginalAssetsDialog,
         92 => AppCommand::OpenReplacementAssetsDialog,

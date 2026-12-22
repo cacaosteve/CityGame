@@ -521,6 +521,13 @@ pub fn run() -> Result<()> {
                 state.mac_loop_scheduler.january_budget_review_pending;
             let mac_fiscal_notice_was_pending = state.mac_loop_scheduler.fiscal_notice.is_some();
             state.advance_pe_joke_dialog(elapsed);
+            state.advance_pe_about_dialog(
+                elapsed,
+                renderer.size().0,
+                city_music
+                    .as_ref()
+                    .is_some_and(crate::title_music::CityMusic::song_active),
+            );
             let clock_advance = if input.holds_pe_idle_for_common_dialog() {
                 state.advance_pe_common_dialog_timers(elapsed);
                 GameClockAdvance::default()

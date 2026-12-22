@@ -91,6 +91,20 @@ mod tests {
         assert_eq!((frame.w, frame.h), (371, 331));
         assert!(frame.y + frame.h <= image.height());
         assert_eq!(*image.get_pixel(frame.x + 370, frame.y + 330), ink);
+        assert!(atlas.frame_by_id(WIN95_ABOUT_PICTURE_ID).is_none());
+
+        let about = Rgba([78, 90, 12, 255]);
+        RgbaImage::from_pixel(480, 299, about)
+            .save(root.join("bitmaps_png/ABOUT.png"))
+            .unwrap();
+        let atlas = load_newspaper_pictures(&[root.clone()]).unwrap().unwrap();
+        let image = atlas.load_rgba().unwrap();
+        let frame = atlas.frame_by_id(WIN95_ABOUT_PICTURE_ID).unwrap();
+        assert_eq!((frame.w, frame.h), (480, 299));
+        assert!(frame.y + frame.h <= image.height());
+        assert_eq!(*image.get_pixel(frame.x + 479, frame.y + 298), about);
+        let joke = atlas.frame_by_id(WIN95_JOKE_PICTURE_ID).unwrap();
+        assert_eq!(*image.get_pixel(joke.x + 370, joke.y + 330), ink);
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -49,6 +49,7 @@ impl ViewerState {
         self.pe_newspaper_paint = None;
         self.pe_newspaper_article = None;
         self.pe_joke_dialog = None;
+        self.pe_about.dialog = None;
         self.pe_newspaper_paint_attempted = false;
         self.sync_pe_city_info_modal_state();
     }

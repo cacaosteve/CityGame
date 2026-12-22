@@ -54,6 +54,15 @@ impl ViewerState {
             }
         });
         self.pe_registered_mayor_name = profile.win95_mayor_name().to_owned();
+        self.pe_about.credits = profile.win95_text_data_paths().and_then(|(data, index)| {
+            match crate::win95_text::load_pe_about_credits(&data, &index) {
+                Ok(lines) => Some(std::sync::Arc::new(lines)),
+                Err(error) => {
+                    log::warn!("could not load Win95 About credits: {error:#}");
+                    None
+                }
+            }
+        });
         self.pe_new_city_reserved_labels = profile.win95_new_city_labels_path().and_then(|path| {
             let labels = std::fs::read(&path)
                 .map_err(anyhow::Error::from)

@@ -599,7 +599,12 @@ fn copy_catalog(source: &Path, output: &Path) -> Result<()> {
     }
     // Keep each archive member independently. A partial original installation
     // is observably different depending on which of the two opens fails first.
-    for name in ["DATA_USA.DAT", "DATA_USA.IDX"] {
+    for name in [
+        "DATA_USA.DAT",
+        "DATA_USA.IDX",
+        "TEXT_USA.DAT",
+        "TEXT_USA.IDX",
+    ] {
         if let Some(source) = find_case_insensitive(source, &["DATA", name]).filter(|p| p.is_file())
         {
             let destination = output.join("catalog/data");
@@ -918,14 +923,18 @@ mod tests {
             fs::create_dir_all(source.join("Data")).unwrap();
             if dat {
                 fs::write(source.join("Data/data_usa.dat"), b"dat").unwrap();
+                fs::write(source.join("Data/text_usa.dat"), b"text dat").unwrap();
             }
             if idx {
                 fs::write(source.join("Data/data_usa.idx"), b"idx").unwrap();
+                fs::write(source.join("Data/text_usa.idx"), b"text idx").unwrap();
             }
             copy_catalog(&source, &output).unwrap();
             for (name, present, expected) in [
                 ("DATA_USA.DAT", dat, &b"dat"[..]),
                 ("DATA_USA.IDX", idx, &b"idx"[..]),
+                ("TEXT_USA.DAT", dat, &b"text dat"[..]),
+                ("TEXT_USA.IDX", idx, &b"text idx"[..]),
             ] {
                 let path = output.join("catalog/data").join(name);
                 assert_eq!(path.is_file(), present, "{name}");

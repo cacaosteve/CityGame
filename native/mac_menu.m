@@ -93,7 +93,8 @@ enum {
     SC2KCommandOpenCourier = 71,
     SC2KCommandOpenExtra = 72,
     SC2KCommandOpenHelp = 80,
-    SC2KCommandToggleBalloonHelp = 81
+    SC2KCommandToggleBalloonHelp = 81,
+    SC2KCommandPeAbout = 82
 };
 
 @interface SC2KMenuTarget : NSObject <NSApplicationDelegate>
@@ -214,6 +215,7 @@ enum {
 - (void)peDebugCommand:(NSMenuItem *)sender { [self sendCommand:150 + sender.tag]; }
 - (void)openExtra:(id)sender { [self sendCommand:SC2KCommandOpenExtra]; }
 - (void)openHelp:(id)sender { [self sendCommand:SC2KCommandOpenHelp]; }
+- (void)peAbout:(id)sender { [self sendCommand:SC2KCommandPeAbout]; }
 - (void)toggleBalloonHelp:(id)sender { [self sendCommand:SC2KCommandToggleBalloonHelp]; }
 
 @end
@@ -513,6 +515,10 @@ void sc2000_install_menu(SC2KMenuCallback callback, SC2KDocumentOpenCallback doc
         [helpMenu addItem:gBalloonHelpItem];
         [helpMenu addItem:[NSMenuItem separatorItem]];
         [helpMenu addItem:SC2KMenuItem(@"Scenario Progress", @selector(openScenarioProgressWindow:), @"", 0)];
+        if (win95Fidelity) {
+            [helpMenu addItem:[NSMenuItem separatorItem]];
+            [helpMenu addItem:SC2KMenuItem(@"About SimCity 2000...", @selector(peAbout:), @"", 0)];
+        }
         helpRoot.submenu = helpMenu;
         [mainMenu addItem:helpRoot];
 

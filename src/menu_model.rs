@@ -72,6 +72,8 @@ pub const CMD_OPEN_COURIER: i32 = 71;
 pub const CMD_TOGGLE_NEWSPAPER_EXTRA: i32 = 72;
 pub const CMD_OPEN_HELP: i32 = 80;
 pub const CMD_TOGGLE_BALLOON_HELP: i32 = 81;
+/// Win95 `ID_APP_ABOUT` (`0xe140`), the last Help row of MENU 2 and MENU 3.
+pub const CMD_PE_ABOUT: i32 = 82;
 pub const CMD_IMPORT_ORIGINAL_ASSETS: i32 = 90;
 pub const CMD_CHOOSE_ORIGINAL_ASSETS: i32 = 91;
 pub const CMD_CHOOSE_REPLACEMENT_ASSETS: i32 = 92;
@@ -151,6 +153,19 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
                 checkable: false,
             },
         ];
+    }
+    if menu.title == "Help" && !checks.mac_fidelity {
+        let mut items = menu.items.to_vec();
+        items.extend([
+            MenuEntry::Separator,
+            MenuEntry::Command {
+                id: CMD_PE_ABOUT,
+                label: "About SimCity 2000...",
+                accel: None,
+                checkable: false,
+            },
+        ]);
+        return items;
     }
     if menu.title != "Newspaper" || !checks.mac_newspaper {
         return menu.items.to_vec();

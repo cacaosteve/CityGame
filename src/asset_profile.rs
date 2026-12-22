@@ -680,6 +680,19 @@ impl AssetProfile {
             })
     }
 
+    pub(crate) fn win95_text_data_paths(&self) -> Option<(PathBuf, PathBuf)> {
+        self.ordered_sources(OriginalMedia::Graphics)
+            .into_iter()
+            .map(|root| {
+                let directory = root.join("catalog/data");
+                (
+                    directory.join("TEXT_USA.DAT"),
+                    directory.join("TEXT_USA.IDX"),
+                )
+            })
+            .find(|(data, index)| data.is_file() && index.is_file())
+    }
+
     pub(crate) fn win95_new_city_labels_path(&self) -> Option<PathBuf> {
         self.ordered_sources(OriginalMedia::Graphics)
             .into_iter()

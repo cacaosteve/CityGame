@@ -905,12 +905,18 @@ fn handle_keyboard_event(
         }
         return;
     }
-    if state.pe_joke_dialog.is_some() {
+    if state.pe_joke_dialog.is_some() || state.pe_about.dialog.is_some() {
         match event {
             Event::KeyDown {
                 keycode: Some(Keycode::Escape | Keycode::Return | Keycode::KpEnter),
                 ..
-            } => state.close_pe_joke_dialog(),
+            } => {
+                if state.pe_joke_dialog.is_some() {
+                    state.close_pe_joke_dialog();
+                } else {
+                    state.close_pe_about_dialog();
+                }
+            }
             Event::KeyUp {
                 keycode: Some(Keycode::LShift | Keycode::RShift),
                 ..

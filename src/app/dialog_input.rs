@@ -14,7 +14,9 @@ pub(super) fn handle_modal_pointer_down(
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) -> bool {
-    if state.pe_joke_dialog_pointer_down(screen, window_size) {
+    if state.pe_joke_dialog_pointer_down(screen, window_size)
+        || state.pe_about_dialog_pointer_down(screen, window_size)
+    {
         return true;
     }
     if state.win95_new_city_setup.is_some() {

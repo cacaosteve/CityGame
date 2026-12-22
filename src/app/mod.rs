@@ -183,6 +183,7 @@ pub(super) fn mac_rci_candidate_finalizer_probe(
     }
     Ok(finalized)
 }
+mod about_dialog;
 mod bond_prompts;
 mod joke_dialog;
 mod pe_cheats;
@@ -1034,6 +1035,7 @@ struct ViewerState {
     pe_newspaper_paint_attempted: bool,
     pe_newspaper_article: Option<newspaper_state::PePaperArticle>,
     pe_joke_dialog: Option<joke_dialog::PeJokeDialog>,
+    pe_about: about_dialog::PeAboutState,
     mac_newspaper: newspaper_state::MacPaperRuntime,
     mac_system_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
     /// QuickDraw process `_Random` stream. Starts at InitGraf's seed; each

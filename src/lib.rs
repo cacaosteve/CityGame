@@ -67,6 +67,7 @@ mod win95_overlay;
 mod win95_overlay_sim;
 mod win95_random;
 mod win95_resources;
+mod win95_text;
 mod win95_tile_draw;
 mod win95_traffic_placement;
 

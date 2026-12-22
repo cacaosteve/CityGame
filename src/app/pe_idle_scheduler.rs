@@ -189,6 +189,7 @@ impl ViewerState {
     pub(super) fn pe_dialog_owns_input(&self) -> bool {
         self.pe_modal_active()
             || self.pe_joke_dialog.is_some()
+            || self.pe_about.dialog.is_some()
             || (self.engine_fidelity.uses_win95()
                 && self.city_info_dialog == Some(CityInfoDialog::FiscalCrisis))
     }
@@ -218,6 +219,7 @@ impl ViewerState {
             return;
         }
         let admitted = self.pe_idle_scheduler.external_modal
+            || self.pe_about.dialog.is_some()
             || matches!(
                 self.city_info_dialog,
                 Some(CityInfoDialog::Budget | CityInfoDialog::Newspaper(_))

@@ -252,3 +252,83 @@ fn win95_priscilla_inserts_debug_menu_223_and_runs_its_handlers() {
     mac.menu_checks.mac_fidelity = true;
     assert!(!mac.menu_checks.menu_visible(PE_DEBUG_MENU_TITLE));
 }
+
+#[test]
+fn win95_about_dialog_0x64_pauses_scrolls_credits_and_replays_its_cue() {
+    use crate::app::about_dialog::{PE_ABOUT_MUSIC, PE_ABOUT_TIMER, pe_about_ok_rect};
+    use crate::menu_model::{CMD_PE_ABOUT, MenuEntry, menus, visible_items};
+    let help = menus().iter().find(|menu| menu.title == "Help").unwrap();
+    let has_about = |checks| {
+        visible_items(help, checks).iter().any(|item| {
+            matches!(
+                item,
+                MenuEntry::Command {
+                    id: CMD_PE_ABOUT,
+                    ..
+                }
+            )
+        })
+    };
+    assert!(has_about(crate::menu_model::MenuCheckState::default()));
+    assert!(!has_about(crate::menu_model::MenuCheckState {
+        mac_fidelity: true,
+        ..Default::default()
+    }));
+    assert!(matches!(
+        crate::app::command_bus::app_command_for_menu_command(CMD_PE_ABOUT),
+        Some(AppCommand::OpenPeAbout)
+    ));
+
+    let mut state = win95_city();
+    state.city.set_label(0, "Ada");
+    state.traffic.set_speed(GameSpeed::Cheetah);
+    state.pe_about.credits = Some(std::sync::Arc::new(vec!["a".into(); 15]));
+    state.open_pe_about_dialog();
+    assert!(state.pe_about.dialog.is_some());
+    assert!(state.pe_dialog_owns_input());
+    assert_eq!(state.traffic.speed(), GameSpeed::Paused);
+    assert_eq!(state.pending_newspaper_music.take(), Some(PE_ABOUT_MUSIC));
+
+    // 15 * 14 = 210: rows 0..=19 scroll, then 191 + 19 >= 210 wraps to 0.
+    let scroll = |state: &ViewerState| state.pe_about.dialog.unwrap().scroll;
+    state.advance_pe_about_dialog(PE_ABOUT_TIMER - Duration::from_millis(1), 800, true);
+    assert_eq!(scroll(&state), 0);
+    state.advance_pe_about_dialog(Duration::from_millis(1), 800, true);
+    assert_eq!(scroll(&state), 1);
+    // A late WM_TIMER is coalesced: one pixel, not three.
+    state.advance_pe_about_dialog(PE_ABOUT_TIMER * 3, 800, true);
+    assert_eq!(scroll(&state), 2);
+    for _ in 2..19 {
+        state.advance_pe_about_dialog(PE_ABOUT_TIMER, 800, true);
+    }
+    assert_eq!(scroll(&state), 19);
+    state.advance_pe_about_dialog(PE_ABOUT_TIMER, 800, true);
+    assert_eq!(scroll(&state), 0);
+    // Above 800 px the 16 px font makes the text 240 px tall.
+    for _ in 0..30 {
+        state.advance_pe_about_dialog(PE_ABOUT_TIMER, 1024, true);
+    }
+    assert_eq!(scroll(&state), 30);
+
+    // `[0x4e60c8]` replays the cue after more than 100 silent ticks.
+    for _ in 0..100 {
+        state.advance_pe_about_dialog(PE_ABOUT_TIMER, 800, false);
+    }
+    assert_eq!(state.pending_newspaper_music, None);
+    state.advance_pe_about_dialog(PE_ABOUT_TIMER, 800, false);
+    assert_eq!(state.pending_newspaper_music.take(), Some(PE_ABOUT_MUSIC));
+    assert_eq!(state.pe_about.silent_ticks, 0);
+
+    let window = (1024, 768);
+    assert!(state.pe_about_dialog_pointer_down(Vec2::new(2.0, 2.0), window));
+    assert!(state.pe_about.dialog.is_some());
+    let ok = pe_about_ok_rect(window);
+    assert!(state.pe_about_dialog_pointer_down(Vec2::new(ok.x + 2.0, ok.y + 2.0), window));
+    assert!(state.pe_about.dialog.is_none());
+    assert_eq!(state.traffic.speed(), GameSpeed::Cheetah);
+    assert!(!state.pe_dialog_owns_input());
+
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_pe_about_dialog();
+    assert!(state.pe_about.dialog.is_none());
+}

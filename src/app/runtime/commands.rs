@@ -870,6 +870,7 @@ pub(super) fn drain_commands(
             | AppCommand::OpenCityInfo(_)
             | AppCommand::OpenMacPaper(_)
             | AppCommand::PeDebug(_)
+            | AppCommand::OpenPeAbout
             | AppCommand::SetSpeed(_)
             | AppCommand::SetTool(_)
             | AppCommand::ReturnToTitle

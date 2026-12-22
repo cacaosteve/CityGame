@@ -1303,7 +1303,11 @@ fn native_help_menu_command_opens_the_help_dialog() {
         app_command_for_menu_command(81),
         Some(AppCommand::ToggleBalloonHelp)
     );
-    assert_eq!(app_command_for_menu_command(82), None);
+    assert_eq!(
+        app_command_for_menu_command(82),
+        Some(AppCommand::OpenPeAbout)
+    );
+    assert_eq!(app_command_for_menu_command(83), None);
 }
 
 #[test]

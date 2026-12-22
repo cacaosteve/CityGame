@@ -21,6 +21,7 @@ pub(super) struct InputState {
     pub(super) paint_tile: Option<(usize, usize)>,
     pub(super) shift_down: bool,
     pub(super) ctrl_down: bool,
+    pub(super) option_down: bool,
     /// Right press that may still become the Win95 shortcut menu (no pan yet).
     pub(super) right_press: Option<Vec2>,
     pub(super) mouse_pos: Vec2,
@@ -45,6 +46,7 @@ impl InputState {
             paint_tile: None,
             shift_down: false,
             ctrl_down: false,
+            option_down: false,
             right_press: None,
             mouse_pos: Vec2::ZERO,
             mac_budget_review_pointer_down: None,
@@ -925,6 +927,10 @@ fn handle_keyboard_event(
                 keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
                 ..
             } => input.ctrl_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::LAlt | Keycode::RAlt),
+                ..
+            } => input.option_down = false,
             _ => {}
         }
         return;
@@ -955,6 +961,10 @@ fn handle_keyboard_event(
                 keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
                 ..
             } => input.ctrl_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::LAlt | Keycode::RAlt),
+                ..
+            } => input.option_down = false,
             _ => {}
         }
         return;
@@ -1009,6 +1019,14 @@ fn handle_keyboard_event(
             keycode: Some(Keycode::LCtrl | Keycode::RCtrl),
             ..
         } => input.ctrl_down = false,
+        Event::KeyDown {
+            keycode: Some(Keycode::LAlt | Keycode::RAlt),
+            ..
+        } => input.option_down = true,
+        Event::KeyUp {
+            keycode: Some(Keycode::LAlt | Keycode::RAlt),
+            ..
+        } => input.option_down = false,
         Event::KeyDown {
             keycode: Some(Keycode::Escape),
             ..
@@ -1605,6 +1623,7 @@ fn handle_mouse_event(
                 &mut input.paint_tile,
                 input.shift_down,
                 input.ctrl_down,
+                input.option_down,
                 video,
                 window,
                 sound.as_ref(),

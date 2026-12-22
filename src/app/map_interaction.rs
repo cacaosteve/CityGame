@@ -68,6 +68,7 @@ pub(super) fn apply_map_touch_action(
                 &mut next_tile,
                 shift_down,
                 false,
+                false,
                 video,
                 window,
                 sound,
@@ -122,10 +123,24 @@ pub(super) fn handle_map_left_pointer_down(
     paint_tile: &mut Option<(usize, usize)>,
     shift_down: bool,
     ctrl_down: bool,
+    option_down: bool,
     video: &sdl3::VideoSubsystem,
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
+    if begin_mac_option_center(
+        state,
+        screen,
+        window_size,
+        pixel_scale,
+        shift_down,
+        option_down,
+        |state, effect| apply_map_feedback(state, effect, video, window, sound),
+    ) {
+        *painting = false;
+        *paint_tile = None;
+        return;
+    }
     begin_map_pointer_interaction_with_modifiers(
         state,
         screen,
@@ -137,6 +152,83 @@ pub(super) fn handle_map_left_pointer_down(
         ctrl_down,
         |state, effect| apply_map_feedback(state, effect, video, window, sound),
     );
+}
+
+/// Mac map presses test Option before Shift (Shift wins) and replace the
+/// selected tool with the Option centring path. Returns whether it took the press.
+pub(super) fn begin_mac_option_center(
+    state: &mut ViewerState,
+    screen: Vec2,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+    shift_down: bool,
+    option_down: bool,
+    mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
+) -> bool {
+    if !option_down
+        || shift_down
+        || state.engine_fidelity.uses_win95()
+        || !matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
+    {
+        return false;
+    }
+    state.close_tool_menu();
+    state.end_mac_option_center();
+    if state.step_mac_option_center(screen, window_size, pixel_scale) {
+        feedback(
+            state,
+            MapInteractionFeedback::PlaySound(PlacementSound::CenterHelicopter),
+        );
+    }
+    true
+}
+
+/// One pass of the held Option loop (`_StillDown` in `FUN_00002cb2`):
+/// re-pick under the pointer, which keeps scrolling until the clamp holds it.
+pub(super) fn tick_mac_option_center(
+    state: &mut ViewerState,
+    held: bool,
+    screen: Vec2,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+    mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
+) -> bool {
+    if !state.mac_option_center_active() {
+        return false;
+    }
+    if !held {
+        state.end_mac_option_center();
+        return false;
+    }
+    let before = state.camera;
+    if state.step_mac_option_center(screen, window_size, pixel_scale) {
+        feedback(
+            state,
+            MapInteractionFeedback::PlaySound(PlacementSound::CenterHelicopter),
+        );
+    }
+    state.camera != before
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn tick_mac_option_center_with_feedback(
+    state: &mut ViewerState,
+    held: bool,
+    screen: Vec2,
+    window_size: (u32, u32),
+    pixel_scale: f32,
+    video: &sdl3::VideoSubsystem,
+    window: &sdl3::video::Window,
+    sound: Option<&crate::audio::SoundPlayer>,
+) -> bool {
+    tick_mac_option_center(
+        state,
+        held,
+        screen,
+        window_size,
+        pixel_scale,
+        |state, effect| apply_map_feedback(state, effect, video, window, sound),
+    )
 }
 
 /// The caller chooses whether painting starts fresh (touch) or is retained (mouse).

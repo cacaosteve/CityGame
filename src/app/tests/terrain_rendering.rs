@@ -15787,6 +15787,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         mac_music: title_flow::MacMusicSelector::default(),
         pe_process_game_rand,
         edit_map_height_hold: None,
+        mac_option_center_tile: None,
         pe_raise_xter_ui_byte: 0,
         pe_raise_ui_tool_id: 0,
         pe_raise_ui_tile_x: 0,

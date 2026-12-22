@@ -616,6 +616,107 @@ fn win95_editor_lower_cancel_keeps_native_press_sample_without_an_extra_worker()
 }
 
 #[test]
+fn mac_option_click_downs_a_helicopter_and_centres_instead_of_the_tool() {
+    use crate::app::map_interaction::{begin_mac_option_center, tick_mac_option_center};
+    use crate::win95_overlay::{
+        Win95OverlayRecord, XTHG_HELICOPTER, XTHG_PROXY_BASE, empty_overlay_table,
+    };
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    state.zoom = 1.0;
+    let mut table = empty_overlay_table();
+    table[3] = Win95OverlayRecord {
+        kind: XTHG_HELICOPTER,
+        state: 2,
+        tile_x: 24,
+        tile_y: 24,
+        ..Default::default()
+    };
+    state.city.set_traffic_overlays_for_test(table);
+    // Export 122 probes `fffffb44` at (x + 4, y + 4).
+    state.city.set_text_overlay(24, 24, XTHG_PROXY_BASE + 3);
+    let center = view_navigation::viewport_center(WINDOW);
+
+    let screen = tile_screen(&state, (20, 20));
+    let funds = state.city.city_funds();
+    let mut effects = Vec::new();
+    assert!(begin_mac_option_center(
+        &mut state,
+        screen,
+        WINDOW,
+        SCALE,
+        false,
+        true,
+        |_, effect| effects.push(effect),
+    ));
+    assert_eq!(
+        effects,
+        vec![MapInteractionFeedback::PlaySound(
+            PlacementSound::CenterHelicopter
+        )]
+    );
+    assert_eq!(state.city.traffic_overlays().unwrap()[3].state, 5);
+    let mut expected = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    expected.zoom = 1.0;
+    expected.center_tile_at_viewport(20, 20, WINDOW, SCALE);
+    assert_eq!(state.camera, expected.camera);
+    assert_eq!(state.city.city_funds(), funds, "the Road tool did not run");
+    assert!(!NetworkKind::Road.contains(state.city.building_at(20, 20)));
+
+    // A held press keeps re-picking under the stationary pointer, so the
+    // view walks toward it until the pick leaves the map (at mode 2 the
+    // vertical clamp lies past the bottom corner).
+    let mut moves = 0;
+    let pointer = Vec2::new(center.x, WINDOW.1 as f32 * 0.85);
+    for _ in 0..400 {
+        if !tick_mac_option_center(&mut state, true, pointer, WINDOW, SCALE, |_, _| {}) {
+            break;
+        }
+        moves += 1;
+    }
+    assert!((2..400).contains(&moves), "held Option keeps centring");
+    assert!(!state.mac_option_center_active(), "off-map ends the press");
+    state.mac_option_center_tile = Some((0, 0));
+    assert!(!tick_mac_option_center(
+        &mut state,
+        false,
+        pointer,
+        WINDOW,
+        SCALE,
+        |_, _| {}
+    ));
+    assert!(!state.mac_option_center_active(), "release ends the loop");
+
+    // Export 87 keeps `scroll.x - anchor.x` within ±2000 at mode 2, so both
+    // corner tiles clamp to the same view.
+    let option_center = |tile: (usize, usize)| {
+        let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+        state.zoom = 1.0;
+        state.center_tile_at_viewport(tile.0, tile.1, WINDOW, SCALE);
+        let screen = tile_screen(&state, tile);
+        assert!(begin_mac_option_center(
+            &mut state,
+            screen,
+            WINDOW,
+            SCALE,
+            false,
+            true,
+            |_, _| {}
+        ));
+        state.camera
+    };
+    assert_eq!(option_center((127, 0)), option_center((126, 1)));
+
+    let declined = |fidelity, shift, option| {
+        let mut state = fixture(EditTool::Road, AppMode::CityView, fidelity);
+        let screen = tile_screen(&state, (20, 20));
+        begin_mac_option_center(&mut state, screen, WINDOW, SCALE, shift, option, |_, _| {})
+    };
+    assert!(!declined(EngineFidelity::Mac68k, true, true), "Shift wins");
+    assert!(!declined(EngineFidelity::Mac68k, false, false));
+    assert!(!declined(EngineFidelity::Win95, false, true));
+}
+
+#[test]
 fn win95_center_tool_downs_a_helicopter_then_recenters_on_the_clicked_tile() {
     use crate::win95_overlay::{
         Win95OverlayRecord, XTHG_HELICOPTER, XTHG_PROXY_BASE, empty_overlay_table,

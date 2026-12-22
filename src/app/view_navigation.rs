@@ -266,8 +266,9 @@ fn pe_clamped_scroll(
 
 impl ViewerState {
     /// Win95 scroll step `0x411770` (scrollbars, CENTER tool, command 17 and
-    /// the Center Map shortcut).
-    pub(super) fn pe_scroll_view_by(
+    /// the Center Map shortcut). Mac CODE 5 export 87 applies the same bounds
+    /// about its view anchor, and the host offset maps identically to both.
+    pub(super) fn native_scroll_view_by(
         &mut self,
         delta: (i16, i16),
         window_size: (u32, u32),
@@ -307,7 +308,41 @@ impl ViewerState {
         let center = Vec2::new(center.x.trunc(), center.y.trunc());
         let point = center + (screen / display_scale - center) * (native_zoom / self.zoom);
         let delta = center - point.round();
-        self.pe_scroll_view_by((delta.x as i16, delta.y as i16), window_size, pixel_scale);
+        self.native_scroll_view_by((delta.x as i16, delta.y as i16), window_size, pixel_scale);
+    }
+
+    /// Mac Option-click: CODE 5 `FUN_00002cb2` slot 17 (city) and
+    /// `FUN_0000810e` case 9 (terrain) override the selected tool. While the
+    /// button is down, each newly picked tile is centred (exports 82 + 87);
+    /// city clicks first run export 122's helicopter check. Off-map ends the
+    /// press. Returns whether a helicopter was downed.
+    pub(super) fn step_mac_option_center(
+        &mut self,
+        screen: Vec2,
+        window_size: (u32, u32),
+        pixel_scale: f32,
+    ) -> bool {
+        let Some((x, y)) = self.tile_at_screen(screen, window_size, pixel_scale) else {
+            self.mac_option_center_tile = None;
+            return false;
+        };
+        if self.mac_option_center_tile == Some((x, y)) {
+            return false;
+        }
+        self.mac_option_center_tile = Some((x, y));
+        let downed =
+            self.mode == AppMode::CityView && self.city.pe_center_tool_downs_helicopter(x, y);
+        self.center_tile_at_viewport(x, y, window_size, pixel_scale);
+        self.native_scroll_view_by((0, 0), window_size, pixel_scale);
+        downed
+    }
+
+    pub(super) fn mac_option_center_active(&self) -> bool {
+        self.mac_option_center_tile.is_some()
+    }
+
+    pub(super) fn end_mac_option_center(&mut self) {
+        self.mac_option_center_tile = None;
     }
 
     /// Restore the Mac CODE 4 view target and discrete zoom from MISC.
@@ -577,7 +612,7 @@ impl ViewerState {
     ) {
         self.center_tile_at_viewport(x, y, window_size, pixel_scale);
         if self.engine_fidelity.uses_win95() {
-            self.pe_scroll_view_by((0, 0), window_size, pixel_scale);
+            self.native_scroll_view_by((0, 0), window_size, pixel_scale);
         }
     }
 

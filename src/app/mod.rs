@@ -1053,6 +1053,9 @@ struct ViewerState {
     pe_process_game_rand: Win95GameRand,
     /// Whether a held editor height tool has made any accepted edit.
     edit_map_height_hold: Option<bool>,
+    /// Last tile centred by a held Mac Option-click (`-0xc/-0xa(A6)` in
+    /// CODE 5 `FUN_00002cb2`); `None` once the press ends or leaves the map.
+    mac_option_center_tile: Option<(usize, usize)>,
     /// PE Raise tool-0 UI byte at `[0x4ca434]+5` from XTER≠0 (`0x442e8b`).
     pe_raise_xter_ui_byte: u8,
     /// PE Raise tool-0 UI tool-id at `[0x4ca434]+0` (`0x442e15` = 4).

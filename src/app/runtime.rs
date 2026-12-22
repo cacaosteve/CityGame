@@ -493,6 +493,19 @@ pub fn run() -> Result<()> {
                 state.refresh_status_line();
                 state.update_window_title(&video, window.id());
             }
+            if !input.lifecycle.is_suspended() && state.mac_option_center_active() {
+                let held = window.has_input_focus() && event_pump.mouse_state().left();
+                super::map_interaction::tick_mac_option_center_with_feedback(
+                    &mut state,
+                    held,
+                    input.mouse_pos,
+                    renderer.size(),
+                    pixel_scale(&window, renderer.size()),
+                    &video,
+                    &window,
+                    sound.as_ref(),
+                );
+            }
             cursors.set(state.cursor_kind(input.dragging));
             sync_sign_text_input(
                 &video,

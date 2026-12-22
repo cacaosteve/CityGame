@@ -17059,6 +17059,78 @@ fn mac_city_raise_marks_lower_neighbours_and_raises_them_first_like_8e58() {
 }
 
 #[test]
+fn mac_city_trees_run_fun_00003474_with_quickdraw_draws_and_bill_after_success() {
+    // Mac CODE 5 slot 1 state 0: funds test, `FUN_00003474`, then debit
+    // `A5-0x26d0[0]` ($3). The worker has no XTER gate and draws `_Random`,
+    // not the CRT.
+    let mut city = City::new_blank("/tmp/sc2000-mac-trees.sc2", "MacTrees").expect("blank");
+    city.set_city_funds(1_000);
+    city.set_terrain(20, 20, 0x2e);
+    city.set_building(21, 20, 12);
+    city.set_building(22, 20, 13);
+    city.set_building(23, 20, 5);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    let crt_before = state.pe_process_crt.seed();
+    let mut expected_rng = state.mac_process_rng;
+
+    // Vacant (0..=5) draws one `_Random` and becomes 6 + (draw & 1).
+    assert_eq!(state.place_tree_at_with_shift(20, 20, false), 1);
+    assert_eq!(
+        state.city.building_at(20, 20),
+        6 + (expected_rng.random_u16() & 1) as u8
+    );
+    // 11..=12 draws once and becomes 0xb + (draw & 1).
+    assert_eq!(state.place_tree_at_with_shift(21, 20, false), 1);
+    assert_eq!(
+        state.city.building_at(21, 20),
+        0xb + (expected_rng.random_u16() & 1) as u8
+    );
+    assert_eq!(state.city.city_funds(), 1_000 - 2 * 3);
+    // XBLD >= 13 refuses without Shift and costs nothing; XBLD 5 always refuses.
+    assert_eq!(state.place_tree_at_with_shift(22, 20, false), 0);
+    assert_eq!(state.place_tree_at_with_shift(23, 20, true), 0);
+    assert_eq!(state.city.city_funds(), 1_000 - 2 * 3);
+    // Shift reaches PlaceTile(0) before the XBLD range test.
+    assert_eq!(state.place_tree_at_with_shift(22, 20, true), 1);
+    assert_eq!(state.city.building_at(22, 20), 0);
+    assert_eq!(state.city.city_funds(), 1_000 - 3 * 3);
+    assert_eq!(state.pe_process_crt.seed(), crt_before);
+    assert_eq!(state.mac_process_rng.seed(), expected_rng.seed());
+}
+
+#[test]
+fn mac_city_water_runs_fun_000036ac_and_bills_100() {
+    // Mac CODE 5 slot 1 state 1: funds test, `FUN_000036ac` (export 136 repair,
+    // XZON low nibble cleared), debit `A5-0x26d0[1]` ($100) on success.
+    let mut city = City::new_blank("/tmp/sc2000-mac-water.sc2", "MacWater").expect("blank");
+    city.set_city_funds(1_000);
+    city.set_zone(30, 30, 0x1a);
+    let mut expected = city.clone();
+    assert!(terrain_generation::mac68k_edit_map_water(
+        &mut expected,
+        30,
+        30
+    ));
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+
+    assert_eq!(state.place_surface_water_at(30, 30), 1);
+    for (x, y) in [(29, 30), (30, 30), (31, 30), (30, 29), (30, 31)] {
+        assert_eq!(state.city.terrain_at(x, y), expected.terrain_at(x, y));
+        assert_eq!(state.city.altitude_at(x, y), expected.altitude_at(x, y));
+        assert_eq!(state.city.tile_bits_at(x, y), expected.tile_bits_at(x, y));
+    }
+    assert_eq!(state.city.zone_at(30, 30).unwrap().raw_bits(), 0x10);
+    assert_eq!(state.city.city_funds(), 900);
+    // The XBIT water bit now refuses a second press, and short funds refuse.
+    assert_eq!(state.place_surface_water_at(30, 30), 0);
+    state.city.set_city_funds(99);
+    assert_eq!(state.place_surface_water_at(40, 40), 0);
+    assert_eq!(state.city.city_funds(), 99);
+}
+
+#[test]
 fn win95_city_lower_runs_the_444440_dig_billed_per_lowered_tile() {
     // MENU 136 `0x8042` is Bulldozer sub-tool 3: `0x442ef0` calls
     // `0x444440(x, y, 1)`, which bills `0x4dc140[3]` for the tile and for each

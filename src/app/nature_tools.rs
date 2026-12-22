@@ -453,6 +453,19 @@ impl ViewerState {
             return 0;
         }
 
+        if self.engine_fidelity == EngineFidelity::Mac68k {
+            // Mac CODE 5 slot 1 (`0x2d8e`) state 1: after the funds test it runs
+            // `FUN_000036ac` (CODE 3 export 136 component repair, then XZON
+            // low nibble clear) and debits `A5-0x26d0[1]` ($100) on success.
+            if !terrain_generation::mac68k_edit_map_water(&mut self.city, x, y) {
+                return 0;
+            }
+            self.clear_zone_growth_for_player_tiles(&[(x, y)]);
+            self.debit_tool_build_cost(EditTool::Water, 1);
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return 1;
+        }
         pe_place_water_helper_446650(&mut self.city, x, y);
         // PE MapToolPlaceWater @ 0x43fedf: XZON &= 0xf0 (clear zone type, keep corners).
         let zone_bits = self
@@ -511,8 +524,10 @@ impl ViewerState {
             return false;
         }
         // PE @ 0x43fbb4 / 0x43fbba: refuse XTER 0x2e / 0x3e only (not all water XTER).
+        // Mac `FUN_00003474` has no XTER gate; it refuses only the XBIT water bit
+        // and XBLD 5 before the Shift arm.
         let terrain = self.city.terrain_at(x, y);
-        if matches!(terrain, 0x2e | 0x3e) {
+        if self.engine_fidelity != EngineFidelity::Mac68k && matches!(terrain, 0x2e | 0x3e) {
             return false;
         }
         if self.city.dispatch_actor_at(x, y).is_some() {
@@ -728,6 +743,19 @@ impl ViewerState {
         }
         if !self.can_afford_tool_build_cost(EditTool::Trees, 1) {
             return 0;
+        }
+        if self.engine_fidelity == EngineFidelity::Mac68k {
+            // Mac CODE 5 slot 1 (`0x2d8e`) state 0: after the funds test it runs
+            // `FUN_00003474` (QuickDraw `_Random` growth ladder, or PlaceTile(0)
+            // with Shift) and debits `A5-0x26d0[0]` ($3) on success.
+            if !self.mac_edit_map_tree_at(x, y, shift_down) {
+                return 0;
+            }
+            self.clear_zone_growth_for_player_tiles(&[(x, y)]);
+            self.debit_tool_build_cost(EditTool::Trees, 1);
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return 1;
         }
 
         let tree = if shift_down {

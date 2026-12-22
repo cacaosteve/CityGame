@@ -1214,3 +1214,35 @@ fn pe_plane_takeoff_and_landing_sounds_follow_the_state_arms() {
     assert_eq!(run(1, 0, 0), (false, false));
     assert_eq!(run(1, 1, 0xfb), (false, false));
 }
+
+#[test]
+fn pe_sailboat_state0_roll_to_state1_requests_one_roar() {
+    // PE `0x4563a9..0x4563cf`: XBIT bit 2, `0x401cad(0xfa0) == 0` → state 1 + `0x20f`.
+    let run = |seed: u16| {
+        let mut city =
+            City::new_blank(std::path::Path::new("/tmp/sailboat.sc2"), "Sailboat").expect("city");
+        city.set_tile_bits(20, 20, crate::city::TileBits::new(0b0000_0100));
+        assert!(city.place_ambient_port_actor(20, 20, XTHG_SAILBOAT, 2));
+        let slot = city
+            .traffic_overlays()
+            .unwrap()
+            .iter()
+            .position(|r| r.kind == XTHG_SAILBOAT)
+            .expect("sailboat");
+        city.traffic_overlays_mut().unwrap()[slot].state = 0;
+        city.pe_sailboat_budget = 0;
+        let mut sim = Win95OverlaySim::new();
+        let mut crt = Win95CrtRand::new(1);
+        let mut lfsr = Win95Lfsr::new(seed);
+        sim.tick_pe_sailboat_slot(&mut city, slot, &mut crt, &mut lfsr);
+        let state = city.traffic_overlays().unwrap()[slot].state;
+        (
+            state,
+            sim.take_sailboat_roar_plays(),
+            sim.take_sailboat_roar_plays(),
+        )
+    };
+    // LFSR 1000 is the first state that takes both the 1-in-4 and 1-in-4000 rolls.
+    assert_eq!(run(1000), (1, 1, 0));
+    assert_eq!(run(999), (0, 0, 0));
+}

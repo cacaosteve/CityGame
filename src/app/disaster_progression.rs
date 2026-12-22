@@ -404,6 +404,8 @@ impl ViewerState {
             );
         let train_sounds = self.win95_overlay_sim.take_train_sfx_plays();
         self.queue_disaster_extra_sounds(PlacementSound::Train, train_sounds);
+        let sailboat_sounds = self.win95_overlay_sim.take_sailboat_roar_plays();
+        self.queue_disaster_extra_sounds(PlacementSound::SailboatRoar, sailboat_sounds);
         if aircraft.mayday_sounds > 0 {
             self.queue_disaster_extra_sounds(PlacementSound::Mayday, aircraft.mayday_sounds);
         }

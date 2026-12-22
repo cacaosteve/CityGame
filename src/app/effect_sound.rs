@@ -25,8 +25,9 @@ pub(super) enum PlacementSound {
     Explode,
     /// Win95 cargo tick and Mac kind-3 actor request selector `0x205`.
     Cargo,
-    /// Mac kind-9 marina actor activation requests SND 527 (`Roar1`).
-    MacSailboatRoar,
+    /// Win95 sailboat state-0 roll (`0x20f`) and Mac kind-9 marina actor
+    /// activation request 527 (`Roar1`).
+    SailboatRoar,
     /// Win95 airplane state 0 and Mac kind-1 phase zero request 518 (`Takeoff`).
     Takeoff,
     /// Win95 airplane state 1 and Mac kind-1 phase one request 519 (`Land`).
@@ -63,7 +64,7 @@ impl PlacementSound {
             Self::Wind => crate::audio::SOUND_WIND,
             Self::Explode => crate::audio::SOUND_EXPLODE,
             Self::Cargo => crate::audio::SOUND_CARGO,
-            Self::MacSailboatRoar => crate::audio::SOUND_MAC_SAILBOAT_ROAR,
+            Self::SailboatRoar => crate::audio::SOUND_MAC_SAILBOAT_ROAR,
             Self::Takeoff => crate::audio::SOUND_MAC_TAKEOFF,
             Self::Land => crate::audio::SOUND_MAC_LAND,
             Self::Kind2Traffic => crate::audio::SOUND_MAC_KIND2_TRAFFIC,
@@ -95,7 +96,7 @@ impl PlacementSound {
             Self::Wind => "wind",
             Self::Explode => "explode",
             Self::Cargo => "cargo",
-            Self::MacSailboatRoar => "Mac sailboat Roar1",
+            Self::SailboatRoar => "sailboat Roar1",
             Self::Takeoff => "takeoff",
             Self::Land => "land",
             Self::Kind2Traffic => "kind-2 traffic",

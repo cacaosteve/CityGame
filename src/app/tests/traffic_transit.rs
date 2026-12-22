@@ -52,7 +52,7 @@ fn mac_kind9_water_activation_queues_roar1_once_through_actor_sweep() {
     assert_eq!(state.city.traffic_overlays().unwrap()[slot].state, 1);
     assert_eq!(
         state.take_pending_disaster_extra_sounds(),
-        vec![PlacementSound::MacSailboatRoar]
+        vec![PlacementSound::SailboatRoar]
     );
 
     // With the reconstructed zero A5-2 LFSR, the next due sweep removes the

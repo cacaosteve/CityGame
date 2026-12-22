@@ -2202,7 +2202,7 @@ pub(super) fn tick_mac_actors_with_tick_source_and_redraw(
             } else {
                 if app_lfsr.bounded(4000) == 0 {
                     record.state = 1;
-                    sound_requests.push(PlacementSound::MacSailboatRoar);
+                    sound_requests.push(PlacementSound::SailboatRoar);
                 }
                 record.lane = mac_kind9_turn(record.lane, quickdraw.random_u16());
                 false

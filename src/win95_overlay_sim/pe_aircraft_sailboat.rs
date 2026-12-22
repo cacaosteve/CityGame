@@ -113,6 +113,7 @@ impl Win95OverlaySim {
 
         let old_x = usize::from(record.tile_x);
         let old_y = usize::from(record.tile_y);
+        let old_state = record.state;
         city.pe_sailboat_budget = city.pe_sailboat_budget.saturating_add(1);
         if city.pe_sailboat_budget > 4 {
             // PE `0x4562e8`: the fifth kind-9 handler call clears the actor.
@@ -120,6 +121,10 @@ impl Win95OverlaySim {
             pe_clear_xthg_kind(&mut record);
         } else if !step_ambient_actor(&mut record, city, crt, lfsr, slot) {
             return false;
+        }
+        // Only the state-0 drift roll writes state 1, and it plays `0x20f`.
+        if old_state == 0 && record.kind == XTHG_SAILBOAT && record.state == 1 {
+            self.sailboat_roar_plays += 1;
         }
 
         if let Some(overlays) = city.traffic_overlays_mut() {

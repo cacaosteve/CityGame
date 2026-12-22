@@ -395,8 +395,8 @@ use inspection::{
     microsim_query_extra, query_tile_status_line, query_tile_status_line_with_passengers,
 };
 use inspection::{
-    microsim_query_lines, query_metric_band, query_service_yes_no, query_tile_label,
-    surface_building_query_label, transit_query_extra,
+    microsim_query_lines, query_debug_coordinate_line, query_metric_band, query_service_yes_no,
+    query_tile_label, surface_building_query_label, transit_query_extra,
 };
 use map_interaction::apply_map_touch_action;
 use map_rendering::{
@@ -1161,6 +1161,11 @@ struct ViewerState {
     graph_scale: GraphScale,
     query_line: String,
     query_is_inspect: bool,
+    /// Win95 Alt (`GetKeyState(VK_MENU)`, `0x42b480`) / Mac Command (export 76
+    /// `GetKeys` byte 6 bit 7) held.
+    query_debug_key_down: bool,
+    /// QueryGeneral was painted with the debug key held: draw the `X= Y=` line.
+    query_shows_debug_coordinates: bool,
     /// Set by SimCalendar announcements so later days do not rewrite the idle clock.
     query_status_pinned: bool,
     sprite_cache: SpriteCache,

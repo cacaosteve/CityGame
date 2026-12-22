@@ -3475,6 +3475,42 @@ fn query_specific_item_requests_the_building_sounds_on_both_engines() {
 }
 
 #[test]
+fn query_general_draws_the_debug_coordinate_line_only_with_the_debug_key() {
+    use crate::city::TileBits;
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let text_id = MIN_SIM_TEXT_ENTRIES + 10;
+        let mut city = City::new_blank("/tmp/query-debug.sc2", "QueryDebug").unwrap();
+        city.set_text_overlay(20, 20, text_id);
+        city.set_microsim_tile_id(10, 0xd3);
+        city.set_text_overlay(30, 31, 7);
+        city.set_tile_bits(30, 31, TileBits::new(2));
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+
+        state.begin_tile_inspect(30, 31);
+        assert!(!state.query_shows_debug_coordinates, "{fidelity:?}");
+
+        state.query_debug_key_down = true;
+        state.begin_tile_inspect(30, 31);
+        assert!(state.query_shows_debug_coordinates, "{fidelity:?}");
+        assert_eq!(
+            query_debug_coordinate_line(&state.city, 30, 31),
+            "X=30  Y=31flip  Txt=7"
+        );
+        assert_eq!(
+            query_debug_coordinate_line(&state.city, 5, 6),
+            "X=5  Y=6  Txt=0"
+        );
+
+        state.begin_tile_inspect(20, 20);
+        assert!(
+            !state.query_shows_debug_coordinates,
+            "the special-item window has no debug tail ({fidelity:?})"
+        );
+    }
+}
+
+#[test]
 fn query_specific_item_edits_the_building_name_in_place() {
     for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
         let text_id = MIN_SIM_TEXT_ENTRIES + 10;

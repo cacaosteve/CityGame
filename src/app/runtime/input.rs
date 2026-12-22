@@ -1033,11 +1033,29 @@ fn handle_keyboard_event(
         Event::KeyDown {
             keycode: Some(Keycode::LAlt | Keycode::RAlt),
             ..
-        } => input.option_down = true,
+        } => {
+            input.option_down = true;
+            if state.engine_fidelity.uses_win95() {
+                state.query_debug_key_down = true;
+            }
+        }
         Event::KeyUp {
             keycode: Some(Keycode::LAlt | Keycode::RAlt),
             ..
-        } => input.option_down = false,
+        } => {
+            input.option_down = false;
+            if state.engine_fidelity.uses_win95() {
+                state.query_debug_key_down = false;
+            }
+        }
+        Event::KeyDown {
+            keycode: Some(Keycode::LGui | Keycode::RGui),
+            ..
+        } if !state.engine_fidelity.uses_win95() => state.query_debug_key_down = true,
+        Event::KeyUp {
+            keycode: Some(Keycode::LGui | Keycode::RGui),
+            ..
+        } if !state.engine_fidelity.uses_win95() => state.query_debug_key_down = false,
         Event::KeyUp {
             keycode: Some(Keycode::B),
             ..

@@ -15863,6 +15863,8 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         graph_scale: GraphScale::Year1,
         query_line: String::new(),
         query_is_inspect: false,
+        query_debug_key_down: false,
+        query_shows_debug_coordinates: false,
         query_status_pinned: false,
         sprite_cache: SpriteCache::new(),
         palette_press: None,

@@ -670,6 +670,20 @@ const QUERY_GENERAL_TITLES: [&str; 161] = [
     "First Light (Capt. J. Scirica)",
 ];
 
+/// QueryGeneral debug tail (Win95 `0x428f98..0x429087`, Mac export 156
+/// `0x14c3c..0x14cae`): `X=` x `  Y=` y, `flip` when XBIT bit 1 is set, then
+/// `  Txt=` and the raw XTXT byte.
+pub(super) fn query_debug_coordinate_line(city: &City, x: usize, y: usize) -> String {
+    let flip = city
+        .tile_bits_at(x, y)
+        .is_some_and(|bits| bits.raw_bits() & 2 != 0);
+    format!(
+        "X={x}  Y={y}{}  Txt={}",
+        if flip { "flip" } else { "" },
+        city.text_overlay_at(x, y).unwrap_or(0)
+    )
+}
+
 /// QueryGeneral title index (Win95 `0x428062..0x428172`, Mac export 156
 /// `0x14562..0x14642`). Both bucket XBLD < `0x7c` through the same 22-byte
 /// table (PE `0x4e6fa0`, Mac A5-`0x530e`) and map higher IDs to `XBLD - 0x66`.
@@ -867,6 +881,7 @@ impl ViewerState {
         let water_status = tile_water_status_text_with_entry_seed(&self.city, x, y, entry_seed);
         let power_status = tile_power_status_text_with_entry_seed(&self.city, x, y, entry_seed);
         self.query_is_inspect = true;
+        self.query_shows_debug_coordinates = self.query_debug_key_down && specific.is_none();
         self.query_line = query_tile_status_line_with_passengers(
             &self.city,
             x,

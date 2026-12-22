@@ -603,6 +603,17 @@ impl ViewerState {
             push_compact_info_text(solids, row_label, value, right, y_pos, depth);
             y_pos += 28.0;
         }
+        if self.query_shows_debug_coordinates {
+            ui::push_pixel_text(
+                solids,
+                &query_debug_coordinate_line(&self.city, x, y),
+                rect.x + 10.0,
+                rect.y + rect.h - 30.0,
+                2.0,
+                [0.0, 0.0, 0.0, 1.0],
+                depth,
+            );
+        }
     }
 
     pub(super) fn push_city_map_panel(

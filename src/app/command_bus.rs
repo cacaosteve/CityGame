@@ -193,6 +193,19 @@ pub(super) fn win95_file_menu_shortcut(
     modifiers: sdl3::keyboard::Mod,
 ) -> Option<AppCommand> {
     use sdl3::keyboard::Mod;
+    // ACCELERATOR 2 maps unmodified F1 to ID_HELP (0xe145); the frame's
+    // `0x407560` calls WinHelp(HELP_FINDER), the Help > Contents target.
+    if key == Keycode::F1 {
+        let modified = modifiers.intersects(
+            Mod::LCTRLMOD
+                | Mod::RCTRLMOD
+                | Mod::LSHIFTMOD
+                | Mod::RSHIFTMOD
+                | Mod::LALTMOD
+                | Mod::RALTMOD,
+        );
+        return (!modified).then_some(AppCommand::OpenCityInfo(CityInfoDialog::Help));
+    }
     if !modifiers.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD)
         || modifiers.intersects(
             Mod::LSHIFTMOD

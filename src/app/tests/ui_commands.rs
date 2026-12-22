@@ -9632,6 +9632,16 @@ fn win95_file_shortcuts_route_original_commands_without_stealing_plain_keys() {
             None
         );
     }
+    assert_eq!(
+        win95_file_menu_shortcut(Keycode::F1, Mod::NOMOD),
+        app_command_for_menu_command(crate::menu_model::CMD_OPEN_HELP)
+    );
+    assert_eq!(
+        win95_file_menu_shortcut(Keycode::F1, Mod::NOMOD),
+        Some(AppCommand::OpenCityInfo(CityInfoDialog::Help))
+    );
+    assert_eq!(win95_file_menu_shortcut(Keycode::F1, Mod::LCTRLMOD), None);
+    assert_eq!(win95_file_menu_shortcut(Keycode::F1, Mod::LSHIFTMOD), None);
 }
 
 #[test]

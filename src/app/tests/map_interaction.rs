@@ -1280,6 +1280,45 @@ fn win95_scrollbar_thumbs_round_trip_like_0x4119f0_and_0x4118d0() {
 }
 
 #[test]
+fn win95_doubled_zoom_halves_scrollbar_steps_like_0x43ff20() {
+    use crate::app::map_interaction::begin_win95_view_press;
+    use crate::menubar::MenubarUi;
+    let (w, h) = (WINDOW.0 as f32, WINDOW.1 as f32);
+    let top = MenubarUi::occupied_top(SCALE);
+    let setup = |zoom| {
+        let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+        state.zoom = zoom;
+        state.center_tile_at_viewport(64, 64, WINDOW, SCALE);
+        state
+    };
+    let press_up = |zoom| {
+        let mut state = setup(zoom);
+        let before = state.camera;
+        assert!(begin_win95_view_press(
+            &mut state,
+            Vec2::new(w - 8.0, top + 8.0),
+            WINDOW,
+            SCALE
+        ));
+        assert!(state.end_pe_scrollbar_press(WINDOW, SCALE));
+        state.camera - before
+    };
+    // `0x43ff20` halves `[0x4cad34]` again, so a doubled line is half as
+    // many buffer pixels: the same on-screen distance as mode 2.
+    let line = (h as i16 / 2) >> 1;
+    let mut expected = setup(2.0);
+    let start = expected.camera;
+    expected.native_scroll_view_by((0, line >> 1), WINDOW, SCALE);
+    let doubled = press_up(2.0);
+    assert_eq!(doubled, expected.camera - start);
+    let normal = press_up(1.0);
+    assert!(
+        (doubled.y - normal.y).abs() <= 2.0 * SCALE,
+        "{doubled} {normal}"
+    );
+}
+
+#[test]
 fn win95_scrollbar_arrows_pages_and_size_box_scroll_like_0x411560() {
     use crate::app::map_interaction::begin_win95_view_press;
     use crate::app::pe_scrollbars::geometry::BAR_FOR_TEST as BAR;

@@ -6,7 +6,7 @@
 
 use super::ViewerState;
 use super::view_navigation::{
-    pe_saved_view_mode, pe_saved_view_zoom, pe_scroll_camera, pe_view_scroll,
+    pe_saved_view_mode, pe_saved_view_zoom, pe_scroll_camera, pe_view_doubled, pe_view_scroll,
 };
 use crate::city::AppMode;
 use crate::menubar::MenubarUi;
@@ -351,7 +351,8 @@ impl ViewerState {
 
     /// `0x411560` (vertical) / `0x411650` (horizontal): lines are a quarter
     /// and pages a whole client extent (`[0x4cad34]`/`[0x4cad30]` are the
-    /// half extents), applied through `0x411770`.
+    /// half extents), applied through `0x411770`. At the doubled level those
+    /// words are halved again (`0x43ff20`), so the on-screen step is unchanged.
     fn pe_scroll_part(
         &mut self,
         bar: PeScrollBar,
@@ -360,10 +361,13 @@ impl ViewerState {
         pixel_scale: f32,
     ) {
         let client = ViewClient::new(window_size, pixel_scale);
-        let half = match bar {
+        let mut half = match bar {
             PeScrollBar::Vertical => client.h as i16 / 2,
             PeScrollBar::Horizontal => client.w as i16 / 2,
         };
+        if pe_view_doubled(self.zoom) {
+            half >>= 1;
+        }
         let step = match part {
             PeScrollPart::LineBack => half >> 1,
             PeScrollPart::LineForward => -(half >> 1),

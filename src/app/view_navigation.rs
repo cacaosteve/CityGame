@@ -217,6 +217,12 @@ pub(super) fn pe_view_scroll(
     Some((center, scroll))
 }
 
+/// Whether CityGame's zoom is the Win95 pixel-doubled level (mode 2 with
+/// `view + 0x142`).
+pub(super) fn pe_view_doubled(zoom: f32) -> bool {
+    (zoom.max(MIN_ZOOM).log2() + 2.0).round() >= 3.0
+}
+
 /// Inverse of [`pe_view_scroll`].
 pub(super) fn pe_scroll_camera(
     center: (i16, i16),

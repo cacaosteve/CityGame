@@ -398,6 +398,9 @@ impl ViewerState {
     }
 
     pub(super) fn budget_bond_action_enabled(&self, issue: bool) -> bool {
+        if self.engine_fidelity.uses_win95() {
+            return true;
+        }
         if issue {
             if outstanding_bond_count_for_city(&self.city) >= BOND_DATA_MAX_COUNT as u32 {
                 return false;

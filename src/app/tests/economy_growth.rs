@@ -909,7 +909,7 @@ fn city_state_issues_and_repays_budget_bonds() {
     let mut state = test_state(city);
 
     assert!(state.city_info_dialog_action_enabled(CityInfoDialogAction::IssueBond));
-    assert!(!state.city_info_dialog_action_enabled(CityInfoDialogAction::RepayBond));
+    assert_eq!(state.win95_repay_bond_prompt(), None);
     assert!(state.issue_budget_bond());
     assert_eq!(state.city.misc_u32_at(BUDGET_BONDS_MISC_OFFSET), Some(1));
     assert_eq!(state.city.city_funds(), 15_000);
@@ -918,7 +918,7 @@ fn city_state_issues_and_repays_budget_bonds() {
     assert!(state.repay_budget_bond());
     assert_eq!(state.city.misc_u32_at(BUDGET_BONDS_MISC_OFFSET), Some(0));
     assert_eq!(state.city.city_funds(), 5_000);
-    assert!(!state.city_info_dialog_action_enabled(CityInfoDialogAction::RepayBond));
+    assert_eq!(state.win95_repay_bond_prompt(), None);
 
     assert!(!state.repay_budget_bond());
     assert_eq!(state.city.misc_u32_at(BUDGET_BONDS_MISC_OFFSET), Some(0));
@@ -926,7 +926,11 @@ fn city_state_issues_and_repays_budget_bonds() {
 
     state.city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 1);
     state.city.set_city_funds(BUDGET_BOND_AMOUNT - 1);
-    assert!(!state.city_info_dialog_action_enabled(CityInfoDialogAction::RepayBond));
+    assert!(state.city_info_dialog_action_enabled(CityInfoDialogAction::RepayBond));
+    assert_eq!(
+        state.win95_repay_bond_prompt(),
+        Some(crate::app::bond_prompts::PeBondPrompt::RepayNeedsCash)
+    );
     assert!(!state.repay_budget_bond());
     assert_eq!(state.city.misc_u32_at(BUDGET_BONDS_MISC_OFFSET), Some(1));
     assert_eq!(state.city.city_funds(), BUDGET_BOND_AMOUNT - 1);

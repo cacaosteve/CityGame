@@ -1,7 +1,8 @@
 use super::*;
+use crate::app::bond_prompts::PeBondPrompt;
 use crate::app::budget::outstanding_bond_count_for_city;
 use crate::app::disaster_start::disaster_kind_misc_type;
-use crate::app::pe_cheats::{PeCheatMatcher, PeCheatPrompt};
+use crate::app::pe_cheats::PeCheatMatcher;
 
 fn win95_city() -> ViewerState {
     let mut state = test_state(City::new_blank("cheats.sc2", "Cheats").unwrap());
@@ -11,7 +12,7 @@ fn win95_city() -> ViewerState {
     state
 }
 
-fn type_text(state: &mut ViewerState, text: &str) -> Vec<(bool, Option<PeCheatPrompt>)> {
+fn type_text(state: &mut ViewerState, text: &str) -> Vec<(bool, Option<PeBondPrompt>)> {
     text.bytes()
         .map(|ch| {
             let feed = state.feed_pe_cheat_char(ch);
@@ -50,10 +51,10 @@ fn win95_typed_cheats_run_their_jump_table_arms() {
         vec![false, true, true, true]
     );
     let prompt = feeds[3].1.expect("fund offers a bond");
-    assert_eq!(prompt, PeCheatPrompt::BondOffer { rate_percent: 25 });
+    assert_eq!(prompt, PeBondPrompt::IssueOffer { rate_percent: 25 });
     assert!(prompt.message().starts_with("Current Rates are 25%"));
     let bonds = outstanding_bond_count_for_city(&state.city);
-    assert!(state.accept_pe_cheat_prompt(prompt));
+    assert!(state.accept_pe_bond_prompt(prompt));
     assert_eq!(state.city.city_funds(), 30_000);
     assert_eq!(outstanding_bond_count_for_city(&state.city), bonds + 1);
 
@@ -93,8 +94,49 @@ fn win95_typed_cheats_run_their_jump_table_arms() {
 fn win95_fund_cheat_refuses_past_fifty_bonds() {
     let mut state = win95_city();
     while outstanding_bond_count_for_city(&state.city) < 50 {
-        assert!(state.accept_pe_cheat_prompt(PeCheatPrompt::BondOffer { rate_percent: 25 }));
+        assert!(state.accept_pe_bond_prompt(PeBondPrompt::IssueOffer { rate_percent: 25 }));
     }
     let feeds = type_text(&mut state, "fund");
-    assert_eq!(feeds[3].1, Some(PeCheatPrompt::BondLimit));
+    assert_eq!(feeds[3].1, Some(PeBondPrompt::IssueLimit));
+}
+
+#[test]
+fn win95_budget_bond_buttons_prompt_like_0x473a40_and_0x473bb0() {
+    let mut state = win95_city();
+    assert!(state.budget_bond_action_enabled(true));
+    assert!(state.budget_bond_action_enabled(false));
+    assert_eq!(state.win95_repay_bond_prompt(), None);
+
+    let rate = crate::app::budget::bond_issue_rate_percent_for_city(&state.city);
+    let prompt = state.win95_issue_bond_prompt();
+    assert_eq!(prompt, PeBondPrompt::IssueOffer { rate_percent: rate });
+    assert!(prompt.asks_yes_no());
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 0);
+    assert!(state.accept_pe_bond_prompt(prompt));
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 1);
+    assert_eq!(state.city.city_funds(), 30_000);
+
+    assert!(state.accept_pe_bond_prompt(PeBondPrompt::IssueOffer { rate_percent: 9 }));
+    let repay = state.win95_repay_bond_prompt().expect("bonds outstanding");
+    assert_eq!(repay, PeBondPrompt::RepayOffer { rate_percent: rate });
+    assert!(
+        repay
+            .message()
+            .starts_with(&format!("Oldest Bond Rate is {rate}%"))
+    );
+
+    state.city.set_city_funds(9_999);
+    let needs_cash = state.win95_repay_bond_prompt().unwrap();
+    assert_eq!(needs_cash, PeBondPrompt::RepayNeedsCash);
+    assert!(!needs_cash.asks_yes_no());
+    assert!(!state.accept_pe_bond_prompt(needs_cash));
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 2);
+
+    state.city.set_city_funds(10_000);
+    assert!(state.accept_pe_bond_prompt(repay));
+    assert_eq!(state.city.city_funds(), 0);
+    assert_eq!(
+        state.win95_repay_bond_prompt(),
+        Some(PeBondPrompt::RepayNeedsCash)
+    );
 }

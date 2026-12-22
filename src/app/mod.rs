@@ -183,6 +183,7 @@ pub(super) fn mac_rci_candidate_finalizer_probe(
     }
     Ok(finalized)
 }
+mod bond_prompts;
 mod pe_cheats;
 mod runtime;
 mod scenario;

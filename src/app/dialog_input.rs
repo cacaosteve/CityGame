@@ -328,13 +328,28 @@ pub(super) fn apply_city_info_dialog_action(
             }
         }
         CityInfoDialogAction::IssueBond => {
-            if state.issue_budget_bond() {
+            let issued = if state.engine_fidelity.uses_win95() {
+                let prompt = state.win95_issue_bond_prompt();
+                super::bond_prompts::show_pe_bond_prompt(window, prompt)
+                    && state.accept_pe_bond_prompt(prompt)
+            } else {
+                state.issue_budget_bond()
+            };
+            if issued {
                 state.play_click_sound(sound);
                 state.update_window_title(video, window.id());
             }
         }
         CityInfoDialogAction::RepayBond => {
-            if state.repay_budget_bond() {
+            let repaid = if state.engine_fidelity.uses_win95() {
+                state.win95_repay_bond_prompt().is_some_and(|prompt| {
+                    super::bond_prompts::show_pe_bond_prompt(window, prompt)
+                        && state.accept_pe_bond_prompt(prompt)
+                })
+            } else {
+                state.repay_budget_bond()
+            };
+            if repaid {
                 state.play_click_sound(sound);
                 state.update_window_title(video, window.id());
             }

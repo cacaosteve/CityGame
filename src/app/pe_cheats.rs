@@ -1,6 +1,7 @@
 //! Win95 typed cheats: main-frame `WM_CHAR` handler `0x40ca30` (map entry
 //! `0x4d2cd8`, thunk `0x4029e1`) and its jump table `0x40cd08`.
 
+use super::bond_prompts::PeBondPrompt;
 use super::disaster_start::disaster_kind_misc_type;
 use super::*;
 
@@ -58,7 +59,7 @@ impl PeCheatMatcher {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct PeCheatFeed {
     pub(super) consumed: bool,
-    pub(super) prompt: Option<PeCheatPrompt>,
+    pub(super) prompt: Option<PeBondPrompt>,
 }
 
 /// The `WM_CHAR` byte a key press produces, for keys the matcher can see.
@@ -76,28 +77,6 @@ pub(super) fn pe_wm_char_for_key(keycode: sdl3::keyboard::Keycode) -> Option<u8>
             match (bytes.next(), bytes.next()) {
                 (Some(byte), None) if byte.is_ascii_graphic() => Some(byte),
                 _ => None,
-            }
-        }
-    }
-}
-
-/// A completed cheat that needs a host prompt.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PeCheatPrompt {
-    /// `0x473a40` string `0x121`, Yes issues the bond.
-    BondOffer { rate_percent: u32 },
-    /// `0x473a78` string `0x120` once 50 bonds are outstanding.
-    BondLimit,
-}
-
-impl PeCheatPrompt {
-    pub(super) fn message(self) -> String {
-        match self {
-            Self::BondOffer { rate_percent } => {
-                format!("Current Rates are {rate_percent}%\r\nDo You Want to Issue the Bond?")
-            }
-            Self::BondLimit => {
-                "The City Council believes that 50 outstanding bonds are enough.\n".to_string()
             }
         }
     }
@@ -130,19 +109,9 @@ impl ViewerState {
         }
     }
 
-    fn run_pe_cheat(&mut self, index: usize) -> Option<PeCheatPrompt> {
+    fn run_pe_cheat(&mut self, index: usize) -> Option<PeBondPrompt> {
         match index {
-            0 => {
-                return Some(
-                    if outstanding_bond_count_for_city(&self.city) == BOND_DATA_MAX_COUNT as u32 {
-                        PeCheatPrompt::BondLimit
-                    } else {
-                        PeCheatPrompt::BondOffer {
-                            rate_percent: FUND_BOND_RATE_PERCENT,
-                        }
-                    },
-                );
-            }
+            0 => return Some(self.pe_bond_issue_offer(FUND_BOND_RATE_PERCENT)),
             1 => {
                 // `0x40cb19`: a 1-in-16 game-LFSR roll aims a firestorm at the
                 // city center, then funds always gain $250.
@@ -175,14 +144,5 @@ impl ViewerState {
                 .set_misc_u32_at(MISC_TRIGGER_DISASTER_OFFSET, trigger);
         }
         self.pe_idle_scheduler.pending_disaster_point = Some(self.city.pe_city_center());
-    }
-
-    pub(super) fn accept_pe_cheat_prompt(&mut self, prompt: PeCheatPrompt) -> bool {
-        match prompt {
-            PeCheatPrompt::BondOffer { rate_percent } => {
-                self.issue_bond_at_rate_scaled(rate_percent * BOND_RATE_SCALE)
-            }
-            PeCheatPrompt::BondLimit => false,
-        }
     }
 }

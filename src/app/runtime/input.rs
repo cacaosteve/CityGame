@@ -951,8 +951,10 @@ fn handle_keyboard_event(
         && let Some(ch) = super::super::pe_cheats::pe_wm_char_for_key(keycode)
     {
         let feed = state.feed_pe_cheat_char(ch);
-        if let Some(prompt) = feed.prompt {
-            show_pe_cheat_prompt(state, window, prompt);
+        if let Some(prompt) = feed.prompt
+            && super::super::bond_prompts::show_pe_bond_prompt(window, prompt)
+        {
+            state.accept_pe_bond_prompt(prompt);
         }
         if feed.consumed {
             return;
@@ -2553,62 +2555,5 @@ mod mac_fiscal_notice_input_tests {
         assert!(!handle_mac_fiscal_notice_command(&mut state, &command));
         state.apply_state_app_command(&command);
         assert_eq!(state.traffic.speed(), GameSpeed::Cheetah);
-    }
-}
-
-fn show_pe_cheat_prompt(
-    state: &mut ViewerState,
-    window: &sdl3::video::Window,
-    prompt: super::super::pe_cheats::PeCheatPrompt,
-) {
-    use super::super::pe_cheats::PeCheatPrompt;
-    use sdl3::messagebox::{ButtonData, MessageBoxButtonFlag, MessageBoxFlag, show_message_box};
-    let message = prompt.message();
-    let accepted = match prompt {
-        PeCheatPrompt::BondOffer { .. } => {
-            let buttons = [
-                ButtonData {
-                    flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT,
-                    button_id: 6,
-                    text: "Yes",
-                },
-                ButtonData {
-                    flags: MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
-                    button_id: 7,
-                    text: "No",
-                },
-            ];
-            matches!(
-                show_message_box(
-                    MessageBoxFlag::empty(),
-                    &buttons,
-                    "SimCity 2000",
-                    &message,
-                    window,
-                    None,
-                ),
-                Ok(sdl3::messagebox::ClickedButton::CustomButton(button)) if button.button_id == 6
-            )
-        }
-        PeCheatPrompt::BondLimit => {
-            let buttons = [ButtonData {
-                flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT
-                    | MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
-                button_id: 1,
-                text: "OK",
-            }];
-            let _ = show_message_box(
-                MessageBoxFlag::empty(),
-                &buttons,
-                "SimCity 2000",
-                &message,
-                window,
-                None,
-            );
-            false
-        }
-    };
-    if accepted {
-        state.accept_pe_cheat_prompt(prompt);
     }
 }

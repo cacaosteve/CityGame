@@ -7436,3 +7436,22 @@ fn win95_native_generated_city_survives_citygame_save_reload() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires the private R20 Flint city"]
+fn mac_flint_ordinance_current_matches_r26_native_january_tail() {
+    let city_path = PathBuf::from(
+        std::env::var_os("CITYGAME_MAC_R20_FLINT_CITY")
+            .expect("CITYGAME_MAC_R20_FLINT_CITY must point to the original Flint.city"),
+    );
+    let mut state = test_state(City::new_blank("/tmp/mac-flint-ordinance.sc2", "Blank").unwrap());
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.load_city(&city_path, (640, 480), 1.0).unwrap();
+    // R26 native RAM across the January 1976 CODE 4 tail: rows 0-2 keep
+    // their CODE 3 return currents (17980/7500/14030) and row 3 becomes 8950.
+    assert_eq!(
+        super::super::ordinances::mac_ordinance_raw_cash_total(&state.city, 17_980, 7_500, 14_030),
+        8_950,
+        "Flint ordinance current after the native January tail"
+    );
+}

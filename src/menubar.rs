@@ -552,6 +552,40 @@ mod tests {
     }
 
     #[test]
+    fn win95_edit_map_greys_native_mode_zero_menus_and_auto_options() {
+        use crate::menu_model::{CMD_TOGGLE_AUTO_BUDGET, CMD_TOGGLE_AUTO_GOTO};
+        let mut checks = MenuCheckState::default();
+        checks.auto_budget = true;
+        checks.auto_goto = true;
+        checks.edit_map = true;
+        for title in ["Speed", "Disasters", "Windows", "Newspaper"] {
+            assert!(!checks.menu_enabled(title), "{title}");
+        }
+        for title in ["File", "Options", "Help"] {
+            assert!(checks.menu_enabled(title), "{title}");
+        }
+        for command in [CMD_TOGGLE_AUTO_BUDGET, CMD_TOGGLE_AUTO_GOTO] {
+            assert!(!checks.item_enabled(command));
+            assert!(!checks.item_checked(command));
+        }
+
+        checks.edit_map = false;
+        for title in ["Speed", "Disasters", "Windows", "Newspaper"] {
+            assert!(checks.menu_enabled(title), "{title}");
+        }
+        for command in [CMD_TOGGLE_AUTO_BUDGET, CMD_TOGGLE_AUTO_GOTO] {
+            assert!(checks.item_enabled(command));
+            assert!(checks.item_checked(command));
+        }
+
+        checks.mac_fidelity = true;
+        checks.mac_city_active = true;
+        checks.edit_map = true;
+        assert!(checks.menu_enabled("Disasters"));
+        assert!(checks.item_checked(CMD_TOGGLE_AUTO_BUDGET));
+    }
+
+    #[test]
     fn menu_check_state_speed_and_disaster_gates() {
         let mut checks = MenuCheckState::default();
         checks.speed = GameSpeed::Cheetah;

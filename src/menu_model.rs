@@ -887,8 +887,8 @@ impl MenuCheckState {
             CMD_DATA_MAP_GROWTH => self.data_map_mode == CityDataMapMode::Growth,
             CMD_DATA_MAP_HEIGHT => self.data_map_mode == CityDataMapMode::Height,
             CMD_TOGGLE_UNDERGROUND => self.show_underground,
-            CMD_TOGGLE_AUTO_BUDGET => self.auto_budget,
-            CMD_TOGGLE_AUTO_GOTO => self.auto_goto,
+            CMD_TOGGLE_AUTO_BUDGET => self.auto_budget && !self.win95_edit_map(),
+            CMD_TOGGLE_AUTO_GOTO => self.auto_goto && !self.win95_edit_map(),
             CMD_TOGGLE_SOUND_EFFECTS => self.sound_effects,
             CMD_TOGGLE_MUSIC => self.music,
             CMD_TOGGLE_NO_DISASTERS => self.no_disasters,
@@ -921,6 +921,11 @@ impl MenuCheckState {
         {
             return false;
         }
+        // Win95 update handlers `0x410150`/`0x410200` disable and uncheck
+        // these while wCityMode `[0x4ca42c]` is 0.
+        if self.win95_edit_map() && matches!(id, CMD_TOGGLE_AUTO_BUDGET | CMD_TOGGLE_AUTO_GOTO) {
+            return false;
+        }
         // Neither engine disables manual disaster items under No Disasters:
         // Win95 maps ON_UPDATE_COMMAND_UI only for `0x800e` (`0x40f7c0` SetCheck),
         // and Mac DisableItem calls only pass item 0.
@@ -938,6 +943,14 @@ impl MenuCheckState {
         {
             return false;
         }
+        // Win95 mode-0 setup `0x406aa0` greys MENU 3 positions 1/3/4/5.
+        if self.win95_edit_map() && matches!(title, "Disasters" | "Windows" | "Newspaper") {
+            return false;
+        }
         !(self.edit_map && (title == "Speed" || (self.mac_newspaper && title == "Newspaper")))
+    }
+
+    fn win95_edit_map(self) -> bool {
+        self.edit_map && !self.mac_fidelity
     }
 }

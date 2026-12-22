@@ -736,9 +736,25 @@ fn mac_option_click_downs_a_helicopter_and_centres_instead_of_the_tool() {
         let screen = tile_screen(&state, (20, 20));
         begin_mac_option_center(&mut state, screen, WINDOW, SCALE, shift, option, |_, _| {})
     };
-    assert!(!declined(EngineFidelity::Mac68k, true, true), "Shift wins");
+    assert!(
+        !declined(EngineFidelity::Mac68k, true, true),
+        "Shift or B wins"
+    );
     assert!(!declined(EngineFidelity::Mac68k, false, false));
     assert!(!declined(EngineFidelity::Win95, false, true));
+
+    // `FUN_0000810e` tests only Option, so Shift/B do not override it there.
+    let mut edit = fixture(EditTool::Trees, AppMode::EditNewMap, EngineFidelity::Mac68k);
+    let screen = tile_screen(&edit, (20, 20));
+    assert!(begin_mac_option_center(
+        &mut edit,
+        screen,
+        WINDOW,
+        SCALE,
+        true,
+        true,
+        |_, _| {}
+    ));
 }
 
 #[test]
@@ -1149,11 +1165,62 @@ fn win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool() {
     }
     state.tool = EditTool::Road;
     assert_eq!(press(&mut state, off_map, false, true), EditTool::Road);
+}
 
+#[test]
+fn mac_b_key_click_bulldozes_and_resets_the_bulldozer_sub_tool() {
+    use crate::app::map_interaction::begin_map_pointer_interaction_with_modifiers;
+    // On Mac the `ctrl_down` argument carries key code 0x0b (B).
+    let press = |state: &mut ViewerState, tile: (usize, usize), shift: bool, b: bool| {
+        let screen = tile_screen(state, tile);
+        let (mut painting, mut paint_tile) = (false, None);
+        begin_map_pointer_interaction_with_modifiers(
+            state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            shift,
+            b,
+            |_, _| {},
+        );
+        painting
+    };
     let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
-    assert!(click(&mut state, (30, 30), false, true));
-    assert_eq!(state.tool, EditTool::Road);
-    assert!(state.network_drag.is_some(), "Mac keeps the selected tool");
+    state.begin_network_drag(20, 20, NetworkKind::Road);
+    state.update_network_drag_to((22, 20));
+    state.release_left_mouse_drag(false);
+    assert!(NetworkKind::Road.contains(state.city.building_at(21, 20)));
+
+    // B is tested after Shift in `FUN_00002cb2`, so it wins.
+    assert!(press(&mut state, (21, 20), true, true));
+    assert_eq!(state.tool, EditTool::Bulldoze);
+    assert!(!state.query_is_inspect);
+    assert!(!NetworkKind::Road.contains(state.city.building_at(21, 20)));
+    state.restore_pe_modifier_tool();
+    assert_eq!(state.tool, EditTool::Road, "slot 0 is a local override");
+
+    // `fffff10c = 0` is never restored: Bulldozer sub-tools fall back to
+    // Bulldoze, on or off the map.
+    for tool in [
+        EditTool::LevelTerrain,
+        EditTool::RaiseTerrain,
+        EditTool::LowerTerrain,
+        EditTool::SpreadTerrain,
+        EditTool::DeZone,
+    ] {
+        state.tool = tool;
+        press(&mut state, (5, 5), false, true);
+        state.restore_pe_modifier_tool();
+        assert_eq!(state.tool, EditTool::Bulldoze, "{tool:?}");
+    }
+
+    // The terrain-editor loop `FUN_0000810e` does not test B.
+    let mut edit = fixture(EditTool::Trees, AppMode::EditNewMap, EngineFidelity::Mac68k);
+    press(&mut edit, (20, 20), false, true);
+    assert_eq!(edit.tool, EditTool::Trees);
+    assert!(edit.pe_modifier_tool_restore.is_none());
 }
 
 #[test]

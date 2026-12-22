@@ -133,7 +133,7 @@ pub(super) fn handle_map_left_pointer_down(
         screen,
         window_size,
         pixel_scale,
-        shift_down,
+        shift_down || ctrl_down,
         option_down,
         |state, effect| apply_map_feedback(state, effect, video, window, sound),
     ) {
@@ -154,21 +154,26 @@ pub(super) fn handle_map_left_pointer_down(
     );
 }
 
-/// Mac map presses test Option before Shift (Shift wins) and replace the
-/// selected tool with the Option centring path. Returns whether it took the press.
+/// Mac map presses replace the selected tool with the Option centring path.
+/// The city loop `FUN_00002cb2` tests Option, then Shift, then the B key (later
+/// wins); the terrain-editor loop `FUN_0000810e` tests only Option.
+/// Returns whether it took the press.
 pub(super) fn begin_mac_option_center(
     state: &mut ViewerState,
     screen: Vec2,
     window_size: (u32, u32),
     pixel_scale: f32,
-    shift_down: bool,
+    city_override_down: bool,
     option_down: bool,
     mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
 ) -> bool {
     if !option_down
-        || shift_down
         || state.engine_fidelity.uses_win95()
-        || !matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
+        || match state.mode {
+            AppMode::CityView => city_override_down,
+            AppMode::EditNewMap => false,
+            _ => true,
+        }
     {
         return false;
     }
@@ -258,7 +263,9 @@ pub(super) fn begin_map_pointer_interaction(
 
 /// Win95 city clicks pass `WM_LBUTTONDOWN` flags to dispatcher `0x43f220`,
 /// which runs command 16 (Query) for `MK_SHIFT` and command 0 sub-mode 0
-/// (Bulldoze) for `MK_CONTROL` in place of the selected command.
+/// (Bulldoze) for `MK_CONTROL` in place of the selected command. On Mac,
+/// `ctrl_down` carries the B key: `FUN_00002cb2` tests Shift (slot 16), then
+/// key code `0x0b` (slot 0, Bulldozer sub-tool `fffff10c = 0`), later winning.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn begin_map_pointer_interaction_with_modifiers(
     state: &mut ViewerState,
@@ -272,13 +279,9 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
     mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
 ) {
     state.close_tool_menu();
-    // Mac CODE 5 `FUN_00002cb2` likewise forces slot 16 (Query) for Shift in
-    // the city; its terrain-editor loop `FUN_0000810e` ignores Shift.
-    let mac_shift_query = shift_down && !state.engine_fidelity.uses_win95();
-    if state.mode == AppMode::CityView
-        && (mac_shift_query || (state.engine_fidelity.uses_win95() && (shift_down || ctrl_down)))
-    {
-        let borrowed = if shift_down {
+    let mac = !state.engine_fidelity.uses_win95();
+    if state.mode == AppMode::CityView && (shift_down || ctrl_down) {
+        let borrowed = if shift_down && !(mac && ctrl_down) {
             EditTool::Query
         } else {
             EditTool::Bulldoze
@@ -291,17 +294,19 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
     state.update_hover_tile(screen, window_size, pixel_scale);
     // `MK_CONTROL` writes sub-mode `[0x4cc950] = 0` and only the normal exit
     // restores it; an off-map press leaves the Bulldozer on Demolish/Clear.
-    if state.hover_tile.is_none()
+    // Mac never restores `fffff10c`, so the reset holds on every B press.
+    if (state.hover_tile.is_none() || mac)
+        && state.mode == AppMode::CityView
         && ctrl_down
-        && !shift_down
+        && (mac || !shift_down)
         && let Some(restore) = state.pe_modifier_tool_restore.as_mut()
-        && matches!(
+        && (matches!(
             restore,
             EditTool::LevelTerrain
                 | EditTool::RaiseTerrain
                 | EditTool::LowerTerrain
                 | EditTool::DeZone
-        )
+        ) || (mac && *restore == EditTool::SpreadTerrain))
     {
         *restore = EditTool::Bulldoze;
     }

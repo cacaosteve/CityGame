@@ -22,6 +22,8 @@ pub(super) struct InputState {
     pub(super) shift_down: bool,
     pub(super) ctrl_down: bool,
     pub(super) option_down: bool,
+    /// Mac key code `0x0b`, read by `FUN_00002cb2` through `GetKeys` (export 79).
+    pub(super) b_down: bool,
     /// Right press that may still become the Win95 shortcut menu (no pan yet).
     pub(super) right_press: Option<Vec2>,
     pub(super) mouse_pos: Vec2,
@@ -47,6 +49,7 @@ impl InputState {
             shift_down: false,
             ctrl_down: false,
             option_down: false,
+            b_down: false,
             right_press: None,
             mouse_pos: Vec2::ZERO,
             mac_budget_review_pointer_down: None,
@@ -931,6 +934,10 @@ fn handle_keyboard_event(
                 keycode: Some(Keycode::LAlt | Keycode::RAlt),
                 ..
             } => input.option_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::B),
+                ..
+            } => input.b_down = false,
             _ => {}
         }
         return;
@@ -965,6 +972,10 @@ fn handle_keyboard_event(
                 keycode: Some(Keycode::LAlt | Keycode::RAlt),
                 ..
             } => input.option_down = false,
+            Event::KeyUp {
+                keycode: Some(Keycode::B),
+                ..
+            } => input.b_down = false,
             _ => {}
         }
         return;
@@ -1027,6 +1038,10 @@ fn handle_keyboard_event(
             keycode: Some(Keycode::LAlt | Keycode::RAlt),
             ..
         } => input.option_down = false,
+        Event::KeyUp {
+            keycode: Some(Keycode::B),
+            ..
+        } => input.b_down = false,
         Event::KeyDown {
             keycode: Some(Keycode::Escape),
             ..
@@ -1194,6 +1209,10 @@ fn handle_keyboard_event(
             keycode: Some(Keycode::O),
             ..
         } => push_command(AppCommand::OpenCityDialog),
+        Event::KeyDown {
+            keycode: Some(Keycode::B),
+            ..
+        } if !state.engine_fidelity.uses_win95() => input.b_down = true,
         Event::KeyDown {
             keycode: Some(Keycode::B),
             ..
@@ -1622,7 +1641,11 @@ fn handle_mouse_event(
                 &mut input.painting,
                 &mut input.paint_tile,
                 input.shift_down,
-                input.ctrl_down,
+                if state.engine_fidelity.uses_win95() {
+                    input.ctrl_down
+                } else {
+                    input.b_down
+                },
                 input.option_down,
                 video,
                 window,

@@ -208,9 +208,8 @@ impl ViewerState {
         if !self.engine_fidelity.uses_win95() {
             return self.queue_mac_manual_disaster(kind);
         }
-        if self.no_disasters_enabled {
-            return false;
-        }
+        // Win95 menu handlers (`0x40f5b0` fire, ...) only write the trigger word
+        // `[0x4ca420]`; its consumer `0x45cf10` never reads No Disasters `[0x4cc4d4]`.
         self.close_tool_menu();
         self.close_modal_dialogs();
         self.cancel_active_drag();

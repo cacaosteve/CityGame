@@ -5961,16 +5961,6 @@ fn auto_goto_only_targets_successful_disaster_commands_when_enabled() {
         .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Fire))
         .expect("state command");
     assert_eq!(effect.auto_goto_tile, None);
-
-    let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    let mut state = test_state(city);
-    state.hover_tile = Some((90, 12));
-    state.toggle_no_disasters();
-
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Flood))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, None);
 }
 
 #[test]
@@ -6084,7 +6074,7 @@ fn blizzard_flood_auto_goto_stays_on_trigger_origin() {
 }
 
 #[test]
-fn no_disasters_blocks_manual_disaster_commands() {
+fn no_disasters_does_not_block_win95_manual_disaster_commands() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_building(24, 24, 0x70);
     let mut state = test_state(city);
@@ -6095,16 +6085,9 @@ fn no_disasters_blocks_manual_disaster_commands() {
     state.hover_tile = Some((12, 34));
 
     state.toggle_no_disasters();
-    let blocked_query_line = state.query_line.clone();
 
     assert!(state.no_disasters_enabled);
-    assert!(!state.start_disaster(DisasterKind::Fire));
-    assert!(disaster_overlay_tiles(&state.city).is_empty());
-    assert!(!state.city.has_active_disaster());
-    assert_eq!(state.query_line, blocked_query_line);
-
-    state.toggle_no_disasters();
-
+    assert!(state.engine_fidelity.uses_win95());
     assert!(state.start_disaster(DisasterKind::Fire));
     assert_eq!(state.city.text_overlay_at(12, 34), Some(0));
     assert_eq!(

@@ -442,7 +442,7 @@ fn dropdown_metrics(items: &[MenuEntry], text_scale: f32, scale: f32) -> (f32, f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu_model::{CMD_LOAD_TILE_SET, CMD_SPEED_LLAMA, MenuCheckState};
+    use crate::menu_model::{MenuCheckState, CMD_LOAD_TILE_SET, CMD_SPEED_LLAMA};
     use crate::traffic::GameSpeed;
 
     #[test]
@@ -558,20 +558,21 @@ mod tests {
         assert!(checks.item_checked(crate::menu_model::CMD_SPEED_CHEETAH));
         assert!(!checks.item_checked(crate::menu_model::CMD_SPEED_LLAMA));
         checks.no_disasters = true;
-        assert!(!checks.item_enabled(crate::menu_model::CMD_START_FIRE));
         assert!(checks.item_enabled(crate::menu_model::CMD_TOGGLE_NO_DISASTERS));
-        checks.mac_fidelity = true;
-        for command in [
-            crate::menu_model::CMD_START_FIRE,
-            crate::menu_model::CMD_START_FLOOD,
-            crate::menu_model::CMD_START_AIR_CRASH,
-            crate::menu_model::CMD_START_TORNADO,
-            crate::menu_model::CMD_START_EARTHQUAKE,
-            crate::menu_model::CMD_START_MONSTER,
-            crate::menu_model::CMD_START_HURRICANE,
-            crate::menu_model::CMD_START_RIOTERS,
-        ] {
-            assert!(checks.item_enabled(command));
+        for mac_fidelity in [false, true] {
+            checks.mac_fidelity = mac_fidelity;
+            for command in [
+                crate::menu_model::CMD_START_FIRE,
+                crate::menu_model::CMD_START_FLOOD,
+                crate::menu_model::CMD_START_AIR_CRASH,
+                crate::menu_model::CMD_START_TORNADO,
+                crate::menu_model::CMD_START_EARTHQUAKE,
+                crate::menu_model::CMD_START_MONSTER,
+                crate::menu_model::CMD_START_HURRICANE,
+                crate::menu_model::CMD_START_RIOTERS,
+            ] {
+                assert!(checks.item_enabled(command));
+            }
         }
         checks.edit_map = true;
         assert!(!checks.menu_enabled("Speed"));

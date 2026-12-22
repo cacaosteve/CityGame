@@ -921,24 +921,9 @@ impl MenuCheckState {
         {
             return false;
         }
-        // The Mac menu keeps manual disaster commands available with this
-        // option checked; the option gates separate simulation paths.
-        if self.no_disasters
-            && !self.mac_fidelity
-            && matches!(
-                id,
-                CMD_START_FIRE
-                    | CMD_START_FLOOD
-                    | CMD_START_AIR_CRASH
-                    | CMD_START_TORNADO
-                    | CMD_START_EARTHQUAKE
-                    | CMD_START_MONSTER
-                    | CMD_START_HURRICANE
-                    | CMD_START_RIOTERS
-            )
-        {
-            return false;
-        }
+        // Neither engine disables manual disaster items under No Disasters:
+        // Win95 maps ON_UPDATE_COMMAND_UI only for `0x800e` (`0x40f7c0` SetCheck),
+        // and Mac DisableItem calls only pass item 0.
         true
     }
 

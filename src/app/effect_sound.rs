@@ -31,8 +31,9 @@ pub(super) enum PlacementSound {
     MacTakeoff,
     /// Mac kind-1 phase one requests SND 519 (`Land`).
     MacLand,
-    /// Mac kind-2 state 2 posts sound selector `0x1fe` (resource 510).
-    MacKind2Traffic,
+    /// Win95 helicopter and Mac kind-2 state 2 request selector `0x1fe`
+    /// (resource 510) over heavy traffic.
+    Kind2Traffic,
     Horns,
     Prison,
     School,
@@ -65,7 +66,7 @@ impl PlacementSound {
             Self::MacSailboatRoar => crate::audio::SOUND_MAC_SAILBOAT_ROAR,
             Self::MacTakeoff => crate::audio::SOUND_MAC_TAKEOFF,
             Self::MacLand => crate::audio::SOUND_MAC_LAND,
-            Self::MacKind2Traffic => crate::audio::SOUND_MAC_KIND2_TRAFFIC,
+            Self::Kind2Traffic => crate::audio::SOUND_MAC_KIND2_TRAFFIC,
             Self::Horns => crate::audio::SOUND_HORNS,
             Self::Prison => crate::audio::SOUND_PRISON,
             Self::School => crate::audio::SOUND_SCHOOL,
@@ -97,7 +98,7 @@ impl PlacementSound {
             Self::MacSailboatRoar => "Mac sailboat Roar1",
             Self::MacTakeoff => "Mac kind-1 Takeoff",
             Self::MacLand => "Mac kind-1 Land",
-            Self::MacKind2Traffic => "Mac kind-2 traffic",
+            Self::Kind2Traffic => "kind-2 traffic",
             Self::Horns => "horns",
             Self::Prison => "prison",
             Self::School => "school",

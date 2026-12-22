@@ -245,6 +245,7 @@ pub(super) struct PeAircraftTickStats {
     pub(super) morphed: usize,
     pub(super) despawned: usize,
     pub(super) mayday_sounds: usize,
+    pub(super) heavy_traffic: usize,
 }
 
 impl PeAircraftTickStats {
@@ -436,6 +437,7 @@ pub(super) fn pe_disaster_xthg_tick_slots_in_order(
                 helicopter_prefix = true;
                 let one = overlay_sim.tick_pe_aircraft_slot_with_stats(city, slot, crt, lfsr);
                 aircraft.mayday_sounds += one.mayday_sounds;
+                aircraft.heavy_traffic += usize::from(one.heavy_traffic);
             }
             XTHG_MONSTER if !monster_dispatched => {
                 let (center_x, center_y) = city.pe_city_center();

@@ -3,6 +3,16 @@
 use super::*;
 
 impl City {
+    /// PE `0x454217..0x454238`: unsigned `GetTickCount() > [0x4e99e0]`
+    /// admits helicopter sound `0x1fe` and rearms the deadline 5000 ms later.
+    pub(crate) fn pe_heli_traffic_sound_due(&mut self, now_ms: u32) -> bool {
+        if now_ms <= self.pe_heli_traffic_sound_deadline {
+            return false;
+        }
+        self.pe_heli_traffic_sound_deadline = now_ms.wrapping_add(5000);
+        true
+    }
+
     /// Win95 `SpawnAeroplane` / `SpawnHelicopter` / `SpawnShip` / `SpawnTrain` / `SpawnSailBoat`.
     pub fn place_ambient_port_actor(
         &mut self,
@@ -178,6 +188,8 @@ impl City {
                 record.target_x = target_x;
                 record.target_y = target_y;
             }
+            // PE @ `0x452c97` after `inc [0x4e99c4]`.
+            self.pe_heli_traffic_sound_deadline = 0;
             if let Some(proxy) = xthg_proxy_for_slot(slot) {
                 self.set_text_overlay(x, y, proxy);
             }

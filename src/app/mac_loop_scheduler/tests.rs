@@ -1620,7 +1620,7 @@ fn mac_kind2_state_two_mover_and_xtrf_sound_match_across_city_layouts() {
 
     assert_eq!(outcomes[0].0, outcomes[1].0);
     assert_eq!(outcomes[0].1, outcomes[1].1);
-    assert_eq!(outcomes[0].2, vec![PlacementSound::MacKind2Traffic]);
+    assert_eq!(outcomes[0].2, vec![PlacementSound::Kind2Traffic]);
     assert_eq!(outcomes[0].2, outcomes[1].2);
     assert_eq!(outcomes[0].3, 5020);
     assert_eq!(outcomes[0].3, outcomes[1].3);
@@ -1674,7 +1674,7 @@ fn mac_kind2_traffic_sound_uses_distinct_tick_samples() {
         assert_eq!(
             sounds
                 .iter()
-                .filter(|s| **s == PlacementSound::MacKind2Traffic)
+                .filter(|s| **s == PlacementSound::Kind2Traffic)
                 .count(),
             sound_count
         );

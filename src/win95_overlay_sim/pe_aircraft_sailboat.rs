@@ -47,15 +47,27 @@ impl Win95OverlaySim {
         }
         let old_x = record.tile_x as usize;
         let old_y = record.tile_y as usize;
+        let over_tall_building =
+            tile_in_bounds(old_x, old_y) && city.building_at(old_x, old_y) >= 0xfb;
         let mayday_sounds = usize::from(
             record.kind == XTHG_HELICOPTER
                 && record.state == 5
                 && record.height == 4
-                && !(tile_in_bounds(old_x, old_y) && city.building_at(old_x, old_y) >= 0xfb),
+                && !over_tall_building,
         );
+        let heli_freefly =
+            record.kind == XTHG_HELICOPTER && record.state == 2 && !over_tall_building;
         if !step_ambient_actor(&mut record, city, crt, lfsr, slot) {
             return PeAircraftSlotTickStats::default();
         }
+        // PE reads `+3/+4` after the move even when it cleared the kind.
+        let heavy_traffic = heli_freefly
+            && city
+                .traffic_density_at(
+                    usize::from(record.tile_x & !1),
+                    usize::from(record.tile_y & !1),
+                )
+                .is_some_and(|value| value >= 0xaa);
         if let Some(overlays) = city.traffic_overlays_mut() {
             overlays[slot] = record;
         }
@@ -67,6 +79,7 @@ impl Win95OverlaySim {
         PeAircraftSlotTickStats {
             changed: true,
             mayday_sounds,
+            heavy_traffic,
         }
     }
 
@@ -165,7 +178,7 @@ pub(super) fn pe_plane_morph_on_building_with_lfsr(
 /// PE `FUN_004540C0` state 2 @ `0x4541f1` after move: if manhattan to `+8/+9` `< 2`,
 /// re-roll targets near city center (`0x4cb458/0x4cb45c` ± `rand&0x3f-0x20`, clamp);
 /// with `rand&1` and empty XBLD+XTER at the heli tile, enter state 3.
-/// Skips the optional GetTickCount / `0x4e99e0` XTRF-threshold sound arm.
+/// The preceding XTRF `>= 0xaa` sound arm is reported by the slot tick.
 pub(super) fn pe_heli_state2_after_move<R: Win95OverlayRng>(
     record: &mut Win95OverlayRecord,
     city: &City,

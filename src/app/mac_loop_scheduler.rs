@@ -1691,7 +1691,7 @@ pub(super) fn tick_mac_actors_with_tick_source_and_redraw(
                         && city.traffic_density_at(x, y).unwrap_or(0) >= 0xaa
                         && *kind2_sound_deadline < sample_tick(now)
                     {
-                        sound_requests.push(PlacementSound::MacKind2Traffic);
+                        sound_requests.push(PlacementSound::Kind2Traffic);
                         *kind2_sound_deadline = sample_tick(now).wrapping_add(5000);
                     }
 

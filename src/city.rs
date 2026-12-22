@@ -713,6 +713,9 @@ pub struct City {
     pub(crate) mac_kind2_hotspot_runtime: Option<(u16, u16)>,
     /// Win95 `0x4e99d0`: sailboat spawn/handler budget (reset each overlay tick).
     pub(crate) pe_sailboat_budget: u16,
+    /// Win95 `0x4e99e0`: GetTickCount deadline for the helicopter heavy-traffic
+    /// sound; zero in `.data`, cleared by the `0x40e7b6` reset and SpawnHelicopter.
+    pub(crate) pe_heli_traffic_sound_deadline: u32,
     /// Win95 `0x4ca41c` PlaceXUND subway/crossover occupancy (MISC `0x0fe8`;
     /// hydrate `0x431a40`, persist `0x4340b8`).
     pub(crate) pe_xund_occupancy: u16,

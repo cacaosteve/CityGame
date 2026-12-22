@@ -246,7 +246,7 @@ fn pe_heli_state5_descends_then_morphs_to_kind6() {
 #[test]
 fn pe_heli_state2_steers_then_rerolls_toward_state3() {
     // PE FUN_004540C0 state 2: turn toward +8/+9, move; manhattan <2 → re-roll
-    // targets; rand&1 + empty XBLD/XTER → state 3. GetTickCount arm skipped.
+    // targets; rand&1 + empty XBLD/XTER → state 3.
     let mut city =
         City::new_blank(std::path::Path::new("/tmp/heli-state2.sc2"), "HeliState2").expect("city");
     assert!(city.place_ambient_port_actor(10, 10, XTHG_HELICOPTER, 2));
@@ -1122,4 +1122,60 @@ fn ambient_airplane_steps_east_and_despawns_off_map() {
     assert_eq!(city.text_overlay_at(CITY_WIDTH - 1, 10), Some(0));
     // PE FUN_004507D0 clears kind only; height remains.
     assert_eq!(record.height, city.altitude_at(10, 10));
+}
+
+#[test]
+fn pe_heli_state2_reports_heavy_traffic_at_the_moved_to_microsim_cell() {
+    // PE `0x4541f1..0x454215`: after the move, `XTRF[x/2][y/2] >= 0xaa`.
+    let run = |traffic: u8, building: u8| {
+        let mut city =
+            City::new_blank(std::path::Path::new("/tmp/heli-traffic.sc2"), "HeliTraffic")
+                .expect("city");
+        assert!(city.place_ambient_port_actor(11, 10, XTHG_HELICOPTER, 2));
+        let slot = city
+            .traffic_overlays()
+            .unwrap()
+            .iter()
+            .position(|r| r.kind == XTHG_HELICOPTER)
+            .expect("heli");
+        let record = &mut city.traffic_overlays_mut().unwrap()[slot];
+        record.state = 2;
+        record.height = 0xa;
+        record.lane = 2;
+        record.sub_x = 13;
+        record.target_x = 60;
+        record.target_y = 10;
+        city.set_traffic_density(12, 10, traffic);
+        city.set_traffic_density(11, 10, if building == 0 { 0 } else { traffic });
+        city.set_building(11, 10, building);
+        let mut crt = Win95CrtRand::new(1);
+        let mut lfsr = Win95Lfsr::new(1);
+        let stats = Win95OverlaySim::new()
+            .tick_pe_aircraft_slot_with_stats(&mut city, slot, &mut crt, &mut lfsr);
+        let record = city.traffic_overlays().unwrap()[slot];
+        (
+            stats.heavy_traffic,
+            record.kind,
+            (record.tile_x, record.tile_y),
+        )
+    };
+    assert_eq!(run(0xaa, 0), (true, XTHG_HELICOPTER, (12, 10)));
+    assert_eq!(run(0xa9, 0), (false, XTHG_HELICOPTER, (12, 10)));
+    // `0x454123` morphs over XBLD `>= 0xfb` before the state-2 arm.
+    assert_eq!(run(0xff, 0xfb).0, false);
+}
+
+#[test]
+fn pe_heli_traffic_sound_deadline_is_strict_and_reset_by_spawn() {
+    let mut city =
+        City::new_blank(std::path::Path::new("/tmp/heli-sound.sc2"), "HeliSound").expect("city");
+    // `.data` zero and unsigned `jbe`: tick 0 does not play.
+    assert!(!city.pe_heli_traffic_sound_due(0));
+    assert!(city.pe_heli_traffic_sound_due(1));
+    assert!(!city.pe_heli_traffic_sound_due(5001));
+    assert!(city.pe_heli_traffic_sound_due(5002));
+    assert_eq!(city.pe_heli_traffic_sound_deadline, 10_002);
+    assert!(city.place_ambient_port_actor(10, 10, XTHG_HELICOPTER, 2));
+    assert_eq!(city.pe_heli_traffic_sound_deadline, 0);
+    assert!(city.pe_heli_traffic_sound_due(6000));
 }

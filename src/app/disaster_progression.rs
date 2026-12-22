@@ -407,6 +407,15 @@ impl ViewerState {
         if aircraft.mayday_sounds > 0 {
             self.queue_disaster_extra_sounds(PlacementSound::Mayday, aircraft.mayday_sounds);
         }
+        // One walker pass reads GetTickCount once per helicopter; a second
+        // helicopter in the same pass sees the deadline the first one set.
+        if aircraft.heavy_traffic > 0
+            && self
+                .city
+                .pe_heli_traffic_sound_due(sdl3::timer::ticks() as u32)
+        {
+            self.queue_disaster_extra_sounds(PlacementSound::Kind2Traffic, 1);
+        }
         if monster.attack_sounds > 0 {
             self.queue_disaster_extra_sounds(PlacementSound::PowerLine, monster.attack_sounds);
         }

@@ -120,6 +120,9 @@ pub struct PeAircraftSlotTickStats {
     pub changed: bool,
     /// PE `FUN_00401096(0x203)` from helicopter state 5 when `+5 == 4`.
     pub mayday_sounds: usize,
+    /// Helicopter state 2 ended its move over XTRF `>= 0xaa` (`0x454211`); the
+    /// caller applies the `0x4e99e0` GetTickCount gate before sound `0x1fe`.
+    pub heavy_traffic: bool,
 }
 
 trait Win95OverlayRng {

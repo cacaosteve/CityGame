@@ -1288,6 +1288,10 @@ impl ViewerState {
                 }
                 effect.update_title = true;
             }
+            AppCommand::PeDebug(index) => {
+                self.run_pe_debug_command(*index);
+                effect.update_title = true;
+            }
             AppCommand::OpenMacPaper(page) => {
                 if self.engine_fidelity == EngineFidelity::Mac68k
                     && self.mode == AppMode::CityView

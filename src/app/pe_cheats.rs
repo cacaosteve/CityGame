@@ -129,6 +129,7 @@ impl ViewerState {
             }
             3 => self.set_pe_cheat_trigger_disaster(DisasterKind::BlizzardFlood),
             4 => self.set_pe_cheat_trigger_disaster(DisasterKind::Firestorm),
+            5 => self.insert_pe_debug_menu(),
             6 => self.open_military_base_dialog(),
             7 => self.open_pe_joke_dialog(),
             _ => {}
@@ -139,12 +140,17 @@ impl ViewerState {
     /// `0x40cb28`/`0x40cb7f`/`0x40cba9`: store the trigger type in
     /// `[0x4ca420]` and the city center (`0x4cb458/0x4cb45c`) in `0x4caa58`.
     fn set_pe_cheat_trigger_disaster(&mut self, kind: DisasterKind) {
+        self.set_pe_trigger_disaster_at(kind, self.city.pe_city_center());
+    }
+
+    /// `[0x4ca420] = type` and `0x40174e(0x4caa58, x, y)`: the idle poll starts it.
+    pub(super) fn set_pe_trigger_disaster_at(&mut self, kind: DisasterKind, point: (i16, i16)) {
         let trigger = disaster_kind_misc_type(kind);
         self.city.pe_w_trigger_disaster = trigger as u16;
         if pe_misc_mirror_storage_active(&self.city, self.engine_fidelity) {
             self.city
                 .set_misc_u32_at(MISC_TRIGGER_DISASTER_OFFSET, trigger);
         }
-        self.pe_idle_scheduler.pending_disaster_point = Some(self.city.pe_city_center());
+        self.pe_idle_scheduler.pending_disaster_point = Some(point);
     }
 }

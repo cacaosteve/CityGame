@@ -137,6 +137,7 @@ pub(super) enum AppCommand {
     ReturnToTitle,
     OpenCityInfo(CityInfoDialog),
     OpenMacPaper(u8),
+    PeDebug(u8),
     SetSpeed(GameSpeed),
     SetTool(EditTool),
     RotateView(i32),
@@ -278,6 +279,9 @@ pub(super) fn app_command_for_menu_command(command: i32) -> Option<AppCommand> {
         72 => AppCommand::ToggleNewspaperExtra,
         menu_model::CMD_MAC_PAPER_FIRST..=145 => {
             AppCommand::OpenMacPaper((command - menu_model::CMD_MAC_PAPER_FIRST) as u8)
+        }
+        menu_model::CMD_PE_DEBUG_FIRST..=161 => {
+            AppCommand::PeDebug((command - menu_model::CMD_PE_DEBUG_FIRST) as u8)
         }
         80 => AppCommand::OpenCityInfo(CityInfoDialog::Help),
         81 => AppCommand::ToggleBalloonHelp,

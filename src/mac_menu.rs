@@ -17,6 +17,7 @@ unsafe extern "C" {
     fn sc2000_set_newspaper_extra(enabled: i32);
     fn sc2000_set_newspaper_papers(enabled: i32, names: *const u8, count: i32, selected: i32);
     fn sc2000_set_balloon_help(enabled: i32);
+    fn sc2000_set_pe_debug_menu(visible: i32);
     fn sc2000_set_graphics_preference(prefer_replacement: i32);
     fn sc2000_set_citygame_overrides(effects: i32, music: i32, city_music: i32, toolbar: i32);
     fn sc2000_set_citygame_newspaper(enabled: i32);
@@ -129,6 +130,13 @@ pub fn set_newspaper_papers(enabled: bool, names: [u8; 6], count: u8, selected: 
             i32::from(count),
             i32::from(selected),
         );
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_pe_debug_menu(visible: bool) {
+    unsafe {
+        sc2000_set_pe_debug_menu(i32::from(visible));
     }
 }
 
@@ -317,6 +325,9 @@ pub fn set_newspaper_papers(_enabled: bool, _names: [u8; 6], _count: u8, _select
 
 #[cfg(not(target_os = "macos"))]
 pub fn set_balloon_help(_enabled: bool) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn set_pe_debug_menu(_visible: bool) {}
 
 #[cfg(not(target_os = "macos"))]
 pub fn set_graphics_preference(_prefer_replacement: bool) {}

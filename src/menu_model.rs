@@ -91,6 +91,9 @@ pub const CMD_APPEARANCE_SYSTEM: i32 = 130;
 pub const CMD_APPEARANCE_LIGHT: i32 = 131;
 pub const CMD_APPEARANCE_DARK: i32 = 132;
 pub const CMD_MAC_PAPER_FIRST: i32 = 140;
+/// Win95 MENU 223 (`priscilla` cheat), in resource order.
+pub const CMD_PE_DEBUG_FIRST: i32 = 150;
+pub const PE_DEBUG_MENU_TITLE: &str = "Debug";
 pub const MAC_PAPER_NAMES: [&str; 6] = [
     "Picayune",
     "Courier",
@@ -165,6 +168,30 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
     }
     items
 }
+
+const fn pe_debug_item(index: i32, label: &'static str) -> MenuEntry {
+    MenuEntry::Command {
+        id: CMD_PE_DEBUG_FIRST + index,
+        label,
+        accel: None,
+        checkable: false,
+    }
+}
+
+const PE_DEBUG_ITEMS: [MenuEntry; 12] = [
+    pe_debug_item(0, "Show Version Info..."),
+    pe_debug_item(1, "More Money"),
+    pe_debug_item(2, "Add All Gifts"),
+    pe_debug_item(3, "Add All Inventions"),
+    pe_debug_item(4, "Melt Down"),
+    pe_debug_item(5, "Microwave"),
+    pe_debug_item(6, "Volcano"),
+    pe_debug_item(7, "Fire Storm"),
+    pe_debug_item(8, "Mass Riots"),
+    pe_debug_item(9, "Major Flood"),
+    pe_debug_item(10, "Toxic Spill"),
+    pe_debug_item(11, "Graph Kludge"),
+];
 
 pub fn menus() -> &'static [MenuDef] {
     &[
@@ -621,6 +648,10 @@ pub fn menus() -> &'static [MenuDef] {
             ],
         },
         MenuDef {
+            title: PE_DEBUG_MENU_TITLE,
+            items: &PE_DEBUG_ITEMS,
+        },
+        MenuDef {
             title: "Help",
             items: &[
                 MenuEntry::Command {
@@ -645,7 +676,7 @@ pub fn menus() -> &'static [MenuDef] {
             ],
         },
         MenuDef {
-            title: "Debug",
+            title: "Developer",
             items: &[
                 MenuEntry::Command {
                     id: CMD_RELOAD_ASSETS,
@@ -754,6 +785,8 @@ pub struct MenuCheckState {
     pub mac_paper_count: u8,
     pub mac_paper_names: [u8; 6],
     pub mac_paper_selected: u8,
+    /// Win95 `[0x4c7104]`: the `priscilla` cheat inserted MENU 223.
+    pub pe_debug_menu: bool,
     pub balloon_help: bool,
     pub prefer_replacement_graphics: bool,
     pub citygame_effects: bool,
@@ -784,6 +817,7 @@ impl Default for MenuCheckState {
             mac_paper_count: 0,
             mac_paper_names: [0; 6],
             mac_paper_selected: 0,
+            pe_debug_menu: false,
             balloon_help: false,
             prefer_replacement_graphics: false,
             citygame_effects: false,
@@ -882,6 +916,10 @@ impl MenuCheckState {
             return false;
         }
         true
+    }
+
+    pub fn menu_visible(self, title: &str) -> bool {
+        title != PE_DEBUG_MENU_TITLE || (self.pe_debug_menu && !self.mac_fidelity)
     }
 
     pub fn menu_enabled(self, title: &str) -> bool {

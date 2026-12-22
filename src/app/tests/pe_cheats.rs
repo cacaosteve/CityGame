@@ -170,3 +170,85 @@ fn win95_joke_cheat_opens_the_timed_modal_dialog_0xe8() {
     assert!(state.pe_joke_dialog.is_none());
     assert!(!state.pe_joke_dialog_pointer_down(Vec2::new(2.0, 2.0), window));
 }
+
+#[test]
+fn win95_priscilla_inserts_debug_menu_223_and_runs_its_handlers() {
+    use crate::menu_model::{CMD_PE_DEBUG_FIRST, PE_DEBUG_MENU_TITLE};
+    let mut state = win95_city();
+    assert!(!state.menu_checks.menu_visible(PE_DEBUG_MENU_TITLE));
+    let funds = state.city.city_funds();
+    state.run_pe_debug_command(1);
+    assert_eq!(state.city.city_funds(), funds);
+
+    type_text(&mut state, "priscilla");
+    assert!(state.menu_checks.pe_debug_menu);
+    assert!(state.menu_checks.menu_visible(PE_DEBUG_MENU_TITLE));
+    let debug = crate::menu_model::menus()
+        .iter()
+        .position(|menu| menu.title == PE_DEBUG_MENU_TITLE)
+        .unwrap();
+    assert_eq!(crate::menu_model::menus()[debug + 1].title, "Help");
+    assert!(matches!(
+        crate::app::command_bus::app_command_for_menu_command(CMD_PE_DEBUG_FIRST + 11),
+        Some(AppCommand::PeDebug(11))
+    ));
+
+    state.run_pe_debug_command(1);
+    assert_eq!(state.city.city_funds(), funds + 500_000);
+
+    state.run_pe_debug_command(7);
+    assert_eq!(
+        u32::from(state.city.pe_w_trigger_disaster),
+        disaster_kind_misc_type(DisasterKind::Firestorm)
+    );
+    assert_eq!(
+        state.pe_idle_scheduler.pending_disaster_point,
+        Some(state.city.pe_city_center())
+    );
+
+    state.run_pe_debug_command(4);
+    assert_eq!(
+        u32::from(state.city.pe_w_trigger_disaster),
+        disaster_kind_misc_type(DisasterKind::Meltdown)
+    );
+    assert_eq!(state.pe_idle_scheduler.pending_disaster_point, Some((0, 0)));
+
+    let mut crt = state.pe_process_crt;
+    let y = crt.random_mod(126) + 1;
+    let x = crt.random_mod(126) + 1;
+    state.run_pe_debug_command(6);
+    assert_eq!(
+        u32::from(state.city.pe_w_trigger_disaster),
+        disaster_kind_misc_type(DisasterKind::Volcano)
+    );
+    assert_eq!(
+        state.pe_idle_scheduler.pending_disaster_point,
+        Some((x as i16, y as i16))
+    );
+    assert_eq!(state.pe_process_crt, crt);
+
+    // Graph Kludge: newest-12 maximum (floored) clamps all 52 samples.
+    state.city.set_chunk_u32_values("XGRP", 0, &[0; 16 * 52]);
+    let mut series = vec![5_u32; 52];
+    series[3] = 40;
+    series[20] = 900;
+    state.city.set_chunk_u32_values("XGRP", 0, &series);
+    let mut police = vec![0_u32; 52];
+    police[30] = 500;
+    state.city.set_chunk_u32_values("XGRP", 8 * 52 * 4, &police);
+    state.run_pe_debug_command(11);
+    let graph = state.city.chunk_u32_values("XGRP", 0, 52);
+    assert_eq!(graph[3], 40);
+    assert_eq!(graph[20], 40);
+    assert_eq!(graph[0], 5);
+    assert_eq!(
+        state.city.chunk_u32_values("XGRP", 8 * 52 * 4 + 30 * 4, 1),
+        vec![100]
+    );
+
+    let mut mac = win95_city();
+    mac.engine_fidelity = EngineFidelity::Mac68k;
+    mac.menu_checks.pe_debug_menu = true;
+    mac.menu_checks.mac_fidelity = true;
+    assert!(!mac.menu_checks.menu_visible(PE_DEBUG_MENU_TITLE));
+}

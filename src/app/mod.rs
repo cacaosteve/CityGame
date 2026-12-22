@@ -186,6 +186,7 @@ pub(super) fn mac_rci_candidate_finalizer_probe(
 mod bond_prompts;
 mod joke_dialog;
 mod pe_cheats;
+mod pe_debug_menu;
 mod runtime;
 mod scenario;
 mod scenario_lifecycle;

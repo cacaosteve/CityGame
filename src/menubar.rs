@@ -105,6 +105,9 @@ impl MenubarUi {
 
         let mut x = 8.0 * scale;
         for (index, menu) in menu_model::menus().iter().enumerate() {
+            if !checks.menu_visible(menu.title) {
+                continue;
+            }
             let label_w = pixel_text_width(menu.title, text_scale);
             let pad = 6.0 * scale;
             let tab_w = label_w + pad * 2.0;
@@ -320,7 +323,7 @@ impl MenubarUi {
         let bar_h = Self::bar_height(pixel_scale);
         let (safe_top, _, _, _) = crate::platform_ui::safe_area_insets(pixel_scale);
         let bar_y = safe_top;
-        let tabs = tab_layout(text_scale, scale);
+        let tabs = tab_layout(checks, text_scale, scale);
 
         if screen.y < bar_y + bar_h {
             if screen.y < bar_y {
@@ -393,10 +396,14 @@ fn row_height(text_scale: f32, scale: f32) -> f32 {
     (5.0 * text_scale + 6.0 * scale).max(14.0)
 }
 
-fn tab_layout(text_scale: f32, scale: f32) -> Vec<(f32, f32)> {
+fn tab_layout(checks: MenuCheckState, text_scale: f32, scale: f32) -> Vec<(f32, f32)> {
     let mut x = 8.0 * scale;
     let mut tabs = Vec::new();
     for menu in menu_model::menus() {
+        if !checks.menu_visible(menu.title) {
+            tabs.push((x, x));
+            continue;
+        }
         let label_w = pixel_text_width(menu.title, text_scale);
         let pad = 6.0 * scale;
         let tab_w = label_w + pad * 2.0;

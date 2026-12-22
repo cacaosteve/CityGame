@@ -211,6 +211,7 @@ enum {
 - (void)openNewspaper:(id)sender { [self sendCommand:SC2KCommandOpenNewspaper]; }
 - (void)openCourier:(id)sender { [self sendCommand:SC2KCommandOpenCourier]; }
 - (void)openMacPaper:(NSMenuItem *)sender { [self sendCommand:140 + sender.tag]; }
+- (void)peDebugCommand:(NSMenuItem *)sender { [self sendCommand:150 + sender.tag]; }
 - (void)openExtra:(id)sender { [self sendCommand:SC2KCommandOpenExtra]; }
 - (void)openHelp:(id)sender { [self sendCommand:SC2KCommandOpenHelp]; }
 - (void)toggleBalloonHelp:(id)sender { [self sendCommand:SC2KCommandToggleBalloonHelp]; }
@@ -517,8 +518,8 @@ void sc2000_install_menu(SC2KMenuCallback callback, SC2KDocumentOpenCallback doc
 
         sc2000_set_data_map_mode(SC2KCommandDataMapCity);
 
-        NSMenuItem *debugRoot = [[NSMenuItem alloc] initWithTitle:@"Debug" action:nil keyEquivalent:@""];
-        NSMenu *debugMenu = [[NSMenu alloc] initWithTitle:@"Debug"];
+        NSMenuItem *debugRoot = [[NSMenuItem alloc] initWithTitle:@"Developer" action:nil keyEquivalent:@""];
+        NSMenu *debugMenu = [[NSMenu alloc] initWithTitle:@"Developer"];
         [debugMenu addItem:SC2KMenuItem(@"Reload Assets", @selector(reloadAssets:), @"r", command)];
         // Mac 68k map keys: '+' zoom in, '-' zoom out. ('=' rotate is handled in-app so it
         // works consistently regardless of which window is focused — no menu accelerator.)
@@ -597,6 +598,44 @@ void sc2000_set_newspaper_papers(int enabled, const unsigned char *names, int co
             item.tag = i;
             item.state = i == selected ? NSControlStateValueOn : NSControlStateValueOff;
             [gNewspaperMenu addItem:item];
+        }
+    }
+}
+
+static NSMenuItem *gPeDebugRoot = nil;
+
+// Win95 `priscilla` cheat: MENU 223 inserted once before Help.
+void sc2000_set_pe_debug_menu(int visible) {
+    @autoreleasepool {
+        NSMenu *mainMenu = NSApp.mainMenu;
+        if (mainMenu == nil) return;
+        if (!visible) {
+            if (gPeDebugRoot != nil && [mainMenu indexOfItem:gPeDebugRoot] >= 0) {
+                [mainMenu removeItem:gPeDebugRoot];
+            }
+            return;
+        }
+        if (gPeDebugRoot == nil) {
+            NSString *labels[] = {
+                @"Show Version Info...", @"More Money", @"Add All Gifts", @"Add All Inventions",
+                @"Melt Down", @"Microwave", @"Volcano", @"Fire Storm", @"Mass Riots",
+                @"Major Flood", @"Toxic Spill", @"Graph Kludge",
+            };
+            gPeDebugRoot = [[NSMenuItem alloc] initWithTitle:@"Debug" action:nil keyEquivalent:@""];
+            NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Debug"];
+            for (int i = 0; i < 12; i++) {
+                NSMenuItem *item = SC2KMenuItem(labels[i], @selector(peDebugCommand:), @"", 0);
+                item.tag = i;
+                [menu addItem:item];
+            }
+            gPeDebugRoot.submenu = menu;
+        }
+        if ([mainMenu indexOfItem:gPeDebugRoot] >= 0) return;
+        NSInteger help = [mainMenu indexOfItemWithTitle:@"Help"];
+        if (help < 0) {
+            [mainMenu addItem:gPeDebugRoot];
+        } else {
+            [mainMenu insertItem:gPeDebugRoot atIndex:help];
         }
     }
 }

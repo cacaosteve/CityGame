@@ -211,6 +211,7 @@ impl ViewerState {
         self.sign_dialog = Some(SignDialogState {
             sign_id,
             pending_mac_tile: None,
+            building_name: false,
             select_all: false,
             caret: text.chars().count(),
             original_text: text.clone(),
@@ -218,6 +219,22 @@ impl ViewerState {
         });
         self.query_is_inspect = false;
         self.refresh_status_line();
+    }
+
+    /// Win95 `QuerySpecificItem` (`0x44d24e..0x44d2e9`) and Mac export 158
+    /// (`_TESetText`/`_TESetSelect`, then `_BlockMove` on OK) edit the XLAB name
+    /// in place over the query; the copy-back is verbatim.
+    pub(super) fn open_building_name_dialog(&mut self, text_id: u8) {
+        let text = self.city.label_at(text_id).unwrap_or("").to_owned();
+        self.sign_dialog = Some(SignDialogState {
+            sign_id: text_id,
+            pending_mac_tile: None,
+            building_name: true,
+            select_all: true,
+            caret: text.chars().count(),
+            original_text: text.clone(),
+            text,
+        });
     }
 
     pub(super) fn cancel_sign_dialog(&mut self) {
@@ -477,6 +494,10 @@ impl ViewerState {
                     self.city.set_label(dialog.sign_id, dialog.text);
                     self.city.set_text_overlay(x, y, dialog.sign_id);
                 }
+                return;
+            }
+            if dialog.building_name {
+                self.city.set_label(dialog.sign_id, dialog.text);
                 return;
             }
             let text = if dialog.text.is_empty() {

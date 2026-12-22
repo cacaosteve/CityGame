@@ -444,6 +444,7 @@ fn seed_all_modal_dialogs(state: &mut ViewerState) {
     });
     state.city.set_label(2, "Draft Sign");
     state.sign_dialog = Some(SignDialogState {
+        building_name: false,
         sign_id: 2,
         pending_mac_tile: None,
         select_all: false,

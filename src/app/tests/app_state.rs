@@ -3475,6 +3475,52 @@ fn query_specific_item_requests_the_building_sounds_on_both_engines() {
 }
 
 #[test]
+fn query_specific_item_edits_the_building_name_in_place() {
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let text_id = MIN_SIM_TEXT_ENTRIES + 10;
+        let mut city = City::new_blank("/tmp/query-name.sc2", "QueryName").unwrap();
+        city.set_text_overlay(20, 20, text_id);
+        city.set_microsim_tile_id(10, 0xd3);
+        city.set_label(text_id, "Fire Station 1");
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+
+        state.begin_tile_inspect(20, 20);
+        assert_eq!(
+            state.city_info_dialog,
+            Some(CityInfoDialog::Query { x: 20, y: 20 })
+        );
+        let dialog = state.sign_dialog.as_ref().expect("name editor");
+        assert!(dialog.building_name && dialog.select_all);
+        assert_eq!(dialog.text, "Fire Station 1");
+        state.append_sign_dialog_text("Engine 9");
+        state.commit_sign_dialog();
+        assert_eq!(
+            state.city.label_at(text_id),
+            Some("Engine 9"),
+            "{fidelity:?}"
+        );
+        assert_eq!(state.city.text_overlay_at(20, 20), Some(text_id));
+
+        state.begin_tile_inspect(20, 20);
+        state.append_sign_dialog_text("Discarded");
+        state.cancel_sign_dialog();
+        assert_eq!(state.city.label_at(text_id), Some("Engine 9"));
+
+        // The copy-back is verbatim: no "Sign" default for an empty name.
+        state.begin_tile_inspect(20, 20);
+        state.backspace_sign_dialog_text();
+        state.commit_sign_dialog();
+        assert_eq!(state.city.label_at(text_id).unwrap_or(""), "");
+
+        // Tile id 0 is the plain query (PE `0x402e19`, Mac export 156).
+        state.city.set_microsim_tile_id(10, 0);
+        state.begin_tile_inspect(20, 20);
+        assert!(state.sign_dialog.is_none());
+    }
+}
+
+#[test]
 fn win95_app_reactivation_plays_0x212_unless_iconic() {
     let mut state = test_state(City::new_blank("/tmp/activate.sc2", "Activate").unwrap());
     state.engine_fidelity = EngineFidelity::Win95;

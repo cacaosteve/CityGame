@@ -327,6 +327,9 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
     } else if state.mode == AppMode::CityView && state.tool == EditTool::Query {
         state.inspect_tile_at(screen, window_size, pixel_scale);
         feedback(state, MapInteractionFeedback::UpdateTitle);
+        if state.sign_dialog.is_some() {
+            feedback(state, MapInteractionFeedback::StartSignInput);
+        }
     } else if state.mode == AppMode::CityView && state.tool == EditTool::Center {
         if let Some((tile_x, tile_y)) = state.hover_tile {
             if state.city.pe_center_tool_downs_helicopter(tile_x, tile_y) {

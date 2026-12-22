@@ -83,10 +83,11 @@ impl ViewerState {
 
         push_ui_rect(solids, rect, [0.66, 0.66, 0.66, 1.0], depth);
         push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
+        let title = if dialog.building_name { "Name" } else { "Sign" };
         ui::push_pixel_text(
             solids,
-            "Sign",
-            rect.x + (rect.w - ui::pixel_text_width("Sign", scale)) * 0.5,
+            title,
+            rect.x + (rect.w - ui::pixel_text_width(title, scale)) * 0.5,
             rect.y + 12.0,
             scale,
             [0.0, 0.0, 0.0, 1.0],

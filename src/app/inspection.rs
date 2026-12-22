@@ -639,7 +639,8 @@ impl ViewerState {
         }
         // Mac CODE 3 export 158 (slot 16 for overlay 0x33..0xc8) plays the
         // same sound switch before its rename window.
-        if let Some(record) = pe_query_specific_item_record(&self.city, x, y) {
+        let specific = pe_query_specific_item_record(&self.city, x, y);
+        if let Some(record) = specific {
             for sound in pe_query_specific_item_sounds(record) {
                 self.queue_disaster_extra_sounds(sound, 1);
             }
@@ -661,6 +662,11 @@ impl ViewerState {
         self.open_city_info_dialog(dialog);
         // Always keep Query open after inspect (toolbar dialogs toggle; Query refreshes).
         self.city_info_dialog = Some(dialog);
+        if specific.is_some()
+            && let Some(text_id) = self.city.text_overlay_at(x, y)
+        {
+            self.open_building_name_dialog(text_id);
+        }
         log::info!(
             "inspect tile ({x}, {y}) xter=0x{:02x} xbld=0x{:02x} xund=0x{:02x} altm land={} water={} struct={} xzon=0x{:02x} xbit=0x{:02x}{water_status}{power_status} building_pipe_present={} structural_pipe_eligible={} base_pipe_present={} water_network={} render={:?} overlay={:?} compass={} camera_rotation={}",
             self.city.terrain_at(x, y),

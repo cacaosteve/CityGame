@@ -1009,6 +1009,9 @@ struct ViewerState {
     /// Tool selected before a Win95 Shift/Ctrl click borrowed Query or Bulldoze.
     pe_modifier_tool_restore: Option<ui::EditTool>,
     map_shortcut_menu: Option<shortcut_menu::MapShortcutMenu>,
+    /// Win95 view `[+0x10c]`: set once the shortcut menu closes, cleared by
+    /// Center Map `0x412960` or by the next view press, which it swallows.
+    pe_skip_next_view_click: bool,
     pe_cheat_matcher: pe_cheats::PeCheatMatcher,
     music_enabled: bool,
     no_disasters_enabled: bool,

@@ -159,7 +159,8 @@ pub(super) fn handle_map_left_pointer_down(
     );
 }
 
-/// Win95 city and terrain views share `0x4106c0`, which pages from the hidden
+/// Win95 city and terrain views share `0x4106c0`. It first drops the press
+/// armed by the shortcut menu (`[+0x10c]`), then pages from the hidden
 /// vertical scrollbar strip before any tool runs. Returns whether it took the press.
 pub(super) fn begin_win95_scrollbar_strip_page(
     state: &mut ViewerState,
@@ -167,9 +168,13 @@ pub(super) fn begin_win95_scrollbar_strip_page(
     window_size: (u32, u32),
     pixel_scale: f32,
 ) -> bool {
-    state.engine_fidelity.uses_win95()
-        && matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
-        && state.pe_scrollbar_strip_page(screen, window_size, pixel_scale)
+    if !state.engine_fidelity.uses_win95()
+        || !matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
+    {
+        return false;
+    }
+    std::mem::take(&mut state.pe_skip_next_view_click)
+        || state.pe_scrollbar_strip_page(screen, window_size, pixel_scale)
 }
 
 /// Mac map presses replace the selected tool with the Option centring path.

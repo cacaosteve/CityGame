@@ -1270,11 +1270,18 @@ fn win95_hidden_vertical_scrollbar_strip_pages_like_0x4106c0() {
             assert_ne!(state.camera, setup(mode, EngineFidelity::Win95).camera);
             assert_eq!(state.camera, expected.camera, "{mode:?} y={y}");
         }
-        // The hidden horizontal band and the rest of the view reach the tool.
+        // The size-box corner `+0xe8` swallows the press without scrolling;
+        // the hidden horizontal band and the rest of the view reach the tool.
         let mut state = setup(mode, EngineFidelity::Win95);
         let before = state.camera;
-        for point in [
+        assert!(begin_win95_scrollbar_strip_page(
+            &mut state,
             Vec2::new(right, WINDOW.1 as f32 - 8.0),
+            WINDOW,
+            SCALE
+        ));
+        for point in [
+            Vec2::new(WINDOW.0 as f32 - 17.0, WINDOW.1 as f32 - 8.0),
             Vec2::new(WINDOW.0 as f32 - 17.0, 400.0),
         ] {
             assert!(!begin_win95_scrollbar_strip_page(
@@ -1290,6 +1297,56 @@ fn win95_hidden_vertical_scrollbar_strip_pages_like_0x4106c0() {
             SCALE
         ));
     }
+}
+
+#[test]
+fn win95_shortcut_menu_arms_one_skipped_view_press_like_0x412884() {
+    use crate::app::map_interaction::begin_win95_scrollbar_strip_page;
+    use crate::app::shortcut_menu::MapShortcutItem;
+    let target = |state: &ViewerState| tile_screen(state, (40, 40));
+    let item_point = |state: &ViewerState, item| {
+        (0..WINDOW.1)
+            .flat_map(|y| {
+                (0..WINDOW.0)
+                    .step_by(4)
+                    .map(move |x| Vec2::new(x as f32, y as f32))
+            })
+            .find(|&p| state.map_shortcut_item_at(p, WINDOW, SCALE) == Some(item))
+            .expect("menu item on screen")
+    };
+    let inner = Vec2::new(300.0, 300.0);
+
+    // Query (and any non-Center close) arms the skip; one view press clears it.
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    let point = target(&state);
+    assert!(state.open_map_shortcut_menu(point, WINDOW, SCALE));
+    let query = item_point(&state, MapShortcutItem::QueryTile);
+    state.click_map_shortcut_menu(query, WINDOW, SCALE);
+    state.close_city_info_dialog();
+    assert!(begin_win95_scrollbar_strip_page(
+        &mut state, inner, WINDOW, SCALE
+    ));
+    assert!(!begin_win95_scrollbar_strip_page(
+        &mut state, inner, WINDOW, SCALE
+    ));
+
+    // Escape / outside dismissal arms it too.
+    assert!(state.open_map_shortcut_menu(point, WINDOW, SCALE));
+    assert!(state.close_map_shortcut_menu());
+    assert!(begin_win95_scrollbar_strip_page(
+        &mut state, inner, WINDOW, SCALE
+    ));
+    assert!(!begin_win95_scrollbar_strip_page(
+        &mut state, inner, WINDOW, SCALE
+    ));
+
+    // Center Map `0x412960` clears it.
+    assert!(state.open_map_shortcut_menu(point, WINDOW, SCALE));
+    let center = item_point(&state, MapShortcutItem::CenterMap);
+    state.click_map_shortcut_menu(center, WINDOW, SCALE);
+    assert!(!begin_win95_scrollbar_strip_page(
+        &mut state, inner, WINDOW, SCALE
+    ));
 }
 
 #[test]

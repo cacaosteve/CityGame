@@ -64,8 +64,12 @@ impl ViewerState {
         true
     }
 
+    /// `0x412884` arms the one-shot view-press skip after `TrackPopupMenu`
+    /// returns, however the menu closed.
     pub(super) fn close_map_shortcut_menu(&mut self) -> bool {
-        self.map_shortcut_menu.take().is_some()
+        let open = self.map_shortcut_menu.take().is_some();
+        self.pe_skip_next_view_click |= open;
+        open
     }
 
     pub(super) fn map_shortcut_item_at(
@@ -87,7 +91,8 @@ impl ViewerState {
         pixel_scale: f32,
     ) -> Option<MapShortcutItem> {
         let item = self.map_shortcut_item_at(point, window_size, pixel_scale);
-        let menu = self.map_shortcut_menu.take()?;
+        let menu = self.map_shortcut_menu?;
+        self.close_map_shortcut_menu();
         let item = item?;
         self.run_map_shortcut_item(item, menu.screen, window_size, pixel_scale);
         Some(item)
@@ -103,6 +108,7 @@ impl ViewerState {
         match item {
             MapShortcutItem::CenterMap => {
                 self.pe_center_view_on_point(screen, window_size, pixel_scale);
+                self.pe_skip_next_view_click = false;
             }
             MapShortcutItem::QueryTile => self.inspect_tile_at(screen, window_size, pixel_scale),
             MapShortcutItem::BulldozeTile => {

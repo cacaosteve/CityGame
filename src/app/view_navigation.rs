@@ -296,8 +296,9 @@ impl ViewerState {
     /// presses. Its arrow and thumb rects from `0x411000` are empty, so a
     /// press below the fixed thumb top `(100 + SM_CYVTHUMB) / 2` is
     /// `SB_PAGEDOWN`, otherwise `SB_PAGEUP`; `0x411560` scrolls by
-    /// `∓2 * (client height / 2)`. The bottom band has no handler and falls
-    /// through to the tool. Returns whether the press paged the view.
+    /// `∓2 * (client height / 2)`. The corner box `+0xe8` (strip x, bottom
+    /// band y) swallows the press; the rest of the bottom band has no
+    /// handler and falls through to the tool. Returns whether it took the press.
     pub(super) fn pe_scrollbar_strip_page(
         &mut self,
         screen: Vec2,
@@ -312,9 +313,13 @@ impl ViewerState {
         if point.x < client.x - SCROLLBAR
             || point.x >= client.x
             || point.y < 0.0
-            || point.y >= client.y - SCROLLBAR
+            || point.y >= client.y
         {
             return false;
+        }
+        if point.y >= client.y - SCROLLBAR {
+            // Size-box corner `+0xe8`: `0x4106c0` returns before the tool.
+            return true;
         }
         let page = (client.y as i16 / 2) * 2;
         let delta = if point.y > THUMB_TOP { -page } else { page };

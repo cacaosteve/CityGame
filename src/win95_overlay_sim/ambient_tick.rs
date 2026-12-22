@@ -271,11 +271,9 @@ impl Win95OverlaySim {
                 // PE FUN_00456E10 XTXT handoff is not gated on loaded chunks —
                 // blank/new cities still paint `0x4CA600` occupancy.
                 // FUN_00456760: CRT SFX gate then LFSR (`0x401cad`) state rolls.
-                let (ok, play_sfx) =
+                let (ok, plays) =
                     step_pe_cargo_actor_with_streams(&mut next, city, crt, lfsr, slot);
-                if play_sfx {
-                    self.cargo_sfx_plays = self.cargo_sfx_plays.saturating_add(1);
-                }
+                self.cargo_sfx_plays = self.cargo_sfx_plays.saturating_add(plays);
                 if !ok {
                     continue;
                 }

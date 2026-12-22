@@ -43,10 +43,8 @@ impl Win95OverlaySim {
         let old_first_cargo_ship = first_cargo_ship_position(&table_snapshot);
         let old_x = record.tile_x as usize;
         let old_y = record.tile_y as usize;
-        let (ok, play_sfx) = step_pe_cargo_actor_with_streams(&mut record, city, crt, lfsr, slot);
-        if play_sfx {
-            self.cargo_sfx_plays = self.cargo_sfx_plays.saturating_add(1);
-        }
+        let (ok, plays) = step_pe_cargo_actor_with_streams(&mut record, city, crt, lfsr, slot);
+        self.cargo_sfx_plays = self.cargo_sfx_plays.saturating_add(plays);
         if !ok {
             return false;
         }
@@ -374,18 +372,22 @@ pub(super) fn step_pe_cargo_actor_mut<R: Win95OverlayRng>(
 }
 
 /// PE cargo Things tick `FUN_00456760`: CRT SFX gate then LFSR state machine.
-/// Returns `(moved_or_updated, play_sfx_0x205)`.
+/// Returns `(moved_or_updated, sfx_0x205_plays)`.
 pub(super) fn step_pe_cargo_actor_with_streams(
     record: &mut Win95OverlayRecord,
     city: &mut City,
     crt: &mut Win95CrtRand,
     lfsr: &mut Win95Lfsr,
     slot: usize,
-) -> (bool, bool) {
+) -> (bool, usize) {
     // PE @ `0x45676e`: always `rand()`; `test al,al` → optional `0x401096(0x205)`.
     let sfx = crt.random_u16();
-    let play_sfx = sfx & 0xff == 0;
-    (step_pe_cargo_actor_mut(record, city, lfsr, slot), play_sfx)
+    let gate_play = usize::from(sfx & 0xff == 0);
+    let was_state_three = record.state == 3;
+    let ok = step_pe_cargo_actor_mut(record, city, lfsr, slot);
+    // PE state 3 @ `0x456a5b..0x456a6f`: entering state 4 plays `0x205` again.
+    let state_four_play = usize::from(was_state_three && record.state == 4);
+    (ok, gate_play + state_four_play)
 }
 
 /// Mutable `FUN_00456E10` path: restore prior XTXT on the old tile, then paint

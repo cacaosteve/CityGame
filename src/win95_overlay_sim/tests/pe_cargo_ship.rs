@@ -215,7 +215,7 @@ fn cargo_tick_queues_sfx_0x205_when_crt_al_zero() {
     let (ok, play) =
         step_pe_cargo_actor_with_streams(&mut record, &mut city, &mut zero_al, &mut lfsr, slot);
     assert!(ok);
-    assert!(play, "al==0 must queue SFX 0x205");
+    assert_eq!(play, 1, "al==0 must queue SFX 0x205");
 
     let mut nonzero = Win95CrtRand::new(2);
     for _ in 0..10_000 {
@@ -231,7 +231,7 @@ fn cargo_tick_queues_sfx_0x205_when_crt_al_zero() {
     let mut lfsr2 = Win95Lfsr::new(2);
     let (_ok, play2) =
         step_pe_cargo_actor_with_streams(&mut record2, &mut city, &mut nonzero, &mut lfsr2, slot);
-    assert!(!play2, "nonzero al must not queue SFX");
+    assert_eq!(play2, 0, "nonzero al must not queue SFX");
 }
 
 #[test]
@@ -1145,4 +1145,49 @@ fn loaded_cargo_ship_turns_toward_southern_target_when_blocked() {
     assert_eq!(record.kind, XTHG_CARGO_SHIP);
     assert_eq!(record.tile_x, 10);
     assert_eq!(record.lane, 3, "turn one octant toward the southern target");
+}
+
+#[test]
+fn cargo_state3_roll_to_state4_plays_0x205_again() {
+    // PE FUN_00456760 state 3 @ 0x456a48: `0x401cad(0x1e) == 0` sets +2 = 4
+    // and calls 0x401096(0x205), independent of the entry CRT gate.
+    let mut city =
+        City::new_blank(std::path::Path::new("/tmp/ship-depart.sc2"), "ShipDepart").expect("city");
+    city.set_tile_bits(20, 20, crate::city::TileBits::new(0x04));
+    let record = Win95OverlayRecord {
+        kind: XTHG_CARGO_SHIP,
+        state: 3,
+        tile_x: 20,
+        tile_y: 20,
+        ..Default::default()
+    };
+    let mut crt = Win95CrtRand::new(2);
+    while {
+        let mut probe = crt;
+        probe.random_u16() & 0xff == 0
+    } {
+        let _ = crt.random_u16();
+    }
+    let (mut entered, mut stayed) = (None, None);
+    for seed in 1..5_000u16 {
+        let mut next = record;
+        let mut probe_crt = crt;
+        let (_, plays) = step_pe_cargo_actor_with_streams(
+            &mut next,
+            &mut city,
+            &mut probe_crt,
+            &mut Win95Lfsr::new(seed),
+            XTHG_FIRST_USABLE_SLOT,
+        );
+        match next.state {
+            4 => entered = entered.or(Some(plays)),
+            3 => stayed = stayed.or(Some(plays)),
+            other => panic!("state 3 left to {other}"),
+        }
+        if entered.is_some() && stayed.is_some() {
+            break;
+        }
+    }
+    assert_eq!(entered, Some(1), "state 3 -> 4 plays once");
+    assert_eq!(stayed, Some(0), "failed roll stays silent");
 }

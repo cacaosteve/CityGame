@@ -3430,3 +3430,33 @@ fn mac68k_pe_fun_00447020_wet_keeps_radioactivity_xbld_5_like_447210() {
     assert_eq!(city.building_at(20, 20), 5);
     assert!(city.tile_bits_at(20, 20).unwrap().water_tile());
 }
+
+#[test]
+fn win95_query_specific_item_paint_requests_the_building_sounds() {
+    use PlacementSound::*;
+    for (fidelity, tile_id, stat0, expected) in [
+        (EngineFidelity::Win95, 0xc9, 0, vec![PowerLine]),
+        (EngineFidelity::Win95, 0xd3, 0, vec![FireTruck]),
+        (EngineFidelity::Win95, 0xda, 0, vec![Monster]),
+        (EngineFidelity::Win95, 0xd4, 0, Vec::new()),
+        (EngineFidelity::Win95, 0xfc, 10, vec![ArcologyQuery, Cheers]),
+        (EngineFidelity::Win95, 0xfc, 3, vec![ArcologyQuery, Riot]),
+        (EngineFidelity::Win95, 0xfc, 9, vec![ArcologyQuery]),
+        (EngineFidelity::Mac68k, 0xc9, 0, Vec::new()),
+    ] {
+        let mut city = City::new_blank("/tmp/query-sound.sc2", "QuerySound").unwrap();
+        city.set_text_overlay(20, 20, MIN_SIM_TEXT_ENTRIES + 10);
+        city.set_microsim_tile_id(10, tile_id);
+        city.set_microsim_stat0(10, stat0);
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.sound_effects_enabled = true;
+        let _ = state.take_pending_disaster_extra_sounds();
+        state.begin_tile_inspect(20, 20);
+        assert_eq!(
+            state.take_pending_disaster_extra_sounds(),
+            expected,
+            "{fidelity:?} tile 0x{tile_id:02x} stat0 {stat0}"
+        );
+    }
+}

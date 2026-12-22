@@ -34,6 +34,8 @@ pub const SOUND_PRISON: u16 = 522;
 pub const SOUND_SCHOOL: u16 = 523;
 pub const SOUND_TRAIN: u16 = 524;
 pub const SOUND_MILITARY: u16 = 525;
+/// Win95 arcology Query dialog paint (`0x4278c8`, `0x20e`).
+pub const SOUND_ARCOLOGY_QUERY: u16 = 0x20e;
 pub const SOUND_MONSTER: u16 = 527;
 /// Macintosh 68k kind-9 marina actor activation sound (`SND` resource Roar1).
 /// The Win95 catalog uses the same numeric slot for its monster sound.
@@ -42,6 +44,8 @@ pub const SOUND_MAC_SAILBOAT_ROAR: u16 = SOUND_MONSTER;
 pub const SOUND_LAUNCH_ARCO_WIPE_START: u16 = 0x211;
 /// Win95 Launch arco mass-wipe post-funds @ `0x44f2f6` (`0x4b174f(0x212)` / `530.WAV`).
 pub const SOUND_LAUNCH_ARCO_WIPE_END: u16 = 0x212;
+/// Win95 terrain generator `FUN_00410950` after its smoothing passes (`0x410bc6`).
+pub const SOUND_TERRAIN_GENERATED: u16 = 0x211;
 
 const RATE: usize = 22_050;
 

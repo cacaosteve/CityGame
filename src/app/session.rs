@@ -1205,6 +1205,7 @@ impl ViewerState {
             );
             self.city.restore_pe_microsim_backing(microsim_backing);
             self.city.restore_pe_overlay_backing(&overlay_backing);
+            self.queue_disaster_extra_sounds(PlacementSound::TerrainGenerated, 1);
         } else {
             let (terrain, altm, tile_bits, buildings, selected_water_height) =
                 terrain_generation::generate_with_rng(

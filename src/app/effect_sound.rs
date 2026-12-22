@@ -45,6 +45,8 @@ pub(super) enum PlacementSound {
     Monster,
     /// Win95 Launch arco wipe pre-walk `0x211` / `529.WAV` (`0x44f29c`).
     LaunchArcoWipeStart,
+    TerrainGenerated,
+    ArcologyQuery,
     /// Win95 Launch arco wipe post-funds `0x212` / `530.WAV` (`0x44f2f6`).
     LaunchArcoWipeEnd,
 }
@@ -79,6 +81,8 @@ impl PlacementSound {
             Self::Military => crate::audio::SOUND_MILITARY,
             Self::Monster => crate::audio::SOUND_MONSTER,
             Self::LaunchArcoWipeStart => crate::audio::SOUND_LAUNCH_ARCO_WIPE_START,
+            Self::TerrainGenerated => crate::audio::SOUND_TERRAIN_GENERATED,
+            Self::ArcologyQuery => crate::audio::SOUND_ARCOLOGY_QUERY,
             Self::LaunchArcoWipeEnd => crate::audio::SOUND_LAUNCH_ARCO_WIPE_END,
         }
     }
@@ -113,6 +117,8 @@ impl PlacementSound {
             Self::Military => "military",
             Self::Monster => "monster",
             Self::LaunchArcoWipeStart => "launch arco wipe start",
+            Self::TerrainGenerated => "terrain generated",
+            Self::ArcologyQuery => "arcology query",
             Self::LaunchArcoWipeEnd => "launch arco wipe end",
         }
     }

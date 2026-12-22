@@ -11443,3 +11443,27 @@ fn win95_city_view_entry_defaults_to_the_center_tool() {
         assert_eq!(state.tool, expected, "{fidelity:?}");
     }
 }
+
+#[test]
+fn win95_terrain_generation_requests_the_generator_sound() {
+    // PE FUN_00410950 @ 0x410bc6 plays 0x211 on every generation; Mac does not.
+    for (fidelity, expected) in [
+        (
+            EngineFidelity::Win95,
+            vec![PlacementSound::TerrainGenerated],
+        ),
+        (EngineFidelity::Mac68k, Vec::new()),
+    ] {
+        let mut state = test_state(City::new_blank("gen.sc2", "Gen").unwrap());
+        state.engine_fidelity = fidelity;
+        state.mode = AppMode::EditNewMap;
+        state.sound_effects_enabled = true;
+        let _ = state.take_pending_disaster_extra_sounds();
+        state.generate_edit_map_with_seed(0x1234);
+        assert_eq!(
+            state.take_pending_disaster_extra_sounds(),
+            expected,
+            "{fidelity:?}"
+        );
+    }
+}

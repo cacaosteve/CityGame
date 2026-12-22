@@ -353,6 +353,47 @@ pub(super) fn microsim_query_title(city: &City, x: usize, y: usize) -> Option<St
     Some(name.to_owned())
 }
 
+/// Win95 `QuerySpecificItem` (`0x44d209`) opens its special dialog when
+/// `XMIC[XTXT-51].tile_id` is non-zero; returns that record.
+fn pe_query_specific_item_record(city: &City, x: usize, y: usize) -> Option<MicrosimRecord> {
+    let text = city.text_overlay_at(x, y)?;
+    if !(MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(&text) {
+        return None;
+    }
+    city.microsim_at(usize::from(text - MIN_SIM_TEXT_ENTRIES))
+        .filter(|record| record.tile_id != 0)
+}
+
+/// Sounds requested by the special Query dialog's paint handler (`0x427720`):
+/// byte table `0x42799c` / jump table `0x427954` keyed by `tile_id - 0xc6`.
+/// Arcologies follow `0x20e` with the XMIC `+1` mood check (`0x4278d7..0x42791e`).
+pub(super) fn pe_query_specific_item_sounds(record: MicrosimRecord) -> Vec<PlacementSound> {
+    use PlacementSound::*;
+    match record.tile_id {
+        0xc6..=0xcf => vec![PowerLine],
+        0xd0 | 0xd5 | 0xd7 | 0xdb | 0xf3 | 0xff => vec![Cheers],
+        0xd1 | 0xd2 => vec![Police],
+        0xd3 => vec![FireTruck],
+        0xd6 | 0xd9 => vec![School],
+        0xd8 => vec![Prison],
+        0xda => vec![Monster],
+        0xec => vec![Horns],
+        0xed => vec![Train],
+        0xf8 => vec![Flood],
+        0xfb..=0xfe => {
+            let mut sounds = vec![ArcologyQuery];
+            if record.stat0 > 9 {
+                sounds.push(Cheers);
+            }
+            if record.stat0 < 4 {
+                sounds.push(Riot);
+            }
+            sounds
+        }
+        _ => Vec::new(),
+    }
+}
+
 pub(super) fn user_sign_query_title(city: &City, x: usize, y: usize) -> Option<String> {
     let text = city.text_overlay_at(x, y)?;
     if !is_user_sign(text) {
@@ -594,6 +635,13 @@ impl ViewerState {
                 .recalculate_mayors_house_stats(tax_rate, &mut self.pe_process_crt)
             {
                 self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
+            }
+        }
+        if self.engine_fidelity.uses_win95() {
+            if let Some(record) = pe_query_specific_item_record(&self.city, x, y) {
+                for sound in pe_query_specific_item_sounds(record) {
+                    self.queue_disaster_extra_sounds(sound, 1);
+                }
             }
         }
         let building = self.city.building_at(x, y);

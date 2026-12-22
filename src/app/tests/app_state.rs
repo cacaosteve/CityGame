@@ -3460,3 +3460,37 @@ fn win95_query_specific_item_paint_requests_the_building_sounds() {
         );
     }
 }
+
+#[test]
+fn win95_app_reactivation_plays_0x212_unless_iconic() {
+    let mut state = test_state(City::new_blank("/tmp/activate.sc2", "Activate").unwrap());
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.sound_effects_enabled = true;
+    let _ = state.take_pending_disaster_extra_sounds();
+    let mut step = |state: &mut ViewerState, active, minimized| {
+        state.note_pe_app_activation(active, minimized);
+        state.take_pending_disaster_extra_sounds()
+    };
+    // [0x4c70fc] starts clear, so the first activation plays.
+    assert_eq!(
+        step(&mut state, true, false),
+        [PlacementSound::AppActivated]
+    );
+    assert!(step(&mut state, true, false).is_empty(), "no edge");
+    assert!(step(&mut state, false, false).is_empty());
+    // Iconic activation sets the flag without the sound.
+    assert!(step(&mut state, true, true).is_empty());
+    assert!(step(&mut state, true, false).is_empty(), "already active");
+    assert!(step(&mut state, false, false).is_empty());
+    assert_eq!(
+        step(&mut state, true, false),
+        [PlacementSound::AppActivated]
+    );
+
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    assert!(step(&mut state, false, false).is_empty());
+    assert!(
+        step(&mut state, true, false).is_empty(),
+        "Mac has no 0x212 arm"
+    );
+}

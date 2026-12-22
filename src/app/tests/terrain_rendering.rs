@@ -15748,6 +15748,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         pe_disaster_duration: 0,
         pe_hurricane_wind_remaining: 0,
         sound_effects_enabled: true,
+        pe_app_active: false,
         music_enabled: true,
         no_disasters_enabled: false,
         balloon_help_enabled: false,

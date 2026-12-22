@@ -47,6 +47,7 @@ pub(super) enum PlacementSound {
     LaunchArcoWipeStart,
     TerrainGenerated,
     ArcologyQuery,
+    AppActivated,
     /// Win95 Launch arco wipe post-funds `0x212` / `530.WAV` (`0x44f2f6`).
     LaunchArcoWipeEnd,
 }
@@ -83,6 +84,7 @@ impl PlacementSound {
             Self::LaunchArcoWipeStart => crate::audio::SOUND_LAUNCH_ARCO_WIPE_START,
             Self::TerrainGenerated => crate::audio::SOUND_TERRAIN_GENERATED,
             Self::ArcologyQuery => crate::audio::SOUND_ARCOLOGY_QUERY,
+            Self::AppActivated => crate::audio::SOUND_APP_ACTIVATED,
             Self::LaunchArcoWipeEnd => crate::audio::SOUND_LAUNCH_ARCO_WIPE_END,
         }
     }
@@ -119,6 +121,7 @@ impl PlacementSound {
             Self::LaunchArcoWipeStart => "launch arco wipe start",
             Self::TerrainGenerated => "terrain generated",
             Self::ArcologyQuery => "arcology query",
+            Self::AppActivated => "app activated",
             Self::LaunchArcoWipeEnd => "launch arco wipe end",
         }
     }
@@ -149,6 +152,20 @@ impl ViewerState {
                     self.engine_fidelity == crate::engine_fidelity::EngineFidelity::Mac68k,
                 );
             })
+    }
+
+    /// Win95 `WM_ACTIVATEAPP` (`0x40bee0`): activation with `[0x4c70fc]` clear
+    /// sets it and, unless the frame is iconic, plays `0x212`; deactivation
+    /// clears it. Sampled once per frame so moving focus between the app's own
+    /// windows is not an app (de)activation.
+    pub(super) fn note_pe_app_activation(&mut self, active: bool, minimized: bool) {
+        if active == self.pe_app_active {
+            return;
+        }
+        self.pe_app_active = active;
+        if active && !minimized && self.engine_fidelity.uses_win95() {
+            self.queue_disaster_extra_sounds(PlacementSound::AppActivated, 1);
+        }
     }
 
     pub(super) fn play_click_sound(&self, sound: Option<&crate::audio::SoundPlayer>) {

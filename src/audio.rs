@@ -46,6 +46,8 @@ pub const SOUND_LAUNCH_ARCO_WIPE_START: u16 = 0x211;
 pub const SOUND_LAUNCH_ARCO_WIPE_END: u16 = 0x212;
 /// Win95 terrain generator `FUN_00410950` after its smoothing passes (`0x410bc6`).
 pub const SOUND_TERRAIN_GENERATED: u16 = 0x211;
+/// Win95 `WM_ACTIVATEAPP` handler `0x40bee0` on reactivation (`0x40bf95`).
+pub const SOUND_APP_ACTIVATED: u16 = 0x212;
 
 const RATE: usize = 22_050;
 

@@ -998,6 +998,8 @@ struct ViewerState {
     /// Win95 hurricane wind remainder at `0x4e86b0` (not a MISC field).
     pe_hurricane_wind_remaining: u16,
     sound_effects_enabled: bool,
+    /// Win95 `WM_ACTIVATEAPP` flag `[0x4c70fc]`, initially clear.
+    pe_app_active: bool,
     music_enabled: bool,
     no_disasters_enabled: bool,
     balloon_help_enabled: bool,

@@ -409,6 +409,13 @@ pub fn run() -> Result<()> {
                 )?;
             }
 
+            state.note_pe_app_activation(
+                window.has_input_focus()
+                    || palette_window
+                        .as_ref()
+                        .is_some_and(|palette| palette.has_input_focus()),
+                window.is_minimized(),
+            );
             state.modifiers = keyboard.mod_state();
             input::tick_held_touch(
                 RuntimeWindows {

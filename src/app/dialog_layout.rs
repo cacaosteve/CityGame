@@ -469,7 +469,23 @@ pub(super) fn sign_dialog_field_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-pub(super) fn sign_dialog_ok_rect(dialog: FloatRect) -> FloatRect {
+/// Win95 `Enter Sign Text` (DIALOG 162, 185x58 units): OK, Cancel and Delete are
+/// 32x11 buttons at x 28, 76 and 124, y 41. The edit box is (4,15,176,12).
+fn win95_sign_button(dialog: FloatRect, x_units: f32) -> FloatRect {
+    let sx = dialog.w / 185.0;
+    let sy = dialog.h / 58.0;
+    FloatRect {
+        x: dialog.x + x_units * sx,
+        y: dialog.y + 41.0 * sy,
+        w: 32.0 * sx,
+        h: 11.0 * sy,
+    }
+}
+
+pub(super) fn sign_dialog_ok_rect(dialog: FloatRect, win95: bool) -> FloatRect {
+    if win95 {
+        return win95_sign_button(dialog, 28.0);
+    }
     FloatRect {
         x: dialog.x + dialog.w - 176.0,
         y: dialog.y + dialog.h - 44.0,
@@ -478,13 +494,20 @@ pub(super) fn sign_dialog_ok_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-pub(super) fn sign_dialog_cancel_rect(dialog: FloatRect) -> FloatRect {
+pub(super) fn sign_dialog_cancel_rect(dialog: FloatRect, win95: bool) -> FloatRect {
+    if win95 {
+        return win95_sign_button(dialog, 76.0);
+    }
     FloatRect {
         x: dialog.x + dialog.w - 96.0,
         y: dialog.y + dialog.h - 44.0,
         w: 76.0,
         h: 28.0,
     }
+}
+
+pub(super) fn sign_dialog_delete_rect(dialog: FloatRect) -> FloatRect {
+    win95_sign_button(dialog, 124.0)
 }
 
 pub(super) fn military_base_dialog_rect(window_size: (u32, u32)) -> FloatRect {
@@ -540,15 +563,18 @@ pub(super) fn military_base_dialog_hit_test(
 pub(super) fn sign_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
+    win95: bool,
 ) -> Option<SignDialogAction> {
     let dialog = sign_dialog_rect(window_size);
     if !point_in_float_rect(screen, dialog) {
         return None;
     }
-    if point_in_float_rect(screen, sign_dialog_ok_rect(dialog)) {
+    if point_in_float_rect(screen, sign_dialog_ok_rect(dialog, win95)) {
         Some(SignDialogAction::Commit)
-    } else if point_in_float_rect(screen, sign_dialog_cancel_rect(dialog)) {
+    } else if point_in_float_rect(screen, sign_dialog_cancel_rect(dialog, win95)) {
         Some(SignDialogAction::Cancel)
+    } else if win95 && point_in_float_rect(screen, sign_dialog_delete_rect(dialog)) {
+        Some(SignDialogAction::Delete)
     } else {
         None
     }

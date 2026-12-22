@@ -26,9 +26,10 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if state.sign_dialog.is_some() {
-        match sign_dialog_hit_test(screen, window_size) {
+        match sign_dialog_hit_test(screen, window_size, state.engine_fidelity.uses_win95()) {
             Some(SignDialogAction::Commit) => state.commit_sign_dialog(),
             Some(SignDialogAction::Cancel) => state.cancel_sign_dialog(),
+            Some(SignDialogAction::Delete) => state.delete_sign_dialog(),
             None => {}
         }
         if state.sign_dialog.is_none() {

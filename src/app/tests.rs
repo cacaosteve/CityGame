@@ -451,7 +451,7 @@ fn seed_all_modal_dialogs(state: &mut ViewerState) {
     state.sign_dialog = Some(SignDialogState {
         building_name: false,
         sign_id: 2,
-        pending_mac_tile: None,
+        pending_tile: None,
         select_all: false,
         caret: "Draft Sign".chars().count(),
         original_text: "Original Sign".to_owned(),

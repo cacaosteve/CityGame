@@ -76,14 +76,21 @@ impl ViewerState {
         };
         let rect = sign_dialog_rect(window_size);
         let field = sign_dialog_field_rect(rect);
-        let ok = sign_dialog_ok_rect(rect);
-        let cancel = sign_dialog_cancel_rect(rect);
+        let win95 = self.engine_fidelity.uses_win95();
+        let ok = sign_dialog_ok_rect(rect, win95);
+        let cancel = sign_dialog_cancel_rect(rect, win95);
         let depth = ui::UI_DEPTH + 250.0;
         let scale = 3.0;
 
         push_ui_rect(solids, rect, [0.66, 0.66, 0.66, 1.0], depth);
         push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        let title = if dialog.building_name { "Name" } else { "Sign" };
+        let title = if dialog.building_name {
+            "Name"
+        } else if win95 {
+            "Enter Sign Text"
+        } else {
+            "Sign"
+        };
         ui::push_pixel_text(
             solids,
             title,
@@ -150,6 +157,15 @@ impl ViewerState {
 
         push_dialog_button(solids, ok, "OK", false, depth + 0.5);
         push_dialog_button(solids, cancel, "Cancel", false, depth + 0.5);
+        if win95 {
+            push_dialog_button(
+                solids,
+                sign_dialog_delete_rect(rect),
+                "Delete",
+                false,
+                depth + 0.5,
+            );
+        }
     }
 
     pub(super) fn push_military_base_dialog(

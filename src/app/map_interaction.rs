@@ -24,6 +24,8 @@ pub(super) enum MapInteractionFeedback {
     UpdateTitle,
     StartSignInput,
     PlaySound(PlacementSound),
+    /// Win95 `AfxMessageBox` refusal (string resources `0x107`/`0x108`).
+    ShowMessage(&'static str),
 }
 
 fn apply_map_feedback(
@@ -38,6 +40,17 @@ fn apply_map_feedback(
         MapInteractionFeedback::StartSignInput => video.text_input().start(window),
         MapInteractionFeedback::PlaySound(effect) => {
             play_placement_sound(state.sound_effects_player(sound), effect);
+        }
+        MapInteractionFeedback::ShowMessage(text) => {
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            let _ = sdl3::messagebox::show_simple_message_box(
+                sdl3::messagebox::MessageBoxFlag::INFORMATION,
+                "SimCity 2000",
+                text,
+                window,
+            );
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let _ = text;
         }
     }
 }
@@ -423,6 +436,13 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
         if placed && let Some(effect) = one_click_placement_sound(state.tool) {
             feedback(state, MapInteractionFeedback::PlaySound(effect));
         }
+    } else if let Some(message) = (state.mode == AppMode::CityView && state.tool == EditTool::Sign)
+        .then(|| state.tile_at_screen(screen, window_size, pixel_scale))
+        .flatten()
+        .and_then(|(tile_x, tile_y)| state.win95_sign_refusal(tile_x, tile_y))
+    {
+        *painting = true;
+        feedback(state, MapInteractionFeedback::ShowMessage(message));
     } else {
         *painting = true;
         let placed = state.apply_tool_at(screen, window_size, pixel_scale);

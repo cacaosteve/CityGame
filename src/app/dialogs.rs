@@ -9,9 +9,9 @@ use super::{
     GraphScale, MILITARY_BASE_AIR_FORCE, MILITARY_BASE_ARMY, MILITARY_BASE_DECLINED,
     MILITARY_BASE_MISSILE_SILOS, MILITARY_BASE_NAVY, MISC_MILITARY_BASE_TYPE_OFFSET,
     PlacementSound, SIGN_LABEL_MAX_BYTES, ViewerState, newspaper_choice_for_city,
-    ordinance_enabled_for_city_with_fidelity,
-    ordinance_index_is_valid, pe_powerline_post_place_power_recalc_43f396, raw_tax_rate_for_city,
-    set_city_newspaper_choice, set_city_ordinance_enabled_with_fidelity,
+    ordinance_enabled_for_city_with_fidelity, ordinance_index_is_valid,
+    pe_powerline_post_place_power_recalc_43f396, raw_tax_rate_for_city, set_city_newspaper_choice,
+    set_city_ordinance_enabled_with_fidelity,
 };
 use crate::city::CityFileKind;
 use crate::engine_fidelity::EngineFidelity;
@@ -192,12 +192,7 @@ impl ViewerState {
     pub(super) fn open_sign_dialog(&mut self, sign_id: u8) {
         self.close_tool_menu();
         self.close_modal_dialogs();
-        let fallback = if self.engine_fidelity.uses_win95() {
-            "Sign"
-        } else {
-            ""
-        };
-        let text = self.city.label_at(sign_id).unwrap_or(fallback).to_owned();
+        let text = self.city.label_at(sign_id).unwrap_or("").to_owned();
         self.cancel_zone_drag();
         self.cancel_network_drag();
         self.cancel_underground_drag();
@@ -210,7 +205,7 @@ impl ViewerState {
         self.cancel_nature_drag();
         self.sign_dialog = Some(SignDialogState {
             sign_id,
-            pending_mac_tile: None,
+            pending_tile: None,
             building_name: false,
             select_all: false,
             caret: text.chars().count(),
@@ -228,7 +223,7 @@ impl ViewerState {
         let text = self.city.label_at(text_id).unwrap_or("").to_owned();
         self.sign_dialog = Some(SignDialogState {
             sign_id: text_id,
-            pending_mac_tile: None,
+            pending_tile: None,
             building_name: true,
             select_all: true,
             caret: text.chars().count(),
@@ -239,10 +234,27 @@ impl ViewerState {
 
     pub(super) fn cancel_sign_dialog(&mut self) {
         if let Some(dialog) = self.sign_dialog.take() {
-            if dialog.pending_mac_tile.is_none() {
-                self.city.set_label(dialog.sign_id, dialog.original_text);
+            match dialog.pending_tile {
+                // Win95 `0x44d88e`: IDCANCEL (the class's OnCancel also empties the text
+                // member) clears the tile's XTXT. XLAB keeps its text, as `0x401dca`
+                // is not called on this path.
+                Some((x, y)) if self.engine_fidelity.uses_win95() => {
+                    self.city.set_text_overlay(x, y, 0);
+                }
+                Some(_) => {}
+                None => self.city.set_label(dialog.sign_id, dialog.original_text),
             }
         }
+    }
+
+    /// Win95 Delete button (`0x4297e0`): empty the text member, then OnOK.
+    pub(super) fn delete_sign_dialog(&mut self) {
+        if let Some(dialog) = self.sign_dialog.as_mut() {
+            dialog.text.clear();
+            dialog.caret = 0;
+            dialog.select_all = false;
+        }
+        self.commit_sign_dialog();
     }
 
     pub(super) fn open_city_info_dialog(&mut self, dialog: CityInfoDialog) {
@@ -484,7 +496,20 @@ impl ViewerState {
 
     pub(super) fn commit_sign_dialog(&mut self) {
         if let Some(dialog) = self.sign_dialog.take() {
-            if let Some((x, y)) = dialog.pending_mac_tile {
+            if let Some((x, y)) = dialog.pending_tile {
+                if self.engine_fidelity.uses_win95() {
+                    // `0x44d8a0..0x44d8c8`: empty text frees the label slot (`0x401dca`)
+                    // and clears XTXT; otherwise write XTXT and copy the text.
+                    if dialog.text.is_empty() {
+                        self.city.pe_401dca_clear_xtxt_resources(dialog.sign_id);
+                        self.city.set_label(dialog.sign_id, "");
+                        self.city.set_text_overlay(x, y, 0);
+                    } else {
+                        self.city.set_label(dialog.sign_id, dialog.text);
+                        self.city.set_text_overlay(x, y, dialog.sign_id);
+                    }
+                    return;
+                }
                 if dialog.text.is_empty() {
                     if self.city.text_overlay_at(x, y).unwrap_or(0) != 0 {
                         self.city.set_label(dialog.sign_id, "");

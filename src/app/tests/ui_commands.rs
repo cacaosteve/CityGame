@@ -4614,7 +4614,7 @@ fn sign_dialog_edits_caps_and_restores_user_label_text() {
     state.tool = EditTool::Sign;
 
     assert!(state.place_sign_at(10, 10));
-    assert_eq!(state.city.text_overlay_at(10, 10), Some(1));
+    assert_eq!(state.city.text_overlay_at(10, 10), Some(0));
     assert_eq!(
         state.sign_dialog.as_ref().map(|dialog| dialog.sign_id),
         Some(1)
@@ -4629,6 +4629,7 @@ fn sign_dialog_edits_caps_and_restores_user_label_text() {
     state.append_sign_dialog_text("Main Street");
     state.commit_sign_dialog();
     assert_eq!(state.city.label_at(1), Some("Main Street"));
+    assert_eq!(state.city.text_overlay_at(10, 10), Some(1));
     assert!(state.sign_dialog.is_none());
 
     state.open_sign_dialog(1);

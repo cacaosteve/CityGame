@@ -7,7 +7,7 @@ use crate::ui::UiAction;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct SignDialogState {
     pub(super) sign_id: u8,
-    pub(super) pending_mac_tile: Option<(usize, usize)>,
+    pub(super) pending_tile: Option<(usize, usize)>,
     /// Renaming a microsim record's label from its special query window.
     pub(super) building_name: bool,
     pub(super) select_all: bool,
@@ -20,6 +20,7 @@ pub(super) struct SignDialogState {
 pub(super) enum SignDialogAction {
     Commit,
     Cancel,
+    Delete,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

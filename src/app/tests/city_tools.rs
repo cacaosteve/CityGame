@@ -7606,6 +7606,7 @@ fn mac68k_refresh_network_tile_preserves_xtrf() {
 fn sign_tool_marks_blank_user_sign_slots_without_overwriting_microsim_labels() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_text_overlay(9, 10, 0x01);
+    city.set_label(1, "Neighbor");
     city.set_text_overlay(11, 10, 0x20);
     city.set_text_overlay(12, 10, 0x3d);
     let mut state = test_state(city);
@@ -7614,14 +7615,19 @@ fn sign_tool_marks_blank_user_sign_slots_without_overwriting_microsim_labels() {
     let blank = state.tool_placement_at(10, 10).expect("blank sign");
     assert_eq!(blank.valid_tiles, vec![(10, 10)]);
     assert!(blank.invalid_tiles.is_empty());
+    // `0x44d970` takes the first XLAB slot whose text is empty; the dialog opens
+    // on that blank text and XTXT stays 0 until it returns OK with text.
     assert!(state.place_sign_at(10, 10));
-    assert_eq!(state.city.text_overlay_at(10, 10), Some(2));
-    assert_eq!(state.city.label_at(2), Some("Sign"));
+    assert_eq!(state.city.text_overlay_at(10, 10), Some(0));
     assert_eq!(
         state.sign_dialog.as_ref().map(|dialog| dialog.sign_id),
         Some(2)
     );
+    assert_eq!(state.sign_dialog.as_ref().unwrap().text, "");
+    state.append_sign_dialog_text("Pier");
     state.commit_sign_dialog();
+    assert_eq!(state.city.text_overlay_at(10, 10), Some(2));
+    assert_eq!(state.city.label_at(2), Some("Pier"));
 
     state.city.set_label(0x20, "Existing");
     assert!(state.place_sign_at(11, 10));
@@ -7634,13 +7640,50 @@ fn sign_tool_marks_blank_user_sign_slots_without_overwriting_microsim_labels() {
             .map(|dialog| dialog.text.as_str()),
         Some("Existing")
     );
+    // IDCANCEL clears XTXT (`0x44d88e`) but never calls `0x401dca`, so XLAB keeps
+    // its text.
     state.cancel_sign_dialog();
+    assert_eq!(state.city.text_overlay_at(11, 10), Some(0));
+    assert_eq!(state.city.label_at(0x20), Some("Existing"));
 
+    // XTXT 0x33..0x7f pops message 0x108 and never opens the dialog.
     let microsim = state.tool_placement_at(12, 10).expect("microsim sign");
     assert!(microsim.valid_tiles.is_empty());
     assert_eq!(microsim.invalid_tiles, vec![(12, 10)]);
+    assert_eq!(
+        state.win95_sign_refusal(12, 10),
+        Some("You can't place a label\nhere at this time")
+    );
     assert!(!state.place_sign_at(12, 10));
     assert_eq!(state.city.text_overlay_at(12, 10), Some(0x3d));
+}
+
+#[test]
+fn win95_sign_dialog_empty_ok_and_delete_free_the_label_slot() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_text_overlay(5, 5, 3);
+    city.set_label(3, "Old");
+    let mut state = test_state(city);
+    state.tool = EditTool::Sign;
+
+    // OK with emptied text frees the slot and clears XTXT (`0x44d8a0`).
+    assert!(state.place_sign_at(5, 5));
+    for _ in 0.."Old".len() {
+        state.backspace_sign_dialog_text();
+    }
+    assert_eq!(state.sign_dialog.as_ref().unwrap().text, "");
+    state.commit_sign_dialog();
+    assert_eq!(state.city.text_overlay_at(5, 5), Some(0));
+    assert_eq!(state.city.label_at(3).unwrap_or(""), "");
+
+    // The Delete button empties the text member and runs OnOK (`0x4297e0`).
+    state.city.set_text_overlay(6, 6, 4);
+    state.city.set_label(4, "Gone");
+    assert!(state.place_sign_at(6, 6));
+    state.delete_sign_dialog();
+    assert!(state.sign_dialog.is_none());
+    assert_eq!(state.city.text_overlay_at(6, 6), Some(0));
+    assert_eq!(state.city.label_at(4).unwrap_or(""), "");
 }
 
 #[test]
@@ -7648,6 +7691,7 @@ fn sign_tool_rejects_new_signs_when_user_sign_slots_are_full() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     for sign_id in 0x01..=0x32 {
         city.set_text_overlay(usize::from(sign_id), 10, sign_id);
+        city.set_label(sign_id, "Full");
     }
     let mut state = test_state(city);
     state.tool = EditTool::Sign;
@@ -7655,6 +7699,11 @@ fn sign_tool_rejects_new_signs_when_user_sign_slots_are_full() {
     let placement = state.tool_placement_at(80, 80).expect("sign placement");
     assert!(placement.valid_tiles.is_empty());
     assert_eq!(placement.invalid_tiles, vec![(80, 80)]);
+    // Message 0x107.
+    assert_eq!(
+        state.win95_sign_refusal(80, 80),
+        Some("You have 50 signs in your city\nThis is the upper limit.")
+    );
     assert!(!state.place_sign_at(80, 80));
     assert_eq!(state.city.text_overlay_at(80, 80), Some(0));
 

@@ -104,10 +104,15 @@ impl ViewerState {
     }
 
     pub(super) fn sign_placement_at(&self, x: usize, y: usize) -> ToolPlacement {
-        if self
-            .user_sign_id_for_text_overlay(self.city.text_overlay_at(x, y).unwrap_or(0))
-            .is_some()
-        {
+        let current = self.city.text_overlay_at(x, y).unwrap_or(0);
+        let placeable = if self.engine_fidelity.uses_win95() {
+            self.win95_sign_refusal(x, y).is_none()
+                && current < 0x80
+                && (current != 0 || self.first_empty_win95_label_slot().is_some())
+        } else {
+            self.user_sign_id_for_text_overlay(current).is_some()
+        };
+        if placeable {
             ToolPlacement::valid(ToolPreview::Zone(0), vec![(x, y)])
         } else {
             ToolPlacement {
@@ -118,27 +123,56 @@ impl ViewerState {
         }
     }
 
+    /// Win95 label slot allocator `0x44d970`: the first XLAB slot `1..=0x32` whose
+    /// text starts with a zero byte, independent of what XTXT references.
+    fn first_empty_win95_label_slot(&self) -> Option<u8> {
+        (MIN_USER_TEXT_ENTRIES..=MAX_USER_TEXT_ENTRIES)
+            .find(|&id| self.city.label_at(id).is_none_or(str::is_empty))
+    }
+
+    /// Win95 sign tool refusals (`0x44d7c0`): XTXT `0x33..0x80` pops message
+    /// `0x108`, and a new sign with no empty label slot pops `0x107`. XTXT
+    /// `>= 0x80` is skipped earlier by the command handler (`0x43f7f3`).
+    pub(super) fn win95_sign_refusal(&self, x: usize, y: usize) -> Option<&'static str> {
+        if !self.engine_fidelity.uses_win95() {
+            return None;
+        }
+        match self.city.text_overlay_at(x, y).unwrap_or(0) {
+            0 if self.first_empty_win95_label_slot().is_none() => Some(WIN95_SIGN_LIMIT_MESSAGE),
+            0 | 1..=0x32 | 0x80..=0xff => None,
+            _ => Some(WIN95_SIGN_BLOCKED_MESSAGE),
+        }
+    }
+
     pub(super) fn place_sign_at(&mut self, x: usize, y: usize) -> bool {
         let current = self.city.text_overlay_at(x, y).unwrap_or(0);
+        if self.engine_fidelity.uses_win95() {
+            // `0x44d7c0`: the dialog edits XLAB's text; XTXT is written only when
+            // it returns OK with text (see `commit_sign_dialog`).
+            let sign_id = match current {
+                0 => self.first_empty_win95_label_slot(),
+                1..=0x32 => Some(current),
+                _ => None,
+            };
+            let Some(sign_id) = sign_id else {
+                return false;
+            };
+            self.open_sign_dialog(sign_id);
+            if let Some(dialog) = self.sign_dialog.as_mut() {
+                dialog.pending_tile = Some((x, y));
+            }
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return true;
+        }
         let Some(sign_id) = self.user_sign_id_for_text_overlay(current) else {
             return false;
         };
-        if self.engine_fidelity == EngineFidelity::Mac68k {
-            self.open_sign_dialog(sign_id);
-            if let Some(dialog) = self.sign_dialog.as_mut() {
-                dialog.pending_mac_tile = Some((x, y));
-                dialog.select_all = current != 0 && !dialog.text.is_empty();
-            }
-            return true;
-        }
-        self.city.set_text_overlay(x, y, sign_id);
-        if self.city.label_at(sign_id).is_none_or(str::is_empty) {
-            self.city.set_label(sign_id, "Sign");
-        }
-        // PE sign tool: XTXT/XLAB only — leave watered/piped/XTRF alone.
         self.open_sign_dialog(sign_id);
-        self.query_is_inspect = false;
-        self.refresh_status_line();
+        if let Some(dialog) = self.sign_dialog.as_mut() {
+            dialog.pending_tile = Some((x, y));
+            dialog.select_all = current != 0 && !dialog.text.is_empty();
+        }
         true
     }
 
@@ -385,6 +419,11 @@ pub(super) fn tile_rectangle(start: (usize, usize), end: (usize, usize)) -> Vec<
     }
     tiles
 }
+
+pub(super) const WIN95_SIGN_LIMIT_MESSAGE: &str =
+    "You have 50 signs in your city\nThis is the upper limit.";
+
+pub(super) const WIN95_SIGN_BLOCKED_MESSAGE: &str = "You can't place a label\nhere at this time";
 
 pub(super) fn is_user_sign(text_overlay: u8) -> bool {
     (MIN_USER_TEXT_ENTRIES..=MAX_USER_TEXT_ENTRIES).contains(&text_overlay)

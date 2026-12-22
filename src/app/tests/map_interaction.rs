@@ -261,7 +261,8 @@ fn sign_feedback_starts_text_input_after_creating_the_sign() {
         false,
         |state, effect| {
             assert!(state.sign_dialog.is_some());
-            assert!(state.city.text_overlay_at(20, 20).is_some_and(is_user_sign));
+            // `0x44d7c0` writes XTXT only when the dialog returns OK with text.
+            assert_eq!(state.city.text_overlay_at(20, 20), Some(0));
             effects.push(effect);
         },
     );
@@ -1864,4 +1865,60 @@ fn win95_right_click_shortcut_menu_centers_queries_and_bulldozes() {
     assert!(!mac.open_map_shortcut_menu(road, WINDOW, SCALE));
     let mut edit = fixture(EditTool::Road, AppMode::EditNewMap, EngineFidelity::Win95);
     assert!(!edit.open_map_shortcut_menu(road, WINDOW, SCALE));
+}
+
+#[test]
+fn win95_sign_dialog_hit_test_has_ok_cancel_and_delete() {
+    use crate::app::dialog_content::SignDialogAction;
+    use crate::app::dialog_layout::{
+        sign_dialog_cancel_rect, sign_dialog_delete_rect, sign_dialog_hit_test,
+        sign_dialog_ok_rect, sign_dialog_rect,
+    };
+    let dialog = sign_dialog_rect(WINDOW);
+    let center = |r: crate::app::FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    assert_eq!(
+        sign_dialog_hit_test(center(sign_dialog_ok_rect(dialog, true)), WINDOW, true),
+        Some(SignDialogAction::Commit)
+    );
+    assert_eq!(
+        sign_dialog_hit_test(center(sign_dialog_cancel_rect(dialog, true)), WINDOW, true),
+        Some(SignDialogAction::Cancel)
+    );
+    assert_eq!(
+        sign_dialog_hit_test(center(sign_dialog_delete_rect(dialog)), WINDOW, true),
+        Some(SignDialogAction::Delete)
+    );
+    // Mac keeps its two-button editor: its hit test never reports Delete.
+    assert_ne!(
+        sign_dialog_hit_test(center(sign_dialog_delete_rect(dialog)), WINDOW, false),
+        Some(SignDialogAction::Delete)
+    );
+}
+
+#[test]
+fn win95_sign_tool_shows_the_label_refusal_message_instead_of_opening_the_dialog() {
+    let mut state = fixture(EditTool::Sign, AppMode::CityView, EngineFidelity::Win95);
+    state.city.set_text_overlay(20, 20, 0x40);
+    let screen = tile_screen(&state, (20, 20));
+    let mut painting = false;
+    let mut paint_tile = None;
+    let mut effects = Vec::new();
+    begin_map_pointer_interaction(
+        &mut state,
+        screen,
+        WINDOW,
+        SCALE,
+        &mut painting,
+        &mut paint_tile,
+        false,
+        |_, effect| effects.push(effect),
+    );
+    assert_eq!(
+        effects,
+        [MapInteractionFeedback::ShowMessage(
+            "You can't place a label\nhere at this time"
+        )]
+    );
+    assert!(state.sign_dialog.is_none());
+    assert_eq!(state.city.text_overlay_at(20, 20), Some(0x40));
 }

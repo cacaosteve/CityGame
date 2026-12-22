@@ -423,6 +423,9 @@ pub(super) fn tile_rectangle(start: (usize, usize), end: (usize, usize)) -> Vec<
 pub(super) const WIN95_SIGN_LIMIT_MESSAGE: &str =
     "You have 50 signs in your city\nThis is the upper limit.";
 
+pub(super) const WIN95_TEAM_SPORT_MESSAGE: &str =
+    "You must select a valid sport from the list,\neven if you don't select a team name";
+
 pub(super) const WIN95_SIGN_BLOCKED_MESSAGE: &str = "You can't place a label\nhere at this time";
 
 pub(super) fn is_user_sign(text_overlay: u8) -> bool {

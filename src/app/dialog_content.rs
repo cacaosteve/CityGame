@@ -14,6 +14,16 @@ pub(super) struct SignDialogState {
     pub(super) caret: usize,
     pub(super) text: String,
     pub(super) original_text: String,
+    /// Win95 `Pick a Team and Name It` (DIALOG 190) for a freshly placed stadium.
+    pub(super) team: Option<Win95TeamPick>,
+}
+
+/// Sports shown in the team list (`0x47cbb0`) and the current list selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Win95TeamPick {
+    /// Bit `n` set: sport `n` (Football, Baseball, Soccer, Cricket, Rugby) is listed.
+    pub(super) listed: u16,
+    pub(super) selected: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +31,8 @@ pub(super) enum SignDialogAction {
     Commit,
     Cancel,
     Delete,
+    /// Win95 team list row (sport index).
+    PickTeam(u8),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1102,8 +1102,12 @@ fn handle_keyboard_event(
             keycode: Some(Keycode::Return),
             ..
         } if state.sign_dialog.is_some() => {
-            state.commit_sign_dialog();
-            video.text_input().stop(window);
+            if let Some(message) = state.sign_dialog_commit_refusal() {
+                crate::app::map_interaction::show_win95_message(window, message);
+            } else {
+                state.commit_sign_dialog();
+                video.text_input().stop(window);
+            }
         }
         Event::KeyDown {
             keycode: Some(Keycode::Backspace),

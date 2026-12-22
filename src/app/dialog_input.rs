@@ -2,6 +2,7 @@
 
 use super::dialog_content::*;
 use super::dialog_layout::*;
+use super::map_interaction::show_win95_message;
 use super::network::{show_rail_neighbor_link_confirmation, show_road_neighbor_link_confirmation};
 use super::*;
 
@@ -26,10 +27,27 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if state.sign_dialog.is_some() {
-        match sign_dialog_hit_test(screen, window_size, state.engine_fidelity.uses_win95()) {
-            Some(SignDialogAction::Commit) => state.commit_sign_dialog(),
+        let team = state.sign_dialog.as_ref().and_then(|dialog| dialog.team);
+        let action = if let Some(team) = team {
+            win95_team_dialog_hit_test(screen, window_size, team.listed)
+        } else {
+            sign_dialog_hit_test(screen, window_size, state.engine_fidelity.uses_win95())
+        };
+        match action {
+            Some(SignDialogAction::Commit) => {
+                if let Some(message) = state.sign_dialog_commit_refusal() {
+                    play_placement_sound(
+                        state.sound_effects_player(sound),
+                        PlacementSound::PlaceFailed,
+                    );
+                    show_win95_message(window, message);
+                } else {
+                    state.commit_sign_dialog();
+                }
+            }
             Some(SignDialogAction::Cancel) => state.cancel_sign_dialog(),
             Some(SignDialogAction::Delete) => state.delete_sign_dialog(),
+            Some(SignDialogAction::PickTeam(sport)) => state.pick_win95_stadium_team(sport),
             None => {}
         }
         if state.sign_dialog.is_none() {

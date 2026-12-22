@@ -456,6 +456,7 @@ fn seed_all_modal_dialogs(state: &mut ViewerState) {
         caret: "Draft Sign".chars().count(),
         original_text: "Original Sign".to_owned(),
         text: "Draft Sign".to_owned(),
+        team: None,
     });
     state.military_base_dialog = Some(MilitaryBaseDialogState::default());
     state.city_info_dialog = Some(CityInfoDialog::Map);

@@ -211,6 +211,7 @@ impl ViewerState {
             caret: text.chars().count(),
             original_text: text.clone(),
             text,
+            team: None,
         });
         self.query_is_inspect = false;
         self.refresh_status_line();
@@ -229,10 +230,89 @@ impl ViewerState {
             caret: text.chars().count(),
             original_text: text.clone(),
             text,
+            team: None,
         });
     }
 
+    /// Win95 stadium arm of the placement worker (`0x4407c3`): when the placed
+    /// stadium's XTXT is nonzero, DIALOG 190 (`0x47c970`) opens on its tile. The
+    /// list (`0x47cbb0`) holds the sports not yet in `wSportsTeams`, or all five
+    /// once the mask is full (`0x1f`).
+    pub(super) fn open_win95_stadium_team_dialog(&mut self, x: usize, y: usize) {
+        self.close_tool_menu();
+        self.close_modal_dialogs();
+        let mask = self.city.pe_w_sports_teams();
+        let listed = if mask & 0x1f == 0x1f {
+            0x1f
+        } else {
+            !mask & 0x1f
+        };
+        self.sign_dialog = Some(SignDialogState {
+            sign_id: 0,
+            pending_tile: Some((x, y)),
+            building_name: false,
+            select_all: false,
+            caret: 0,
+            original_text: String::new(),
+            text: String::new(),
+            team: Some(Win95TeamPick {
+                listed,
+                selected: None,
+            }),
+        });
+    }
+
+    /// `0x47cec0` (LBN_SELCHANGE): the edit box takes the sport's current team name.
+    pub(super) fn pick_win95_stadium_team(&mut self, sport: u8) {
+        let name = self.city.label_at(0xfb + sport).unwrap_or("").to_owned();
+        if let Some(dialog) = self.sign_dialog.as_mut()
+            && let Some(team) = dialog.team.as_mut()
+            && team.listed & (1 << sport) != 0
+        {
+            team.selected = Some(sport);
+            dialog.caret = name.chars().count();
+            dialog.text = name;
+        }
+    }
+
+    /// `0x47cda0` refuses OK with no list selection (message `0x190`).
+    pub(super) fn sign_dialog_commit_refusal(&self) -> Option<&'static str> {
+        let team = self.sign_dialog.as_ref()?.team?;
+        team.selected
+            .is_none()
+            .then_some(super::zoning_signs::WIN95_TEAM_SPORT_MESSAGE)
+    }
+
+    fn commit_win95_stadium_team(&mut self) {
+        let Some(dialog) = self.sign_dialog.take() else {
+            return;
+        };
+        let (Some(team), Some((x, y))) = (dialog.team, dialog.pending_tile) else {
+            return;
+        };
+        let Some(sport) = team.selected else {
+            self.sign_dialog = Some(dialog);
+            return;
+        };
+        // `0x47ce23..0x47ce71`: copy the name into XLAB `0xfb + sport`, write the
+        // sport and label id into the stadium's XMIC, then OR the sport's bit.
+        self.city.set_label(0xfb + sport, dialog.text);
+        let marker = self.city.text_overlay_at(x, y).unwrap_or(0);
+        self.city
+            .pe_write_sports_team_index_to_microsim_483816(marker, u16::from(sport));
+        self.city.pe_or_w_sports_teams_bit_47ce74(u16::from(sport));
+    }
+
     pub(super) fn cancel_sign_dialog(&mut self) {
+        if self
+            .sign_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.team.is_some())
+        {
+            // Esc reaches the base OnCancel: nothing is written.
+            self.sign_dialog = None;
+            return;
+        }
         if let Some(dialog) = self.sign_dialog.take() {
             match dialog.pending_tile {
                 // Win95 `0x44d88e`: IDCANCEL (the class's OnCancel also empties the text
@@ -495,6 +575,14 @@ impl ViewerState {
     }
 
     pub(super) fn commit_sign_dialog(&mut self) {
+        if self
+            .sign_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.team.is_some())
+        {
+            self.commit_win95_stadium_team();
+            return;
+        }
         if let Some(dialog) = self.sign_dialog.take() {
             if let Some((x, y)) = dialog.pending_tile {
                 if self.engine_fidelity.uses_win95() {

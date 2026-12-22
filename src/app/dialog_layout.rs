@@ -510,6 +510,73 @@ pub(super) fn sign_dialog_delete_rect(dialog: FloatRect) -> FloatRect {
     win95_sign_button(dialog, 124.0)
 }
 
+/// Win95 `Pick a Team and Name It` (DIALOG 190, 143x78 units): edit (46,6,93,12),
+/// list (46,23,93,30), Done (62,60,22,14).
+pub(super) fn win95_team_dialog_rect(window_size: (u32, u32)) -> FloatRect {
+    let w = 360.0;
+    let h = w * 78.0 / 143.0;
+    FloatRect {
+        x: (window_size.0 as f32 - w) * 0.5,
+        y: (window_size.1 as f32 - h) * 0.5,
+        w,
+        h,
+    }
+}
+
+fn win95_team_units(dialog: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
+    let sx = dialog.w / 143.0;
+    let sy = dialog.h / 78.0;
+    FloatRect {
+        x: dialog.x + x * sx,
+        y: dialog.y + y * sy,
+        w: w * sx,
+        h: h * sy,
+    }
+}
+
+pub(super) fn win95_team_edit_rect(dialog: FloatRect) -> FloatRect {
+    win95_team_units(dialog, 46.0, 6.0, 93.0, 12.0)
+}
+
+pub(super) fn win95_team_list_rect(dialog: FloatRect) -> FloatRect {
+    win95_team_units(dialog, 46.0, 23.0, 93.0, 30.0)
+}
+
+pub(super) fn win95_team_done_rect(dialog: FloatRect) -> FloatRect {
+    win95_team_units(dialog, 62.0, 60.0, 22.0, 14.0)
+}
+
+/// Row `row` of the five-row list area (rows are packed so all sports fit).
+pub(super) fn win95_team_row_rect(dialog: FloatRect, row: usize) -> FloatRect {
+    let list = win95_team_list_rect(dialog);
+    let h = list.h / 5.0;
+    FloatRect {
+        x: list.x,
+        y: list.y + h * row as f32,
+        w: list.w,
+        h,
+    }
+}
+
+pub(super) fn win95_team_dialog_hit_test(
+    screen: Vec2,
+    window_size: (u32, u32),
+    listed: u16,
+) -> Option<SignDialogAction> {
+    let dialog = win95_team_dialog_rect(window_size);
+    if !point_in_float_rect(screen, dialog) {
+        return None;
+    }
+    if point_in_float_rect(screen, win95_team_done_rect(dialog)) {
+        return Some(SignDialogAction::Commit);
+    }
+    (0..5u8)
+        .filter(|sport| listed & (1 << sport) != 0)
+        .enumerate()
+        .find(|(row, _)| point_in_float_rect(screen, win95_team_row_rect(dialog, *row)))
+        .map(|(_, sport)| SignDialogAction::PickTeam(sport))
+}
+
 pub(super) fn military_base_dialog_rect(window_size: (u32, u32)) -> FloatRect {
     let w = 420.0;
     let h = 150.0;

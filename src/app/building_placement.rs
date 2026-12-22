@@ -932,6 +932,14 @@ impl ViewerState {
             self.debit_tool_build_cost(self.tool, 1);
             self.query_is_inspect = false;
             self.refresh_status_line();
+            // PE CityTool stadium arm @ `0x4407c3`: a nonzero XTXT on the click tile
+            // opens `Pick a Team and Name It` (`0x47c970`).
+            if building == 215 {
+                let (click_x, click_y) = pe_place_tile_size_nw_to_click(x, y, size);
+                if self.city.text_overlay_at(click_x, click_y).unwrap_or(0) != 0 {
+                    self.open_win95_stadium_team_dialog(click_x, click_y);
+                }
+            }
             placement.valid_tiles.len()
         } else {
             0

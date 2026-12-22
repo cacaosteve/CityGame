@@ -28,6 +28,19 @@ pub(super) enum MapInteractionFeedback {
     ShowMessage(&'static str),
 }
 
+/// Win95 `AfxMessageBox` (MB_OK) for the executable's string resources.
+pub(super) fn show_win95_message(window: &sdl3::video::Window, text: &str) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let _ = sdl3::messagebox::show_simple_message_box(
+        sdl3::messagebox::MessageBoxFlag::INFORMATION,
+        "SimCity 2000",
+        text,
+        window,
+    );
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let _ = (window, text);
+}
+
 fn apply_map_feedback(
     state: &ViewerState,
     effect: MapInteractionFeedback,
@@ -41,17 +54,7 @@ fn apply_map_feedback(
         MapInteractionFeedback::PlaySound(effect) => {
             play_placement_sound(state.sound_effects_player(sound), effect);
         }
-        MapInteractionFeedback::ShowMessage(text) => {
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            let _ = sdl3::messagebox::show_simple_message_box(
-                sdl3::messagebox::MessageBoxFlag::INFORMATION,
-                "SimCity 2000",
-                text,
-                window,
-            );
-            #[cfg(any(target_os = "android", target_os = "ios"))]
-            let _ = text;
-        }
+        MapInteractionFeedback::ShowMessage(text) => show_win95_message(window, text),
     }
 }
 

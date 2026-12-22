@@ -17875,3 +17875,72 @@ fn win95_xval_developed_marker_preserves_only_uncleared_bits_and_projects_source
     city.set_building(101, 100, 0x1d);
     assert!(pe_xval_output_is_eligible(&city, 100, 100));
 }
+
+#[test]
+fn win95_stadium_opens_pick_a_team_dialog_and_done_writes_the_team() {
+    // PE stadium arm @ `0x4407c3` → DIALOG 190 `0x47c970`; OK `0x47cda0`/`0x47ce23`.
+    let mut city = City::new_blank("/tmp/citygame-win95-stadium-team.sc2", "Team").unwrap();
+    city.set_city_funds(50_000);
+    city.set_pe_w_sports_teams(0b00110);
+    let mut state = test_state(city);
+    assert!(state.engine_fidelity.uses_win95());
+    state.tool = EditTool::Stadium;
+    assert_eq!(state.place_building_at(24, 24, STADIUM_BUILDING_ID), 16);
+    let marker = state.city.text_overlay_at(24, 24).unwrap();
+    let dialog = state.sign_dialog.as_ref().expect("team dialog opens");
+    let team = dialog.team.expect("team mode");
+    assert_eq!(team.listed, 0b11001);
+    assert_eq!(dialog.pending_tile, Some((25, 25)));
+
+    // No list selection: Done is refused with message 0x190 and nothing is written.
+    assert!(state.sign_dialog_commit_refusal().is_some());
+    state.commit_sign_dialog();
+    assert!(state.sign_dialog.is_some());
+    assert_eq!(state.city.pe_w_sports_teams(), 0b00110);
+
+    // Clicking row 1 (Cricket... rows list only unlisted-free sports 0,3,4) picks sport 3.
+    let window = (900, 700);
+    let rect = crate::app::dialog_layout::win95_team_dialog_rect(window);
+    let row = crate::app::dialog_layout::win95_team_row_rect(rect, 1);
+    let click = Vec2::new(row.x + 2.0, row.y + 2.0);
+    assert_eq!(
+        crate::app::dialog_layout::win95_team_dialog_hit_test(click, window, team.listed),
+        Some(crate::app::dialog_content::SignDialogAction::PickTeam(3))
+    );
+    state.pick_win95_stadium_team(3);
+    let default_name = state.city.label_at(0xfb + 3).unwrap_or("").to_owned();
+    assert_eq!(state.sign_dialog.as_ref().unwrap().text, default_name);
+    // A sport that is not listed cannot be picked.
+    state.pick_win95_stadium_team(1);
+    assert_eq!(
+        state.sign_dialog.as_ref().unwrap().team.unwrap().selected,
+        Some(3)
+    );
+
+    state.sign_dialog.as_mut().unwrap().text = "Metros".to_owned();
+    assert_eq!(state.sign_dialog_commit_refusal(), None);
+    state.commit_sign_dialog();
+    assert!(state.sign_dialog.is_none());
+    assert_eq!(state.city.label_at(0xfb + 3), Some("Metros"));
+    assert_eq!(state.city.pe_w_sports_teams(), 0b01110);
+    let _ = marker;
+}
+
+#[test]
+fn win95_stadium_team_dialog_escape_writes_nothing_and_full_mask_lists_all_sports() {
+    let mut city = City::new_blank("/tmp/citygame-win95-stadium-esc.sc2", "TeamEsc").unwrap();
+    city.set_city_funds(50_000);
+    city.set_pe_w_sports_teams(0x1f);
+    let mut state = test_state(city);
+    state.tool = EditTool::Stadium;
+    state.place_building_at(24, 24, STADIUM_BUILDING_ID);
+    assert_eq!(
+        state.sign_dialog.as_ref().unwrap().team.unwrap().listed,
+        0x1f
+    );
+    let xtxt = state.city.text_overlay_at(24, 24);
+    state.cancel_sign_dialog();
+    assert!(state.sign_dialog.is_none());
+    assert_eq!(state.city.pe_w_sports_teams(), 0x1f);
+    assert_eq!(state.city.text_overlay_at(24, 24), xtxt);
+}

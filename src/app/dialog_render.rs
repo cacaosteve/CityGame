@@ -70,10 +70,92 @@ impl ViewerState {
         }
     }
 
+    /// DIALOG 190 `Pick a Team and Name It` (`0x47c970`).
+    fn push_win95_team_dialog(
+        &self,
+        dialog: &SignDialogState,
+        team: Win95TeamPick,
+        window_size: (u32, u32),
+        solids: &mut Vec<UiSolid>,
+    ) {
+        const SPORTS: [&str; 5] = ["Football", "Baseball", "Soccer", "Cricket", "Rugby"];
+        let rect = win95_team_dialog_rect(window_size);
+        let depth = ui::UI_DEPTH + 250.0;
+        let scale = 2.0;
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.66, 0.66, 0.66, 1.0], depth);
+        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
+        let edit = win95_team_edit_rect(rect);
+        let list = win95_team_list_rect(rect);
+        ui::push_pixel_text(
+            solids,
+            "Team Name",
+            rect.x + 6.0,
+            edit.y + 6.0,
+            scale,
+            black,
+            depth + 0.2,
+        );
+        ui::push_pixel_text(
+            solids,
+            "Team Sport",
+            rect.x + 6.0,
+            list.y + 6.0,
+            scale,
+            black,
+            depth + 0.2,
+        );
+        for field in [edit, list] {
+            push_ui_rect(solids, field, [1.0, 1.0, 1.0, 1.0], depth + 0.2);
+            push_ui_bevel(solids, field, 2.0, true, depth + 0.3);
+        }
+        ui::push_pixel_text(
+            solids,
+            &format!("{}_", dialog.text),
+            edit.x + 4.0,
+            edit.y + 4.0,
+            scale,
+            black,
+            depth + 0.4,
+        );
+        let sports = (0..5u8).filter(|sport| team.listed & (1 << sport) != 0);
+        for (row, sport) in sports.enumerate() {
+            let row_rect = win95_team_row_rect(rect, row);
+            let selected = team.selected == Some(sport);
+            if selected {
+                push_ui_rect(solids, row_rect, [0.0, 0.0, 0.5, 1.0], depth + 0.35);
+            }
+            ui::push_pixel_text(
+                solids,
+                SPORTS[usize::from(sport)],
+                row_rect.x + 4.0,
+                row_rect.y + 2.0,
+                scale,
+                if selected {
+                    [1.0, 1.0, 1.0, 1.0]
+                } else {
+                    black
+                },
+                depth + 0.4,
+            );
+        }
+        push_dialog_button(
+            solids,
+            win95_team_done_rect(rect),
+            "Done",
+            false,
+            depth + 0.5,
+        );
+    }
+
     pub(super) fn push_sign_dialog(&self, window_size: (u32, u32), solids: &mut Vec<UiSolid>) {
         let Some(dialog) = &self.sign_dialog else {
             return;
         };
+        if let Some(team) = dialog.team {
+            self.push_win95_team_dialog(dialog, team, window_size, solids);
+            return;
+        }
         let rect = sign_dialog_rect(window_size);
         let field = sign_dialog_field_rect(rect);
         let win95 = self.engine_fidelity.uses_win95();

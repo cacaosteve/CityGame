@@ -1,7 +1,7 @@
 //! Dialog models and the data/text builders used by their views.
 
 use super::*;
-use crate::city::{BLANK_MAP_BASE_HEIGHT, MAX_SIM_TEXT_ENTRIES, MIN_SIM_TEXT_ENTRIES};
+use crate::city::{MAX_SIM_TEXT_ENTRIES, MIN_SIM_TEXT_ENTRIES};
 use crate::ui::UiAction;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -430,11 +430,7 @@ pub(super) fn query_dialog_row_groups(
     fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> (Vec<(String, String)>, Vec<(String, String)>) {
     let _ = prefer_underground;
-    let general = if fidelity.uses_win95() {
-        pe_query_general_rows(city, x, y, entry_seed)
-    } else {
-        legacy_query_general_rows(city, x, y, entry_seed)
-    };
+    let general = query_general_rows(city, x, y, entry_seed, fidelity);
 
     let mut specific = Vec::new();
     if let Some(record) = city
@@ -457,14 +453,17 @@ pub(super) fn query_dialog_row_groups(
     (general, specific)
 }
 
-/// Win95 QueryGeneral paint (`0x428180`): eight fixed text lines; skipped lines stay blank.
-/// The `X= Y=` line is only drawn while Alt is held (`0x42b480`), so it is omitted here.
-pub(super) fn pe_query_general_rows(
+/// QueryGeneral paint (Win95 `0x428180`, Mac export 156 `0x14394`): eight fixed text
+/// lines; skipped lines stay blank. The coordinate debug line is only drawn while Alt
+/// (Win95 `0x42b480`) or Command (Mac export 76) is held, so it is omitted here.
+pub(super) fn query_general_rows(
     city: &City,
     x: usize,
     y: usize,
     entry_seed: u32,
+    fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> Vec<(String, String)> {
+    let win95 = fidelity.uses_win95();
     let blank = || (String::new(), String::new());
     let building = city.building_at(x, y);
     let zone = city.zone_at(x, y).map_or(0, |zone| zone.raw_bits() & 0xf);
@@ -509,7 +508,12 @@ pub(super) fn pe_query_general_rows(
     }
 
     let height = i32::from(city.altitude_at(x, y) & 0x1f);
-    let water_level = city.misc_water_table_level().unwrap_or(0) as u8 as i32;
+    let water_level = if win95 {
+        city.misc_water_table_level()
+    } else {
+        city.mac_selected_water_height()
+    }
+    .unwrap_or(0) as u8 as i32;
     let terrain = city.terrain_at(x, y);
     let (feet, deep, under_water) = if height >= water_level {
         let feet = (height - water_level) * 100;
@@ -521,14 +525,22 @@ pub(super) fn pe_query_general_rows(
     } else {
         ((water_level - height) * 100 - 50, true, true)
     };
-    let unit = if deep { "feet deep" } else { "feet" };
-    rows.push(("Altitude".to_string(), format!("{feet} {unit}")));
+    // Mac draws "feet deep" straight after NumToString; Win95 joins with a space.
+    let unit = match (deep, win95) {
+        (true, true) => " feet deep",
+        (true, false) => "feet deep",
+        (false, _) => " feet",
+    };
+    rows.push(("Altitude".to_string(), format!("{feet}{unit}")));
 
     if under_water {
         rows.push(blank());
     } else {
         let land = u32::from(city.land_value_at(x, y).unwrap_or(0)) + 1;
-        rows.push(("Land Value".to_string(), format!("{land},000 acre")));
+        rows.push((
+            "Land Value".to_string(),
+            format!("{}{land},000 acre", if win95 { "" } else { "$" }),
+        ));
     }
     let crime = city.crime_density_at(x, y).unwrap_or(0);
     rows.push(("Crime".to_string(), query_metric_band(crime).to_string()));
@@ -554,7 +566,12 @@ pub(super) fn pe_query_general_rows(
         0xdc => {
             let mut output = 0;
             if powered {
-                output = water_level * 5 + i32::from(city.pe_b_weather_humid >> 1);
+                let humidity = if win95 {
+                    u32::from(city.pe_b_weather_humid)
+                } else {
+                    city.mac_weather_humidity().unwrap_or(0)
+                };
+                output = water_level * 5 + (humidity as u8 >> 1) as i32;
                 for ny in y.saturating_sub(1)..=(y + 1).min(CITY_HEIGHT - 1) {
                     for nx in x.saturating_sub(1)..=(x + 1).min(CITY_WIDTH - 1) {
                         if city
@@ -590,64 +607,6 @@ pub(super) fn pe_query_general_rows(
     };
     rows.push(("Watered".to_string(), watered));
     rows
-}
-
-fn legacy_query_general_rows(
-    city: &City,
-    x: usize,
-    y: usize,
-    entry_seed: u32,
-) -> Vec<(String, String)> {
-    let land = city.land_value_at(x, y).unwrap_or(0);
-    let crime = city.crime_density_at(x, y).unwrap_or(0);
-    let pollution = city.pollution_density_at(x, y).unwrap_or(0);
-    let traffic = city.traffic_density_at(x, y).unwrap_or(0);
-    let feet = query_altitude_feet(city, x, y);
-    let water_level = i32::from(
-        city.misc_water_table_level()
-            .unwrap_or(u32::from(BLANK_MAP_BASE_HEIGHT)) as u8,
-    );
-    let under_water = city
-        .tile_bits_at(x, y)
-        .is_some_and(|bits| bits.water_tile())
-        && i32::from(city.altitude_at(x, y)) < water_level;
-    let altitude_value = if under_water {
-        format!("{} feet deep", feet.max(0) as u32)
-    } else {
-        format!("{feet} feet")
-    };
-
-    vec![
-        ("Location".to_string(), format!("({x},{y})")),
-        ("Altitude".to_string(), altitude_value),
-        (
-            "Land Value".to_string(),
-            format!("${},000/acre", u32::from(land).saturating_add(1)),
-        ),
-        ("Crime".to_string(), query_metric_band(crime).to_string()),
-        (
-            "Pollution".to_string(),
-            query_metric_band(pollution).to_string(),
-        ),
-        (
-            "Traffic".to_string(),
-            query_metric_band(traffic).to_string(),
-        ),
-        (
-            "Power".to_string(),
-            query_service_yes_no(tile_power_status_text_with_entry_seed(
-                city, x, y, entry_seed,
-            ))
-            .to_string(),
-        ),
-        (
-            "Water".to_string(),
-            query_service_yes_no(tile_water_status_text_with_entry_seed(
-                city, x, y, entry_seed,
-            ))
-            .to_string(),
-        ),
-    ]
 }
 
 pub(super) fn population_panel_transit_rows(

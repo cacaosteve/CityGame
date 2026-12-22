@@ -18,8 +18,8 @@ use super::{
     underground_render_tile, underground_tile_has_kind, water_pipe_network_tile, xbld_tile_size,
 };
 use crate::city::{
-    BLANK_MAP_BASE_HEIGHT, CITY_HEIGHT, CITY_WIDTH, City, MAX_SIM_TEXT_ENTRIES,
-    MIN_SIM_TEXT_ENTRIES, MicrosimRecord, QUERY_SPECIFIC_MAYOR_STATS_OVERLAY,
+    CITY_HEIGHT, CITY_WIDTH, City, MAX_SIM_TEXT_ENTRIES, MIN_SIM_TEXT_ENTRIES, MicrosimRecord,
+    QUERY_SPECIFIC_MAYOR_STATS_OVERLAY,
 };
 use crate::engine_fidelity::EngineFidelity;
 use glam::Vec2;
@@ -74,24 +74,6 @@ pub(super) fn query_metric_band(value: u8) -> &'static str {
         60..=119 => "Medium",
         120..=179 => "High",
         _ => "Very High",
-    }
-}
-
-/// Win95 QueryGeneral altitude in feet (sc2kfix advanced-query formula for land).
-pub(super) fn query_altitude_feet(city: &City, x: usize, y: usize) -> i32 {
-    let altitude = i32::from(city.altitude_at(x, y));
-    let water_level = i32::from(
-        city.misc_water_table_level()
-            .unwrap_or(u32::from(BLANK_MAP_BASE_HEIGHT)) as u8,
-    );
-    let under_water = city
-        .tile_bits_at(x, y)
-        .is_some_and(|bits| bits.water_tile())
-        && altitude < water_level;
-    if under_water {
-        100 * (water_level - altitude) - 50
-    } else {
-        100 * (altitude - water_level) + 50
     }
 }
 

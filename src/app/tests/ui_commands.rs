@@ -3049,7 +3049,7 @@ fn query_tile_status_line_shows_microsim_stats() {
 }
 
 #[test]
-fn win95_query_general_rows_follow_the_native_paint_layout() {
+fn query_general_rows_follow_each_engines_native_paint_layout() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_misc_u32_at(0x0e40, 4);
     for (x, y) in [
@@ -3063,7 +3063,24 @@ fn win95_query_general_rows_follow_the_native_paint_layout() {
     ] {
         city.set_altitude(x, y, 6, 0);
     }
-    let rows = |city: &City, x, y| pe_query_general_rows(city, x, y, pe_power_recalc_seed(city));
+    let rows = |city: &City, x, y| {
+        query_general_rows(
+            city,
+            x,
+            y,
+            pe_power_recalc_seed(city),
+            EngineFidelity::Win95,
+        )
+    };
+    let mac_rows = |city: &City, x, y| {
+        query_general_rows(
+            city,
+            x,
+            y,
+            pe_power_recalc_seed(city),
+            EngineFidelity::Mac68k,
+        )
+    };
     let value = |rows: &[(String, String)], label: &str| {
         rows.iter()
             .find(|(k, _)| k == label)
@@ -3114,6 +3131,10 @@ fn win95_query_general_rows_follow_the_native_paint_layout() {
     city.set_building(20, 20, 0x0e);
     let deep = rows(&city, 20, 20);
     assert_eq!(value(&deep, "Altitude").as_deref(), Some("150 feet deep"));
+    assert_eq!(
+        value(&mac_rows(&city, 20, 20), "Altitude").as_deref(),
+        Some("150feet deep")
+    );
     assert_eq!(value(&deep, "Land Value"), None);
     assert_eq!(value(&deep, "Powered"), None);
     assert_eq!(deep.len(), 8);

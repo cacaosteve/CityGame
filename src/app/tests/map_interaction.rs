@@ -111,19 +111,6 @@ fn win95_flat_lower_map_input_state() -> ViewerState {
 
 #[test]
 fn map_down_matrix_retains_mouse_painting_only_on_the_audited_no_action_paths() {
-    // City tools that retain the entry flag when Shift blocks the drag.
-    let shift_gated = [
-        EditTool::Road,
-        EditTool::Rail,
-        EditTool::Power,
-        EditTool::Pipes,
-        EditTool::Highway,
-        EditTool::RaiseTerrain,
-        EditTool::LowerTerrain,
-        EditTool::LevelTerrain,
-        EditTool::StretchTerrain,
-        EditTool::SpreadTerrain,
-    ];
     let tools = [
         EditTool::Query,
         EditTool::ZoneResidential,
@@ -163,12 +150,10 @@ fn map_down_matrix_retains_mouse_painting_only_on_the_audited_no_action_paths() 
                             shift,
                             |_, _| {},
                         );
-                        // Win95 Shift-click is Query (dispatcher `0x43f220`, MK_SHIFT).
-                        let win95_query = shift && fidelity == EngineFidelity::Win95;
-                        let retains = mode == AppMode::CityView
-                            && (tool == EditTool::Query
-                                || win95_query
-                                || (shift && shift_gated.contains(&tool)));
+                        // City Shift-click is Query: Win95 dispatcher `0x43f220`
+                        // (MK_SHIFT), Mac `FUN_00002cb2` slot 16.
+                        let retains =
+                            mode == AppMode::CityView && (tool == EditTool::Query || shift);
                         assert_eq!(
                             painting,
                             if retains { initial_painting } else { true },
@@ -192,9 +177,10 @@ fn valid_network_down_respects_shift_without_resetting_prior_mouse_painting() {
         for tool in [EditTool::Road, EditTool::Pipes, EditTool::Highway] {
             for shift in [false, true] {
                 for initial_painting in [false, true] {
-                    if shift && fidelity == EngineFidelity::Win95 {
-                        // Win95 Shift-click queries instead; see
-                        // `win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool`.
+                    if shift {
+                        // City Shift-click queries instead; see
+                        // `win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool`
+                        // and `mac_shift_click_queries_with_any_city_tool`.
                         continue;
                     }
                     let mut state = fixture(tool, AppMode::CityView, fidelity);
@@ -613,6 +599,45 @@ fn win95_editor_lower_cancel_keeps_native_press_sample_without_an_extra_worker()
         ],
         "native press-only Lower sample"
     );
+}
+
+#[test]
+fn mac_shift_click_queries_with_any_city_tool() {
+    let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
+    let screen = tile_screen(&state, (20, 20));
+    let funds = state.city.city_funds();
+    let (mut painting, mut paint_tile) = (false, None);
+    begin_map_pointer_interaction(
+        &mut state,
+        screen,
+        WINDOW,
+        SCALE,
+        &mut painting,
+        &mut paint_tile,
+        true,
+        |_, _| {},
+    );
+    assert!(state.query_is_inspect, "slot 16 opened the query");
+    assert!(state.network_drag.is_none());
+    assert_eq!(state.city.city_funds(), funds);
+    assert_eq!(state.tool, EditTool::Road, "the selected tool is restored");
+
+    // The terrain-editor loop does not test Shift.
+    let mut edit = fixture(EditTool::Trees, AppMode::EditNewMap, EngineFidelity::Mac68k);
+    let screen = tile_screen(&edit, (20, 20));
+    let (mut painting, mut paint_tile) = (false, None);
+    begin_map_pointer_interaction(
+        &mut edit,
+        screen,
+        WINDOW,
+        SCALE,
+        &mut painting,
+        &mut paint_tile,
+        true,
+        |_, _| {},
+    );
+    assert_eq!(edit.tool, EditTool::Trees);
+    assert!(!edit.query_is_inspect);
 }
 
 #[test]

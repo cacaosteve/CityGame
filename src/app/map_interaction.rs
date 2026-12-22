@@ -272,9 +272,11 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
     mut feedback: impl FnMut(&ViewerState, MapInteractionFeedback),
 ) {
     state.close_tool_menu();
+    // Mac CODE 5 `FUN_00002cb2` likewise forces slot 16 (Query) for Shift in
+    // the city; its terrain-editor loop `FUN_0000810e` ignores Shift.
+    let mac_shift_query = shift_down && !state.engine_fidelity.uses_win95();
     if state.mode == AppMode::CityView
-        && state.engine_fidelity.uses_win95()
-        && (shift_down || ctrl_down)
+        && (mac_shift_query || (state.engine_fidelity.uses_win95() && (shift_down || ctrl_down)))
     {
         let borrowed = if shift_down {
             EditTool::Query

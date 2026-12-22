@@ -5497,7 +5497,12 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         let (app_seed_tick, _) = native_row("CODE15.app_lfsr_seed_gateway");
         let (game_seed_tick, _) = native_row("CODE15.game_lcg_seed_gateway");
         let (quickdraw_seed_tick, _) = native_row("CODE15.quickdraw_seed_gateway");
-        let (title_tick, _) = native_row("relocated_0049cee4");
+        // Observers that arm CODE 7 only from the city loop miss the title
+        // row; such runs pass the CODE 7 title TickCount separately.
+        let title_tick = std::env::var("CITYGAME_MAC_R20_TITLE_TICK")
+            .ok()
+            .map(|value| value.parse::<u32>().expect("title TickCount"))
+            .unwrap_or_else(|| native_row("relocated_0049cee4").0);
         let (city_loop_tick, city_loop_rng) = native_row("CODE2.calendar_start");
         let mut music_callback_ticks = clock
             .lines()
@@ -5790,7 +5795,8 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         }
     }
     let mut pointer_down = false;
-    let mut speed_menu_down = false;
+    let mut menu_down_h = None;
+    let mut budget_control_down = false;
     let mut poll_count = 0_u32;
     let cgms_map_and_traffic_end = 20 + 9 * 128 * 128 + 2 * 128 * 128 + 128 * 128;
     let cgms_xthg_start = cgms_map_and_traffic_end + 1200 * 4;
@@ -6184,14 +6190,61 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             .is_some_and(|event| event.0 <= tick)
         {
             let (_, what, h, v) = input_events[next_input];
-            if route_capture_only && what == 1 && (h, v) == (104, 7) {
-                // The captured Speed-menu MouseDown opens the menu; the
-                // subsequent release at the Cheetah row is the actual choice.
-                speed_menu_down = true;
+            if route_capture_only && what == 1 && v < 20 {
+                // A menu-bar MouseDown opens a menu; the release row is the
+                // actual choice.
+                menu_down_h = Some(h);
+            } else if route_capture_only && what == 2 && menu_down_h.is_some() {
+                let title_h = menu_down_h.take().unwrap();
+                // System 7 menu bar on the 640x480 Quadra screen: Speed and
+                // Options titles, with 16-pixel item rows below y=20.
+                let item = (v >= 20).then(|| usize::try_from((v - 20) / 16).unwrap());
+                match (title_h, item) {
+                    (70..=123, Some(index @ 0..=3)) => state.traffic.set_speed(
+                        [
+                            GameSpeed::Paused,
+                            GameSpeed::Turtle,
+                            GameSpeed::Llama,
+                            GameSpeed::Cheetah,
+                        ][index],
+                    ),
+                    (124..=186, Some(0)) => state.toggle_auto_budget(),
+                    (_, None) => {}
+                    selection => panic!("unmapped captured menu selection {selection:?}"),
+                }
+                eprintln!(
+                    "R20 captured menu release tick={tick} title_h={title_h} item={item:?} speed={:?} auto_budget={:?}",
+                    state.traffic.speed(),
+                    state.city.mac_state_misc_u32_at(0x0ff0),
+                );
+                next_input += 1;
+                continue;
             }
-            if route_capture_only && what == 2 && speed_menu_down && (h, v) == (113, 69) {
-                state.traffic.set_speed(GameSpeed::Cheetah);
-                speed_menu_down = false;
+            if route_capture_only
+                && what == 1
+                && state.city_info_dialog == Some(CityInfoDialog::Budget)
+            {
+                match super::super::dialog_input::city_info_dialog_hit_test_for_engine(
+                    glam::Vec2::new(f32::from(h), f32::from(v)),
+                    (640, 480),
+                    CityInfoDialog::Budget,
+                    EngineFidelity::Mac68k,
+                ) {
+                    Some(CityInfoDialogAction::AdjustBudgetFunding {
+                        service_index,
+                        delta,
+                    }) => {
+                        assert!(
+                            state.adjust_budget_service_funding_from_dialog(service_index, delta)
+                        );
+                        budget_control_down = true;
+                        eprintln!(
+                            "R20 captured budget funding press tick={tick} service={service_index} delta={delta}"
+                        );
+                    }
+                    Some(CityInfoDialogAction::Close) => pointer_down = true,
+                    other => panic!("unmapped captured budget MouseDown ({h}, {v}): {other:?}"),
+                }
             }
             if what == 1 && (h, v) == (461, 122) {
                 eprintln!(
@@ -6207,6 +6260,12 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             if route_capture_only
                 && what == 2
                 && state.city_info_dialog == Some(CityInfoDialog::Budget)
+                && std::mem::take(&mut budget_control_down)
+            {
+                // The release ends a funding-arrow track, not the review.
+            } else if route_capture_only
+                && what == 2
+                && state.city_info_dialog == Some(CityInfoDialog::Budget)
             {
                 // In this saved R20 capture the only event returned while the
                 // January review is open is the user's confirmed Done click.
@@ -6217,13 +6276,6 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 pointer_down = false;
                 budget_review_returned_at_tick = true;
                 eprintln!("R20 confirmed budget Done release at TickCount {tick}");
-            }
-            if route_capture_only && what == 2 && (h, v) == (113, 69) {
-                assert_eq!(
-                    state.traffic.speed(),
-                    GameSpeed::Cheetah,
-                    "captured Speed-menu release must be applied to the R20 replay"
-                );
             }
             match what {
                 1 if (h, v) == (461, 122)

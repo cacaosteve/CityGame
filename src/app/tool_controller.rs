@@ -112,6 +112,8 @@ pub(super) struct DragReleaseOutcome {
     pub(super) road_neighbor_link: Option<RoadNeighborLinkCandidate>,
     pub(super) terrain_tiles: usize,
     pub(super) nature: Option<(EditTool, usize)>,
+    /// Mac Landscape tiles refused for funds during the drag (Error each).
+    pub(super) nature_refused: usize,
 }
 
 /// Tracks the palette button currently held (or just clicked) so the UI can draw it depressed.
@@ -772,7 +774,7 @@ impl ViewerState {
             self.cancel_edit_map_stretch_drag();
             self.cancel_edit_map_level_drag();
             self.cancel_edit_map_spread_hold();
-            outcome.nature = self.finish_nature_drag();
+            (outcome.nature, outcome.nature_refused) = self.take_nature_drag();
             return outcome;
         }
 
@@ -810,7 +812,7 @@ impl ViewerState {
         } else if self.edit_map_level_drag_active() {
             outcome.terrain_tiles = self.finish_edit_map_level_drag();
         } else if self.nature_drag_active() {
-            outcome.nature = self.finish_nature_drag();
+            (outcome.nature, outcome.nature_refused) = self.take_nature_drag();
         }
 
         outcome

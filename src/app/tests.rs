@@ -422,6 +422,7 @@ fn seed_all_drag_states(state: &mut ViewerState) {
     state.nature_drag = Some(NatureDrag {
         current: (19, 19),
         placed_tiles: 1,
+        refused_tiles: 0,
         tool: EditTool::Trees,
         shift_down: false,
     });

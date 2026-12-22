@@ -921,6 +921,27 @@ fn mac_one_click_sounds_follow_the_dispatcher_slots() {
 }
 
 #[test]
+fn mac_landscape_counts_a_funds_refusal_per_entered_tile_like_2e22() {
+    for (fidelity, tool, expected) in [
+        (EngineFidelity::Mac68k, EditTool::Trees, 3),
+        (EngineFidelity::Mac68k, EditTool::Water, 3),
+        (EngineFidelity::Win95, EditTool::Trees, 0),
+    ] {
+        let mut state = fixture(tool, AppMode::CityView, fidelity);
+        state.city.set_city_funds(2);
+        state.begin_nature_drag_with_shift(20, 20, tool, false);
+        state.update_nature_drag_to((22, 20));
+        let outcome = state.release_left_mouse_drag(false);
+        assert_eq!(outcome.nature_refused, expected, "{fidelity:?} {tool:?}");
+    }
+    // An affordable press is never refused.
+    let mut state = fixture(EditTool::Trees, AppMode::CityView, EngineFidelity::Mac68k);
+    state.city.set_city_funds(1_000);
+    state.begin_nature_drag_with_shift(20, 20, EditTool::Trees, false);
+    assert_eq!(state.release_left_mouse_drag(false).nature_refused, 0);
+}
+
+#[test]
 fn mac_zone_drag_sound_follows_the_export_181_result() {
     use crate::app::map_interaction::drag_release_sounds;
     let release = |state: &mut ViewerState, tool: EditTool, zone: u8| {

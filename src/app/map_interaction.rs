@@ -650,6 +650,9 @@ pub(super) fn release_map_tools(
     }
     if let Some((tool, placed_tiles)) = outcome.nature {
         play_nature_placement_sound(sound_effects, tool, placed_tiles);
+        if outcome.nature_refused > 0 {
+            play_placement_sound(sound_effects, PlacementSound::PlaceFailed);
+        }
     }
     if state.mode == AppMode::EditNewMap && state.tool == EditTool::SpreadTerrain {
         state.finish_edit_map_spread_hold();

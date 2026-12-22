@@ -8,7 +8,7 @@ use super::{
     PlacementSound, ToolPlacement, ToolPreview, ViewerState, is_water_terrain, neighbor_tiles,
     network_drag_path, pe_place_tile_441f00, play_placement_sound, terrain_generation,
 };
-use crate::city::{CITY_HEIGHT, CITY_WIDTH, City, TileBits};
+use crate::city::{AppMode, CITY_HEIGHT, CITY_WIDTH, City, TileBits};
 use crate::engine_fidelity::EngineFidelity;
 use crate::ui::EditTool;
 use crate::win95_random::Win95CrtRand;
@@ -77,6 +77,9 @@ pub(super) fn pe_fun_00447500_new_city_tree_count(trees_param: u16) -> u32 {
 pub(super) struct NatureDrag {
     pub(super) current: (usize, usize),
     pub(super) placed_tiles: usize,
+    /// Mac `FUN_00002cb2` slot 1 (`0x2e22`) requests Error (SND 501) for every
+    /// entered tile whose cost exceeds funds before it tries the worker.
+    pub(super) refused_tiles: usize,
     pub(super) tool: EditTool,
     pub(super) shift_down: bool,
 }
@@ -356,10 +359,12 @@ impl ViewerState {
         tool: EditTool,
         shift_down: bool,
     ) {
+        let refused_tiles = usize::from(self.mac_nature_tile_unaffordable(tool));
         let placed_tiles = self.place_nature_tool_at_with_shift(x, y, tool, shift_down);
         self.nature_drag = Some(NatureDrag {
             current: (x, y),
             placed_tiles,
+            refused_tiles,
             tool,
             shift_down,
         });
@@ -387,20 +392,38 @@ impl ViewerState {
         let shift_down = drag.shift_down;
         let tool = drag.tool;
         let mut placed = 0;
+        let mut refused = 0;
         for (tx, ty) in path.into_iter().skip(1) {
+            refused += usize::from(self.mac_nature_tile_unaffordable(tool));
             placed += self.place_nature_tool_at_with_shift(tx, ty, tool, shift_down);
         }
         if let Some(drag) = self.nature_drag.as_mut() {
             drag.current = tile;
             drag.placed_tiles += placed;
+            drag.refused_tiles += refused;
         }
         placed
     }
 
     pub(super) fn finish_nature_drag(&mut self) -> Option<(EditTool, usize)> {
-        self.nature_drag
-            .take()
-            .map(|drag| (drag.tool, drag.placed_tiles))
+        self.take_nature_drag().0
+    }
+
+    /// The finished drag plus the Mac funds-refusal count.
+    pub(super) fn take_nature_drag(&mut self) -> (Option<(EditTool, usize)>, usize) {
+        match self.nature_drag.take() {
+            Some(drag) => (Some((drag.tool, drag.placed_tiles)), drag.refused_tiles),
+            None => (None, 0),
+        }
+    }
+
+    /// Mac Landscape compares funds with the tool cost before running the
+    /// worker (`0x2da4`, `blt 0x2e22`).
+    fn mac_nature_tile_unaffordable(&self, tool: EditTool) -> bool {
+        self.engine_fidelity == EngineFidelity::Mac68k
+            && self.mode == AppMode::CityView
+            && matches!(tool, EditTool::Trees | EditTool::Water)
+            && !self.can_afford_tool_build_cost(tool, 1)
     }
 
     pub(super) fn cancel_nature_drag(&mut self) {

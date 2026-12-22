@@ -3660,7 +3660,13 @@ fn shift_release_cancels_zone_drag_before_it_places() {
 
     let outcome = state.release_left_mouse_drag(true);
 
-    assert_eq!(outcome, DragReleaseOutcome::default());
+    assert_eq!(
+        outcome,
+        DragReleaseOutcome {
+            drag_cancelled: true,
+            ..DragReleaseOutcome::default()
+        }
+    );
     assert_eq!(state.finish_zone_drag(), 0);
     for x in 10..=12 {
         assert_eq!(state.city.zone_at(x, 10).unwrap().zone_id(), 0);

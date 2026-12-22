@@ -102,6 +102,9 @@ pub(super) struct DragReleaseOutcome {
     /// they debit the drag price. `None` when no such drag was released or a
     /// neighbor-link confirmation is still pending.
     pub(super) drag_charged: Option<bool>,
+    /// A zone/line drag was Shift-cancelled; the PE stroke loops' shared
+    /// `GetAsyncKeyState(VK_SHIFT)` predicate `0x4019e2` makes them return -1.
+    pub(super) drag_cancelled: bool,
     pub(super) network: Option<(NetworkKind, usize)>,
     pub(super) underground: Option<(UndergroundKind, usize)>,
     pub(super) highway_segments: usize,
@@ -745,6 +748,10 @@ impl ViewerState {
         let height_changed = self.edit_map_height_hold.take() == Some(true);
 
         if cancel_drag {
+            outcome.drag_cancelled = self.zone_drag_active()
+                || self.network_drag_active()
+                || self.underground_drag_active()
+                || self.highway_drag_active();
             self.cancel_zone_drag();
             self.cancel_network_drag();
             self.cancel_underground_drag();

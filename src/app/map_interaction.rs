@@ -359,6 +359,13 @@ pub(super) fn drag_release_sounds(
     state: &ViewerState,
     outcome: &super::tool_controller::DragReleaseOutcome,
 ) -> Vec<PlacementSound> {
+    if outcome.drag_cancelled {
+        return if state.engine_fidelity.uses_win95() && state.tool != EditTool::DeZone {
+            vec![PlacementSound::PlaceFailed]
+        } else {
+            Vec::new()
+        };
+    }
     let (sound, wrote_tiles) = if let Some((kind, placed)) = outcome.network {
         (network_placement_sound(kind), placed > 0)
     } else if let Some((kind, placed)) = outcome.underground {

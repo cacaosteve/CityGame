@@ -860,3 +860,34 @@ fn win95_line_drag_sound_follows_the_worker_debit() {
         "Mac keeps its written-tile gate"
     );
 }
+
+#[test]
+fn win95_shift_cancelled_drag_plays_the_command_failure_sound() {
+    use crate::app::map_interaction::drag_release_sounds;
+    let cancel = |fidelity: EngineFidelity, tool: EditTool| {
+        let mut state = fixture(tool, AppMode::CityView, fidelity);
+        match tool {
+            EditTool::Road => state.begin_network_drag(30, 30, NetworkKind::Road),
+            EditTool::Pipes => state.begin_underground_drag(30, 30, UndergroundKind::Pipes),
+            EditTool::ZoneResidential => state.begin_zone_drag(30, 30, ZONE_RESIDENTIAL_LIGHT),
+            EditTool::DeZone => state.begin_zone_drag(30, 30, 0),
+            _ => unreachable!(),
+        }
+        let funds = state.city.city_funds();
+        let outcome = state.release_left_mouse_drag(true);
+        assert_eq!(state.city.city_funds(), funds, "{tool:?}");
+        drag_release_sounds(&state, &outcome)
+    };
+    for tool in [EditTool::Road, EditTool::Pipes, EditTool::ZoneResidential] {
+        assert_eq!(
+            cancel(EngineFidelity::Win95, tool),
+            [PlacementSound::PlaceFailed],
+            "{tool:?}"
+        );
+        assert!(cancel(EngineFidelity::Mac68k, tool).is_empty(), "{tool:?}");
+    }
+    assert!(cancel(EngineFidelity::Win95, EditTool::DeZone).is_empty());
+    let mut idle = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    let outcome = idle.release_left_mouse_drag(true);
+    assert!(drag_release_sounds(&idle, &outcome).is_empty(), "no drag");
+}

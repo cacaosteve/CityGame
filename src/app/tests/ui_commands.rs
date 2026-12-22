@@ -2825,7 +2825,11 @@ fn mac_zoom_commands_step_through_the_three_code5_view_scales() {
     assert!(!state.ui_action_enabled(UiAction::ZoomIn));
     assert!(state.disabled_palette_actions().contains(&UiAction::ZoomIn));
     assert!(state.ui_action_enabled(UiAction::ZoomOut));
-    assert!((state.screen_to_map_units(center, window, 1.0) - fixed).length() < 0.01);
+    // Exports 101/102 re-anchor on the centre tile and mask the scroll x, so
+    // the centre point drifts by less than a tile rather than staying fixed
+    // (`mac_zoom_reanchors_the_centre_tile_like_exports_101_102`).
+    let drift = state.screen_to_map_units(center, window, 1.0) - fixed;
+    assert!(drift.length() < 64.0, "{drift}");
 }
 
 #[test]

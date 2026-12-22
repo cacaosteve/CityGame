@@ -595,9 +595,118 @@ impl ViewerState {
         }
     }
 
+    /// Mac CODE 5 exports 102 (in) and 101 (out). The tile under the anchor
+    /// (export 83; off-map, y steps down 1/2 in, 2/4 out until a tile hits)
+    /// is projected (export 82) before and after the mode change. Its old
+    /// offset from the anchor is halved, except that zooming out to mode 0
+    /// doubles it; the scroll is moved to put the tile there, then masked
+    /// (`FUN_000065f6`). No clamp.
+    fn mac_zoom_step(&mut self, zoom_in: bool, window_size: (u32, u32), pixel_scale: f32) -> bool {
+        let Some(mode) = MAC_ZOOM_LEVELS
+            .iter()
+            .position(|&level| (level - self.zoom).abs() < f32::EPSILON)
+        else {
+            return false;
+        };
+        let new_mode = match (zoom_in, mode) {
+            (true, 0 | 1) => mode + 1,
+            (false, 1 | 2) => mode - 1,
+            _ => return true,
+        };
+        let display_scale = pixel_scale.max(1.0);
+        let Some((center, scroll)) = pe_view_scroll(
+            self.camera,
+            self.zoom,
+            display_scale,
+            window_size,
+            mode as u32,
+        ) else {
+            return false;
+        };
+        let rotation = (4 - self.camera_rotation) & 3;
+        let height = |x: usize, y: usize| {
+            let (x, y) = rotate_tile_coords(x, y, rotation);
+            let land = self.city.altitude_at(x, y);
+            if self.show_underground {
+                land
+            } else {
+                land.max(self.city.water_height_at(x, y))
+            }
+        };
+        let step = match (zoom_in, mode) {
+            (true, 0) => 1,
+            (true, _) | (false, 1) => 2,
+            _ => 4,
+        };
+        let mut anchor_y = center.1;
+        let mut tile = None;
+        for _ in 0..4096 {
+            tile = mac_inverse_view_tile(mode as u8, (center.0, anchor_y), scroll, height);
+            if tile.is_some() {
+                break;
+            }
+            anchor_y = anchor_y.wrapping_add(step);
+        }
+        let Some((xv, yv)) = tile else {
+            return false;
+        };
+        let (wx, wy) = rotate_tile_coords(usize::from(xv), usize::from(yv), rotation);
+        let altitude = i16::from(self.city.altitude_at(wx, wy));
+        let tile_to_point = |mode: usize| {
+            let unit = 4_i16 << mode;
+            let (xv, yv) = (i16::from(xv), i16::from(yv));
+            (
+                scroll.0.wrapping_add(unit * (xv - yv)),
+                scroll
+                    .1
+                    .wrapping_add(unit / 2 * (xv + yv))
+                    .wrapping_sub(3 * (1 << mode) * altitude),
+            )
+        };
+        let old = tile_to_point(mode);
+        let offset = (old.0.wrapping_sub(center.0), old.1.wrapping_sub(anchor_y));
+        let new = tile_to_point(new_mode);
+        let offset = if !zoom_in && new_mode == 0 {
+            (offset.0.wrapping_mul(2), offset.1.wrapping_mul(2))
+        } else {
+            (offset.0 / 2, offset.1 / 2)
+        };
+        let mut scroll = (
+            scroll
+                .0
+                .wrapping_add(center.0.wrapping_sub(new.0.wrapping_sub(offset.0))),
+            scroll
+                .1
+                .wrapping_add(center.1.wrapping_sub(new.1.wrapping_sub(offset.1))),
+        );
+        scroll.0 = mac_masked_scroll_x(
+            new_mode as u32,
+            center.0,
+            scroll.0,
+            window_size,
+            display_scale,
+        );
+        self.zoom = MAC_ZOOM_LEVELS[new_mode];
+        self.viewport_pixel_scale = pixel_scale;
+        self.camera = pe_scroll_camera(
+            center,
+            scroll,
+            self.zoom,
+            MAC_ZOOM_LEVELS[new_mode],
+            display_scale,
+        );
+        true
+    }
+
     /// Win95 `0x43ff20` (modes 0..2, then pixel doubling) and Mac CODE 5
     /// export 102 both step one scale about the view centre and stop at the top.
     pub(super) fn zoom_in_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if !self.engine_fidelity.uses_win95()
+            && anchor == viewport_center(window_size)
+            && self.mac_zoom_step(true, window_size, pixel_scale)
+        {
+            return;
+        }
         if let Some(&zoom) = self
             .zoom_command_levels()
             .iter()
@@ -609,6 +718,12 @@ impl ViewerState {
 
     /// Win95 `0x440060` and Mac CODE 5 export 101 step down and stop at mode 0.
     pub(super) fn zoom_out_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if !self.engine_fidelity.uses_win95()
+            && anchor == viewport_center(window_size)
+            && self.mac_zoom_step(false, window_size, pixel_scale)
+        {
+            return;
+        }
         if let Some(&zoom) = self
             .zoom_command_levels()
             .iter()
@@ -1089,6 +1204,88 @@ mod pe_inverse_tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn mac_zoom_reanchors_the_centre_tile_like_exports_101_102() {
+        const WINDOW: (u32, u32) = (640, 480);
+        let mut city = crate::city::City::new_blank("/tmp/mac-zoom.sc2", "Zoom").unwrap();
+        for x in 50..80 {
+            for y in 50..80 {
+                city.set_altitude(x, y, ((x + 2 * y) % 5) as u8, 0);
+            }
+        }
+        let view = |zoom: f32, camera: glam::Vec2| {
+            let mode = super::pe_saved_view_mode(zoom);
+            (
+                mode,
+                pe_view_scroll(camera, zoom, 1.0, WINDOW, mode).unwrap(),
+            )
+        };
+        let point = |mode: u32, scroll: (i16, i16), (x, y): (u8, u8)| {
+            let unit = 4_i16 << mode;
+            let (xv, yv) = (i16::from(x), i16::from(y));
+            (
+                scroll.0 + unit * (xv - yv),
+                scroll.1 + unit / 2 * (xv + yv)
+                    - 3 * (1 << mode) * i16::from(city.altitude_at(x.into(), y.into())),
+            )
+        };
+        // (start zoom, zoom in?, expected zoom, offset scale: halve or double)
+        for (zoom, zoom_in, next, double) in [
+            (0.25_f32, true, 0.5_f32, false),
+            (0.5, true, 1.0, false),
+            (1.0, false, 0.5, false),
+            (0.5, false, 0.25, true),
+        ] {
+            let mut state = crate::app::tests::test_state(city.clone());
+            state.engine_fidelity = crate::app::EngineFidelity::Mac68k;
+            state.zoom = zoom;
+            state.center_tile_at_viewport(64, 64, WINDOW, 1.0);
+            state.native_scroll_view_by((7, 5), WINDOW, 1.0);
+            let (mode, (center, scroll)) = view(zoom, state.camera);
+            let tile =
+                mac_inverse_view_tile(mode as u8, center, scroll, |x, y| city.altitude_at(x, y))
+                    .unwrap();
+            let old = point(mode, scroll, tile);
+            let offset = (old.0 - center.0, old.1 - center.1);
+            let center_vec = super::viewport_center(WINDOW);
+            let mut zoomed = state;
+            if zoom_in {
+                zoomed.zoom_in_at(center_vec, WINDOW, 1.0);
+            } else {
+                zoomed.zoom_out_at(center_vec, WINDOW, 1.0);
+            }
+            assert_eq!(zoomed.zoom, next, "{zoom} {zoom_in}");
+            let (new_mode, (_, scroll)) = view(zoomed.zoom, zoomed.camera);
+            let (x, y) = point(new_mode, scroll, tile);
+            let mac_x = scroll.0 - center.0 + 312;
+            let want = if double {
+                (offset.0 * 2, offset.1 * 2)
+            } else {
+                (offset.0 / 2, offset.1 / 2)
+            };
+            let unit = 4_i16 << super::pe_saved_view_mode(next);
+            assert_eq!(y - center.1, want.1, "{zoom} {zoom_in}");
+            let floor = x - center.0 - want.0;
+            assert!((1 - unit..=0).contains(&floor), "{zoom} {zoom_in} {floor}");
+            assert_eq!(mac_x.rem_euclid(unit), 0, "{zoom} {zoom_in}");
+        }
+        // Mode 2 has no zoom in and mode 0 no zoom out.
+        for (zoom, zoom_in) in [(1.0_f32, true), (0.25, false)] {
+            let mut state = crate::app::tests::test_state(city.clone());
+            state.engine_fidelity = crate::app::EngineFidelity::Mac68k;
+            state.zoom = zoom;
+            state.center_tile_at_viewport(64, 64, WINDOW, 1.0);
+            let before = (state.zoom, state.camera);
+            let center = super::viewport_center(WINDOW);
+            if zoom_in {
+                state.zoom_in_at(center, WINDOW, 1.0);
+            } else {
+                state.zoom_out_at(center, WINDOW, 1.0);
+            }
+            assert_eq!((state.zoom, state.camera), before);
         }
     }
 

@@ -3,10 +3,17 @@
 //! created by layout `0x411010` with range 0..100. City open `0x434ee0` sets
 //! `[0x4e62b4]` and shows all three; `WM_SHOWWINDOW` `0x40efe0` re-shows them.
 //! Every `0x411770` scroll ends in `0x4119f0`, which moves both thumbs.
+//!
+//! Mac CODE 15 `FUN_00030f60` creates the same pair as `scrollBarProc`
+//! controls (value 50, range 0..100; refCon 1 is horizontal) along the map
+//! window's right and bottom edges (`FUN_000006e2`). Tracker `FUN_000061c2`
+//! scrolls by fixed steps through export 87, export 88 sets the thumbs with
+//! the `0x4119f0` formulas, and a thumb drop runs `FUN_0000678a`.
 
 use super::ViewerState;
 use super::view_navigation::{
-    pe_saved_view_mode, pe_saved_view_zoom, pe_scroll_camera, pe_view_doubled, pe_view_scroll,
+    mac_masked_scroll_x, pe_saved_view_mode, pe_saved_view_zoom, pe_scroll_camera, pe_view_doubled,
+    pe_view_scroll,
 };
 use crate::city::AppMode;
 use crate::menubar::MenubarUi;
@@ -19,6 +26,9 @@ const BAR: f32 = 16.0;
 /// USER32 scrollbar auto-repeat: first delay, then repeat period.
 const REPEAT_FIRST: Duration = Duration::from_millis(200);
 const REPEAT_NEXT: Duration = Duration::from_millis(50);
+/// Mac `TrackControl` calls the action procedure for as long as the button
+/// is held over the part, with no initial delay; one call per 60 Hz tick.
+const MAC_REPEAT: Duration = Duration::from_micros(16_667);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PeScrollBar {
@@ -192,8 +202,15 @@ fn scroll_for_thumbs(
 
 impl ViewerState {
     fn pe_scrollbars_visible(&self) -> bool {
-        self.engine_fidelity.uses_win95()
-            && matches!(self.mode, AppMode::CityView | AppMode::EditNewMap)
+        matches!(self.mode, AppMode::CityView | AppMode::EditNewMap)
+    }
+
+    fn scrollbar_repeat(&self, first: bool) -> Duration {
+        match (self.engine_fidelity.uses_win95(), first) {
+            (false, _) => MAC_REPEAT,
+            (true, true) => REPEAT_FIRST,
+            (true, false) => REPEAT_NEXT,
+        }
     }
 
     /// Current thumb positions (horizontal, vertical).
@@ -275,7 +292,7 @@ impl ViewerState {
             part,
             grab,
             track_pos: None,
-            repeat_in: REPEAT_FIRST,
+            repeat_in: self.scrollbar_repeat(true),
         });
         true
     }
@@ -309,7 +326,7 @@ impl ViewerState {
         let mut elapsed = elapsed;
         while elapsed >= press.repeat_in {
             elapsed -= press.repeat_in;
-            press.repeat_in = REPEAT_NEXT;
+            press.repeat_in = self.scrollbar_repeat(false);
             let pos = self.pe_thumb_pos(press.bar, window_size, pixel_scale);
             let over = client.hit(point) == Some(Some((press.bar, along)))
                 && geometry.part_at(along, pos) == press.part;
@@ -326,7 +343,9 @@ impl ViewerState {
     }
 
     /// Button up: a dragged thumb sends `SB_THUMBPOSITION`, which
-    /// `0x411560`/`0x411650` pass to `0x4118d0`. Returns whether a press ended.
+    /// `0x411560`/`0x411650` pass to `0x4118d0`. Mac `FUN_000061c2` instead
+    /// reads both control values into `FUN_0000678a`, re-deriving both axes.
+    /// Returns whether a press ended.
     pub(super) fn end_pe_scrollbar_press(
         &mut self,
         window_size: (u32, u32),
@@ -336,9 +355,11 @@ impl ViewerState {
             return false;
         };
         if let Some(pos) = press.track_pos {
+            let mac = !self.engine_fidelity.uses_win95();
+            let other = |bar| mac.then(|| self.pe_thumb_pos(bar, window_size, pixel_scale));
             let (x, y) = match press.bar {
-                PeScrollBar::Horizontal => (Some(pos), None),
-                PeScrollBar::Vertical => (None, Some(pos)),
+                PeScrollBar::Horizontal => (Some(pos), other(PeScrollBar::Vertical)),
+                PeScrollBar::Vertical => (other(PeScrollBar::Horizontal), Some(pos)),
             };
             self.pe_set_scroll_thumbs(x, y, window_size, pixel_scale);
         }
@@ -353,6 +374,8 @@ impl ViewerState {
     /// and pages a whole client extent (`[0x4cad34]`/`[0x4cad30]` are the
     /// half extents), applied through `0x411770`. At the doubled level those
     /// words are halved again (`0x43ff20`), so the on-screen step is unchanged.
+    /// Mac exports 90/91/94/95 step x by ±32/±128 and 92/93/96/97 step y by
+    /// ±20/±64, through export 87.
     fn pe_scroll_part(
         &mut self,
         bar: PeScrollBar,
@@ -360,6 +383,25 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
     ) {
+        if !self.engine_fidelity.uses_win95() {
+            let (line, page) = match bar {
+                PeScrollBar::Vertical => (20, 64),
+                PeScrollBar::Horizontal => (32, 128),
+            };
+            let step = match part {
+                PeScrollPart::LineBack => line,
+                PeScrollPart::LineForward => -line,
+                PeScrollPart::PageBack => page,
+                PeScrollPart::PageForward => -page,
+                PeScrollPart::Thumb => return,
+            };
+            let delta = match bar {
+                PeScrollBar::Vertical => (0, step),
+                PeScrollBar::Horizontal => (step, 0),
+            };
+            self.native_scroll_view_by(delta, window_size, pixel_scale);
+            return;
+        }
         let client = ViewClient::new(window_size, pixel_scale);
         let mut half = match bar {
             PeScrollBar::Vertical => client.h as i16 / 2,
@@ -399,9 +441,12 @@ impl ViewerState {
         else {
             return;
         };
-        let Some(scroll) = scroll_for_thumbs(mode, center, scroll, x, y) else {
+        let Some(mut scroll) = scroll_for_thumbs(mode, center, scroll, x, y) else {
             return;
         };
+        if !self.engine_fidelity.uses_win95() {
+            scroll.0 = mac_masked_scroll_x(mode, center.0, scroll.0, window_size, display_scale);
+        }
         self.viewport_pixel_scale = pixel_scale;
         self.camera = pe_scroll_camera(center, scroll, self.zoom, native_zoom, display_scale);
     }
@@ -415,6 +460,7 @@ impl ViewerState {
         if !self.pe_scrollbars_visible() {
             return;
         }
+        let mac = !self.engine_fidelity.uses_win95();
         let client = ViewClient::new(window_size, pixel_scale);
         let paint = Paint {
             scale: client.scale,
@@ -442,13 +488,27 @@ impl ViewerState {
                 PeScrollBar::Horizontal => (start, g.cross, len, BAR),
             };
             let (x, y, w, h) = along_rect(track_start, (track_end - track_start).max(0.0));
+            if mac {
+                let (bx, by, bw, bh) = along_rect(g.start, g.end - g.start);
+                paint.rect(solids, bx, by, bw, bh, DARK, 0.0);
+                paint.rect(solids, x + 1.0, y + 1.0, w - 2.0, h - 2.0, MAC_TRACK, 0.1);
+                for start in [g.start, track_end - 1.0, thumb] {
+                    let (x, y, w, h) = along_rect(start, BAR + 1.0);
+                    paint.mac_box(solids, x, y, w, h);
+                }
+                continue;
+            }
             paint.rect(solids, x, y, w, h, TRACK, 0.0);
             for start in [g.start, track_end, thumb] {
                 let (x, y, w, h) = along_rect(start, BAR);
                 paint.button(solids, x, y, w, h);
             }
         }
-        paint.rect(solids, client.w - BAR, client.h - BAR, BAR, BAR, FACE, 0.1);
+        if mac {
+            paint.mac_box(solids, client.w - BAR, client.h - BAR, BAR, BAR);
+        } else {
+            paint.rect(solids, client.w - BAR, client.h - BAR, BAR, BAR, FACE, 0.1);
+        }
     }
 }
 
@@ -457,6 +517,9 @@ const TRACK: [f32; 4] = [0.878, 0.878, 0.878, 1.0];
 const LIGHT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 const SHADOW: [f32; 4] = [0.502, 0.502, 0.502, 1.0];
 const DARK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+/// System 7 scroll bar: black frame, 50% gray track, white arrow and thumb
+/// boxes outlined in black.
+const MAC_TRACK: [f32; 4] = [0.5, 0.5, 0.5, 1.0];
 
 /// Native-pixel rectangles scaled to backing pixels.
 struct Paint {
@@ -465,6 +528,11 @@ struct Paint {
 }
 
 impl Paint {
+    fn mac_box(&self, solids: &mut Vec<UiSolid>, x: f32, y: f32, w: f32, h: f32) {
+        self.rect(solids, x, y, w, h, DARK, 0.2);
+        self.rect(solids, x + 1.0, y + 1.0, w - 2.0, h - 2.0, LIGHT, 0.3);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn rect(
         &self,

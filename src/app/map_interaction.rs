@@ -128,7 +128,7 @@ pub(super) fn handle_map_left_pointer_down(
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
-    if begin_win95_view_press(state, screen, window_size, pixel_scale) {
+    if begin_view_press(state, screen, window_size, pixel_scale) {
         *painting = false;
         *paint_tile = None;
         return;
@@ -159,23 +159,22 @@ pub(super) fn handle_map_left_pointer_down(
     );
 }
 
-/// Win95 city and terrain views: presses on the scrollbar children go to
-/// the scrollbars; the view's own `0x4106c0` then drops the press armed by
-/// the shortcut menu (`[+0x10c]`) and ignores its size-box rect `+0xe8`
-/// before any tool runs. Returns whether the press was taken.
-pub(super) fn begin_win95_view_press(
+/// City and terrain views: presses on the scroll bars go to them. On Win95
+/// the view's own `0x4106c0` then drops the press armed by the shortcut menu
+/// (`[+0x10c]`) and ignores its size-box rect `+0xe8` before any tool runs.
+/// Returns whether the press was taken.
+pub(super) fn begin_view_press(
     state: &mut ViewerState,
     screen: Vec2,
     window_size: (u32, u32),
     pixel_scale: f32,
 ) -> bool {
-    if !state.engine_fidelity.uses_win95()
-        || !matches!(state.mode, AppMode::CityView | AppMode::EditNewMap)
-    {
+    if !matches!(state.mode, AppMode::CityView | AppMode::EditNewMap) {
         return false;
     }
     state.begin_pe_scrollbar_press(screen, window_size, pixel_scale)
-        || std::mem::take(&mut state.pe_skip_next_view_click)
+        || (state.engine_fidelity.uses_win95()
+            && std::mem::take(&mut state.pe_skip_next_view_click))
 }
 
 /// Mac map presses replace the selected tool with the Option centring path.

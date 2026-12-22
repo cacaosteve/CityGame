@@ -277,7 +277,7 @@ fn pe_clamped_scroll(
 /// floored to `4 << mode`. The Mac scroll is the map-window origin of
 /// `MacMapRedrawView::from_host`, whose anchor is half the window less its
 /// 16 px scroll bar, so the mask is applied there and mapped back.
-fn mac_masked_scroll_x(
+pub(super) fn mac_masked_scroll_x(
     mode: u32,
     center_x: i16,
     scroll_x: i16,

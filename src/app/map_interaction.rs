@@ -430,15 +430,23 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
         if state.sign_dialog.is_some() {
             feedback(state, MapInteractionFeedback::StartSignInput);
         }
-        if let Some(effect) = one_click_placement_sound(state.tool) {
-            if placed {
-                feedback(state, MapInteractionFeedback::PlaySound(effect));
-            } else if state.engine_fidelity.uses_win95() && state.hover_tile.is_some() {
-                // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
-                feedback(
-                    state,
-                    MapInteractionFeedback::PlaySound(PlacementSound::PlaceFailed),
-                );
+        if state.engine_fidelity.uses_win95() {
+            if let Some(effect) = one_click_placement_sound(state.tool) {
+                if placed {
+                    feedback(state, MapInteractionFeedback::PlaySound(effect));
+                } else if state.hover_tile.is_some() {
+                    // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
+                    feedback(
+                        state,
+                        MapInteractionFeedback::PlaySound(PlacementSound::PlaceFailed),
+                    );
+                }
+            }
+        } else if let Some(effects) = mac_one_click_sounds(state.tool, placed) {
+            if state.hover_tile.is_some() {
+                for effect in effects {
+                    feedback(state, MapInteractionFeedback::PlaySound(effect));
+                }
             }
         }
     }
@@ -543,6 +551,27 @@ fn finish_map_left_pointer_up(
     state.update_window_title(video, window.id());
 }
 
+/// Mac `FUN_00002cb2` sounds for one-click placements. Every failing slot
+/// (3-8 and 12-14) requests Error (SND 501). Success is Build (500) for the
+/// power, water, road, rail and port slots, the group effects for civic,
+/// education, reward and park slots (the port slot is a zone drag), and the Rail Depot (`0x30ea`) requests
+/// Train (524) and then falls into the common Build (500). Emergency dispatch
+/// (slot 2) requests no sound in the dispatcher.
+fn mac_one_click_sounds(tool: EditTool, placed: bool) -> Option<Vec<PlacementSound>> {
+    use super::tool_controller::one_click_placement_sound;
+    if super::tool_controller::is_dispatch_tool(tool) {
+        return None;
+    }
+    let success = one_click_placement_sound(tool)?;
+    Some(if !placed {
+        vec![PlacementSound::PlaceFailed]
+    } else if tool == EditTool::RailDepot {
+        vec![success, PlacementSound::Build]
+    } else {
+        vec![success]
+    })
+}
+
 /// Sounds for released zone, network, underground and highway drags.
 pub(super) fn drag_release_sounds(
     state: &ViewerState,
@@ -567,6 +596,23 @@ pub(super) fn drag_release_sounds(
         return Vec::new();
     };
     if !state.engine_fidelity.uses_win95() {
+        // Mac CODE 5 slots 8-11 test export 181's result: Error (SND 501) when
+        // it refuses, otherwise the zone sound. De-zone runs from slot 0, which
+        // never requests a sound. The other drag workers' results are not
+        // established, so they keep the written-tiles test.
+        if outcome.network.is_none()
+            && outcome.underground.is_none()
+            && state.tool != EditTool::Highway
+        {
+            if state.tool == EditTool::DeZone {
+                return Vec::new();
+            }
+            return match outcome.drag_charged {
+                Some(true) => vec![sound],
+                Some(false) => vec![PlacementSound::PlaceFailed],
+                None => Vec::new(),
+            };
+        }
         return if wrote_tiles { vec![sound] } else { Vec::new() };
     }
     // PE commands 3, 4 and 6-11 test their worker's debit result, not the

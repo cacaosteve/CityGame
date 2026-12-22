@@ -833,7 +833,13 @@ fn win95_failed_one_click_placement_plays_the_command_failure_sound() {
                 PlacementSound::PlaceFailed,
             )],
         ),
-        (EngineFidelity::Mac68k, Vec::new()),
+        // FUN_00002cb2 slot 14 (`0x333a`) requests SND 501 on a refused park.
+        (
+            EngineFidelity::Mac68k,
+            vec![MapInteractionFeedback::PlaySound(
+                PlacementSound::PlaceFailed,
+            )],
+        ),
     ] {
         let mut state = fixture(EditTool::SmallPark, AppMode::CityView, fidelity);
         state.city.set_city_funds(0);
@@ -854,6 +860,107 @@ fn win95_failed_one_click_placement_plays_the_command_failure_sound() {
         assert_ne!(state.city.building_at(20, 20), SMALL_PARK_BUILDING_ID);
         assert_eq!(effects, expected, "{fidelity:?}");
     }
+}
+
+#[test]
+fn mac_one_click_sounds_follow_the_dispatcher_slots() {
+    let press = |tool: EditTool, funds: i32| {
+        let mut state = fixture(tool, AppMode::CityView, EngineFidelity::Mac68k);
+        state.city.set_city_funds(funds);
+        let screen = tile_screen(&state, (20, 20));
+        let mut painting = false;
+        let mut paint_tile = None;
+        let mut effects = Vec::new();
+        begin_map_pointer_interaction(
+            &mut state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            false,
+            |_, effect| effects.push(effect),
+        );
+        effects
+    };
+    let play = |sounds: &[PlacementSound]| {
+        sounds
+            .iter()
+            .map(|sound| MapInteractionFeedback::PlaySound(*sound))
+            .collect::<Vec<_>>()
+    };
+    // Slot 14 `0x3348`: SND 513 for parks; slot 3's generic `0x314c` tail: 500.
+    assert_eq!(
+        press(EditTool::SmallPark, 1_000_000),
+        play(&[PlacementSound::Cheers])
+    );
+    // Every refusing slot requests SND 501, including the ones CityGame
+    // previously kept silent.
+    for tool in [
+        EditTool::SmallPark,
+        EditTool::PowerPlantCoal,
+        EditTool::BusDepot,
+        EditTool::RailDepot,
+        EditTool::School,
+        EditTool::Police,
+        EditTool::MayorHouse,
+    ] {
+        assert_eq!(
+            press(tool, 0),
+            play(&[PlacementSound::PlaceFailed]),
+            "{tool:?}"
+        );
+    }
+    // Slot 2 requests no sound of its own.
+    assert_eq!(press(EditTool::DispatchPolice, 0), Vec::new());
+    // `0x30ea` requests Train (SND 524) and then the shared Build (SND 500).
+    assert_eq!(
+        press(EditTool::RailDepot, 1_000_000),
+        play(&[PlacementSound::Train, PlacementSound::Build])
+    );
+}
+
+#[test]
+fn mac_zone_drag_sound_follows_the_export_181_result() {
+    use crate::app::map_interaction::drag_release_sounds;
+    let release = |state: &mut ViewerState, tool: EditTool, zone: u8| {
+        state.tool = tool;
+        state.begin_zone_drag(40, 40, zone);
+        state.update_zone_drag_to((42, 41));
+        let outcome = state.release_left_mouse_drag(false);
+        drag_release_sounds(state, &outcome)
+    };
+    let mut state = fixture(
+        EditTool::ZoneResidential,
+        AppMode::CityView,
+        EngineFidelity::Mac68k,
+    );
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        [PlacementSound::Plop]
+    );
+    // Slots 9-11 (`0x31c8`..`0x3240`) request SND 501 when export 181 refuses
+    // a zero-priced re-zone or an unaffordable drag.
+    assert_eq!(
+        release(
+            &mut state,
+            EditTool::ZoneResidential,
+            ZONE_RESIDENTIAL_LIGHT
+        ),
+        [PlacementSound::PlaceFailed]
+    );
+    state.city.set_city_funds(0);
+    assert_eq!(
+        release(&mut state, EditTool::ZoneCommercial, ZONE_COMMERCIAL_LIGHT),
+        [PlacementSound::PlaceFailed]
+    );
+    state.city.set_city_funds(100_000);
+    // De-zone belongs to Bulldozer slot 0, which requests no sound.
+    assert!(release(&mut state, EditTool::DeZone, 0).is_empty());
 }
 
 #[test]
@@ -949,8 +1056,8 @@ fn win95_zone_drag_sound_follows_the_worker_debit() {
             EditTool::ZoneResidential,
             ZONE_RESIDENTIAL_LIGHT
         ),
-        None,
-        "Mac keeps its written-tile gate"
+        Some(PlacementSound::PlaceFailed),
+        "Mac slot 9 requests SND 501 when export 181 refuses (0x31c8)"
     );
 }
 

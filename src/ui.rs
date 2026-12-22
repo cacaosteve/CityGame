@@ -461,10 +461,6 @@ const TERRAIN_EDIT_MENU_ITEMS: &[ToolMenuItem] = &[
         tool: EditTool::LowerTerrain,
     },
     ToolMenuItem {
-        label: "Spread Terrain",
-        tool: EditTool::SpreadTerrain,
-    },
-    ToolMenuItem {
         label: "De-zone",
         tool: EditTool::DeZone,
     },

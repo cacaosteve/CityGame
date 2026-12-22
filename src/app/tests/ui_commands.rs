@@ -4330,12 +4330,13 @@ fn win95_edit_map_lower_stops_sampling_after_cancel() {
 
 #[test]
 fn pe_terrain_tool_ids_match_edit_menu_writes() {
-    // PE `0x47deaf`..`0x47def7`: menu slots write Stretch/Lower/Level/NESW-copy ids.
-    assert_eq!(PE_TERRAIN_TOOL_STRETCH, 1);
+    // PE `0x47deaf`..`0x47def7`: menu slots Raise/Lower/Stretch/Level (cursors
+    // `0xc..0xf`) write ids 1..=4.
+    assert_eq!(PE_TERRAIN_TOOL_RAISE, 1);
     assert_eq!(PE_TERRAIN_TOOL_LOWER, 2);
-    assert_eq!(PE_TERRAIN_TOOL_LEVEL, 3);
-    assert_eq!(PE_TERRAIN_TOOL_NESW_COPY, 4);
-    // Tool-4 body is `0x442a30`; EditTool::SpreadTerrain binds the UI path.
+    assert_eq!(PE_TERRAIN_TOOL_STRETCH, 3);
+    assert_eq!(PE_TERRAIN_TOOL_LEVEL, 4);
+    // Tool 4, Level, runs `0x442a30`.
     let mut city = City::new_blank("/tmp/sc2000-tool4-id.sc2", "Tool4Id").expect("blank");
     for y in 15..26 {
         for x in 15..26 {

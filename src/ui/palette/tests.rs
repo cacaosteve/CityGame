@@ -768,6 +768,8 @@ fn tool_menu_items_match_observed_sc2k_choices() {
             .collect::<Vec<_>>(),
         vec!["Trees", "Water"]
     );
+    // Win95 MENU 136 popup BULLDOZE (`0x803f..0x8043`) and the Mac's loaded
+    // strings both list five items; neither has a Spread entry.
     assert_eq!(
         tool_menu_items(ToolMenu::TerrainEdit)
             .iter()
@@ -778,7 +780,6 @@ fn tool_menu_items_match_observed_sc2k_choices() {
             "Level Terrain",
             "Raise Terrain",
             "Lower Terrain",
-            "Spread Terrain",
             "De-zone"
         ]
     );

@@ -67,15 +67,17 @@ pub(super) use flatten::{
     pe_terrain_nesw_land_copy_442a30_if_moved, pe_volcano_apply_flatten,
 };
 
-/// PE edit-terrain menu writes to `0x4ca1ec` (@ `0x47deaf`..`0x47def7`).
-/// Tool `0` is the default Raise path (`0x442db0`); menu slots set 1..=4.
-pub(super) const PE_TERRAIN_TOOL_STRETCH: u16 = 1;
+/// PE edit-terrain menu writes to `0x4ca1ec` (@ `0x47deaf`..`0x47def7`), in
+/// menu order; the click loop `0x442764` dispatches 1..=4 to `0x443a50`,
+/// `0x443900`, `0x4448f0` and `0x442a30`. Init `0x434973` writes 1, so tool 0
+/// (`0x442db0`) is never selected.
+pub(super) const PE_TERRAIN_TOOL_RAISE: u16 = 1;
 
 pub(super) const PE_TERRAIN_TOOL_LOWER: u16 = 2;
 
-pub(super) const PE_TERRAIN_TOOL_LEVEL: u16 = 3;
+pub(super) const PE_TERRAIN_TOOL_STRETCH: u16 = 3;
 
-pub(super) const PE_TERRAIN_TOOL_NESW_COPY: u16 = 4;
+pub(super) const PE_TERRAIN_TOOL_LEVEL: u16 = 4;
 
 /// PE Raise tool-0 `0x444bf0` result unpack (`0x442f5d`): low byte X (`& 0xff`), high byte Y.
 /// Negative AX from `0x444bf0` is out of range (`0x442f54`).

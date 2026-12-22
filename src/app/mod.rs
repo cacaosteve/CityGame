@@ -188,11 +188,11 @@ mod bond_prompts;
 mod joke_dialog;
 mod pe_cheats;
 mod pe_debug_menu;
+mod pe_scrollbars;
 mod runtime;
 mod scenario;
 mod scenario_lifecycle;
 mod session;
-mod pe_scrollbars;
 mod shortcut_menu;
 mod special_building_growth;
 mod special_zone_growth;
@@ -537,9 +537,9 @@ use terrain_editing::{
 #[cfg(test)]
 use terrain_editing::{
     PE_POST_FLATTEN_NEIGHBOR_XBLD_GATE, PE_RAISE_SUBMODE_DEFAULT, PE_TERRAIN_TOOL_LEVEL,
-    PE_TERRAIN_TOOL_LOWER, PE_TERRAIN_TOOL_NESW_COPY, PE_TERRAIN_TOOL_STRETCH,
-    PE_VOLCANO_FLATTEN_COST, PE_VOLCANO_FLATTEN_MAX_HEIGHT, PeTerrainCoordinateQueue,
-    pe_can_raise_stretch_hill_444ff0, pe_fun_00447020_slope_xter, pe_lower_444440_mode_cost,
+    PE_TERRAIN_TOOL_LOWER, PE_TERRAIN_TOOL_RAISE, PE_TERRAIN_TOOL_STRETCH, PE_VOLCANO_FLATTEN_COST,
+    PE_VOLCANO_FLATTEN_MAX_HEIGHT, PeTerrainCoordinateQueue, pe_can_raise_stretch_hill_444ff0,
+    pe_fun_00447020_slope_xter, pe_lower_444440_mode_cost,
     pe_lower_terrain_444440_mode_skips_funds, pe_lower_terrain_crt_step_443900,
     pe_lower_terrain_land_dec_444440, pe_lower_terrain_land_dec_444440_mode_with_submode,
     pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt,

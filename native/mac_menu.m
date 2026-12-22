@@ -217,6 +217,7 @@ enum {
 - (void)openHelp:(id)sender { [self sendCommand:SC2KCommandOpenHelp]; }
 - (void)peAbout:(id)sender { [self sendCommand:SC2KCommandPeAbout]; }
 - (void)toggleBalloonHelp:(id)sender { [self sendCommand:SC2KCommandToggleBalloonHelp]; }
+- (void)usingHelp:(id)sender { (void)sender; }
 
 @end
 
@@ -510,15 +511,20 @@ void sc2000_install_menu(SC2KMenuCallback callback, SC2KDocumentOpenCallback doc
 
         NSMenuItem *helpRoot = [[NSMenuItem alloc] initWithTitle:@"Help" action:nil keyEquivalent:@""];
         NSMenu *helpMenu = [[NSMenu alloc] initWithTitle:@"Help"];
-        [helpMenu addItem:SC2KMenuItem(@"About Balloon Help...", @selector(openHelp:), @"", 0)];
-        gBalloonHelpItem = SC2KMenuItem(@"Show Balloons", @selector(toggleBalloonHelp:), @"", 0);
-        [helpMenu addItem:gBalloonHelpItem];
-        [helpMenu addItem:[NSMenuItem separatorItem]];
-        [helpMenu addItem:SC2KMenuItem(@"Scenario Progress", @selector(openScenarioProgressWindow:), @"", 0)];
         if (win95Fidelity) {
+            // MENU 3 Help rows; Using Help is WinHelp's own tutorial.
+            [helpMenu addItem:SC2KMenuItem(@"Contents", @selector(openHelp:), @"", 0)];
+            [helpMenu addItem:SC2KMenuItem(@"Search For Help On...", @selector(openHelp:), @"", 0)];
+            [helpMenu addItem:SC2KMenuItem(@"Using Help", @selector(usingHelp:), @"", 0)];
             [helpMenu addItem:[NSMenuItem separatorItem]];
             [helpMenu addItem:SC2KMenuItem(@"About SimCity 2000...", @selector(peAbout:), @"", 0)];
+        } else {
+            [helpMenu addItem:SC2KMenuItem(@"About Balloon Help...", @selector(openHelp:), @"", 0)];
+            gBalloonHelpItem = SC2KMenuItem(@"Show Balloons", @selector(toggleBalloonHelp:), @"", 0);
+            [helpMenu addItem:gBalloonHelpItem];
         }
+        [helpMenu addItem:[NSMenuItem separatorItem]];
+        [helpMenu addItem:SC2KMenuItem(@"Scenario Progress", @selector(openScenarioProgressWindow:), @"", 0)];
         helpRoot.submenu = helpMenu;
         [mainMenu addItem:helpRoot];
 

@@ -278,6 +278,10 @@ fn win95_about_dialog_0x64_pauses_scrolls_credits_and_replays_its_cue() {
         crate::app::command_bus::app_command_for_menu_command(CMD_PE_ABOUT),
         Some(AppCommand::OpenPeAbout)
     ));
+    assert!(
+        crate::app::command_bus::app_command_for_menu_command(crate::menu_model::CMD_PE_USING_HELP)
+            .is_none()
+    );
 
     let mut state = win95_city();
     state.city.set_label(0, "Ada");

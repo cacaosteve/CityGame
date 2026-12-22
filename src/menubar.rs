@@ -467,6 +467,36 @@ mod tests {
     }
 
     #[test]
+    fn win95_help_rows_follow_menu_3() {
+        use crate::menu_model::*;
+        let menu = menus().iter().find(|m| m.title == "Help").unwrap();
+        let rows: Vec<_> = visible_items(menu, MenuCheckState::default())
+            .into_iter()
+            .map(|item| match item {
+                MenuEntry::Command { id, label, .. } => Some((id, label)),
+                MenuEntry::Separator => None,
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                Some((CMD_OPEN_HELP, "Contents")),
+                Some((CMD_OPEN_HELP, "Search For Help On...")),
+                Some((CMD_PE_USING_HELP, "Using Help")),
+                None,
+                Some((CMD_PE_ABOUT, "About SimCity 2000...")),
+                None,
+                Some((CMD_OPEN_SCENARIO_PROGRESS, "Scenario Progress")),
+            ]
+        );
+        let mac = MenuCheckState {
+            mac_fidelity: true,
+            ..MenuCheckState::default()
+        };
+        assert_eq!(visible_items(menu, mac), menu.items);
+    }
+
+    #[test]
     fn win95_file_rows_follow_original_menu_and_hit_targets() {
         use crate::menu_model::*;
         let menu = menus().iter().find(|m| m.title == "File").unwrap();

@@ -74,6 +74,8 @@ pub const CMD_OPEN_HELP: i32 = 80;
 pub const CMD_TOGGLE_BALLOON_HELP: i32 = 81;
 /// Win95 `ID_APP_ABOUT` (`0xe140`), the last Help row of MENU 2 and MENU 3.
 pub const CMD_PE_ABOUT: i32 = 82;
+/// Win95 `ID_HELP_USING` (`0xe143`): `WinHelp(HELP_HELPONHELP)`, a no-op here.
+pub const CMD_PE_USING_HELP: i32 = 83;
 pub const CMD_IMPORT_ORIGINAL_ASSETS: i32 = 90;
 pub const CMD_CHOOSE_ORIGINAL_ASSETS: i32 = 91;
 pub const CMD_CHOOSE_REPLACEMENT_ASSETS: i32 = 92;
@@ -155,17 +157,24 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
         ];
     }
     if menu.title == "Help" && !checks.mac_fidelity {
-        let mut items = menu.items.to_vec();
-        items.extend([
+        // MENU 3 rows. Contents and Search both reach `CWinApp::WinHelp`,
+        // so they open the host help panel; Using Help is Windows' own
+        // WinHelp tutorial. Scenario Progress is a host-only addition.
+        let pe_row = |id, label| MenuEntry::Command {
+            id,
+            label,
+            accel: None,
+            checkable: false,
+        };
+        return vec![
+            pe_row(CMD_OPEN_HELP, "Contents"),
+            pe_row(CMD_OPEN_HELP, "Search For Help On..."),
+            pe_row(CMD_PE_USING_HELP, "Using Help"),
             MenuEntry::Separator,
-            MenuEntry::Command {
-                id: CMD_PE_ABOUT,
-                label: "About SimCity 2000...",
-                accel: None,
-                checkable: false,
-            },
-        ]);
-        return items;
+            pe_row(CMD_PE_ABOUT, "About SimCity 2000..."),
+            MenuEntry::Separator,
+            pe_row(CMD_OPEN_SCENARIO_PROGRESS, "Scenario Progress"),
+        ];
     }
     if menu.title != "Newspaper" || !checks.mac_newspaper {
         return menu.items.to_vec();

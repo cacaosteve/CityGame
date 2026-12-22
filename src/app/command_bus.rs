@@ -287,6 +287,7 @@ pub(super) fn app_command_for_menu_command(command: i32) -> Option<AppCommand> {
         80 => AppCommand::OpenCityInfo(CityInfoDialog::Help),
         81 => AppCommand::ToggleBalloonHelp,
         menu_model::CMD_PE_ABOUT => AppCommand::OpenPeAbout,
+        menu_model::CMD_PE_USING_HELP => return None,
         90 => AppCommand::OpenImportOriginalAssetsDialog,
         91 => AppCommand::OpenOriginalAssetsDialog,
         92 => AppCommand::OpenReplacementAssetsDialog,

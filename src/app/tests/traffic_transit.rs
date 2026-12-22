@@ -2841,7 +2841,7 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
         pe_power_recalc_seed(&city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
-    assert!(bus.starts_with("Bus Depot"), "{bus}");
+    assert!(bus.starts_with("Bus station"), "{bus}");
     assert!(bus.contains("Passengers/day: 1,200"), "{bus}");
     assert!(bus.contains("Bus Stations: 1"), "{bus}");
 

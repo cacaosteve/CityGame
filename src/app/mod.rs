@@ -605,7 +605,7 @@ use underground_model::underground_tile_source;
 use underground_model::{
     UndergroundRenderTile, UndergroundTileSource, rotated_underground_tile,
     underground_building_pipe_overlay_tile, underground_building_pipe_underlay_tile,
-    underground_render_tile, underground_tile_counts_as_subway, underground_tile_has_kind,
+    underground_render_tile, underground_tile_counts_as_subway,
 };
 use view_navigation::{
     MAX_ZOOM, MIN_ZOOM, projected_tile_units, render_zoom, rotate_tile_coords, viewport_center,

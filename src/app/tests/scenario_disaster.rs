@@ -2665,27 +2665,15 @@ fn mac_no_disasters_uses_native_low_byte_on_win_layout_saves() {
 }
 
 #[test]
-fn query_tile_status_line_names_disaster_text_overlays_before_surface_buildings() {
+fn query_tile_status_line_titles_disaster_markers_by_the_building_underneath() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_building(10, 10, 207);
-    city.set_text_overlay(10, 10, 0xff);
-    assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Fire"),
-        "{}",
-        query_tile_status_line(&city, 10, 10, false)
-    );
-
-    for (marker, expected) in [
-        (0xfb, "Toxic Cloud"),
-        (0xfc, "Flood"),
-        (0xfd, "Rioters"),
-        (0xfe, "Rioters"),
-    ] {
-        city.set_text_overlay(11, 10, marker);
+    for marker in [0xfb, 0xfc, 0xfd, 0xfe, 0xff] {
+        city.set_text_overlay(10, 10, marker);
         assert!(
-            query_tile_status_line(&city, 11, 10, false).starts_with(expected),
+            query_tile_status_line(&city, 10, 10, false).starts_with("Coal power plant"),
             "marker {marker:#04x} query was {}",
-            query_tile_status_line(&city, 11, 10, false)
+            query_tile_status_line(&city, 10, 10, false)
         );
     }
 }

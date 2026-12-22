@@ -2824,18 +2824,18 @@ fn query_tile_status_line_names_palette_buildings_and_zones() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
 
     for (x, y, building, expected) in [
-        (10, 10, 207, "Coal Power"),
-        (11, 10, 210, "Police"),
+        (10, 10, 207, "Coal power plant"),
+        (11, 10, 210, "Police station"),
         (12, 10, 214, "School"),
         (13, 10, 218, "Zoo"),
-        (14, 10, 220, "Water Pump"),
-        (15, 10, 236, "Bus Depot"),
+        (14, 10, 220, "Water pump"),
+        (15, 10, 236, "Bus station"),
         (16, 10, 221, "Runway"),
         (17, 10, 224, "Crane"),
-        (18, 10, 251, "Plymouth Arco"),
-        (19, 10, 0x70, "Residential Building"),
-        (20, 10, 0x7c, "Commercial Building"),
-        (21, 10, 0x84, "Industrial Building"),
+        (18, 10, 251, "Plymoth Archology"),
+        (19, 10, 0x70, "Lower-class homes"),
+        (20, 10, 0x7c, "Gas Station"),
+        (21, 10, 0x84, "Warehouse"),
         (22, 10, 230, "Tarmac"),
     ] {
         city.set_building(x, y, building);
@@ -2846,75 +2846,41 @@ fn query_tile_status_line_names_palette_buildings_and_zones() {
         );
     }
 
+    // QueryGeneral titles bare zones by XBLD 0, not by zone type.
     city.set_zone(30, 30, ZONE_INDUSTRIAL_DENSE);
     assert!(
-        query_tile_status_line(&city, 30, 30, false).starts_with("Dense Industrial"),
+        query_tile_status_line(&city, 30, 30, false).starts_with("Clear terrain"),
         "{}",
         query_tile_status_line(&city, 30, 30, false)
     );
-    city.set_zone(31, 30, ZONE_AIRPORT);
-    assert!(
-        query_tile_status_line(&city, 31, 30, false).starts_with("Airport Zone"),
-        "{}",
-        query_tile_status_line(&city, 31, 30, false)
-    );
 }
 
 #[test]
-fn query_tile_status_line_prefers_underground_when_requested() {
+fn query_tile_title_ignores_underground_view_and_disaster_markers() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_building(10, 10, 210);
-
-    assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Police"),
-        "{}",
-        query_tile_status_line(&city, 10, 10, false)
-    );
-    assert!(
-        query_tile_status_line(&city, 10, 10, true).starts_with("Building Pipes"),
-        "{}",
-        query_tile_status_line(&city, 10, 10, true)
-    );
-
     city.set_underground(10, 10, 16);
     assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Police"),
-        "{}",
-        query_tile_status_line(&city, 10, 10, false)
-    );
-    assert!(
-        query_tile_status_line(&city, 10, 10, true).starts_with("Pipes + Building Pipes"),
+        query_tile_status_line(&city, 10, 10, true).starts_with("Police station"),
         "{}",
         query_tile_status_line(&city, 10, 10, true)
     );
-
     city.set_underground(40, 40, UNDER_TILE_CROSSOVER_PIPES_TB_SUBWAY_LR);
-    assert!(
-        query_tile_status_line(&city, 40, 40, true).starts_with("Pipes/Subway Crossing"),
-        "{}",
-        query_tile_status_line(&city, 40, 40, true)
-    );
-
     city.set_text_overlay(40, 40, 0xfc);
     assert!(
-        query_tile_status_line(&city, 40, 40, true).starts_with("Pipes/Subway Crossing"),
+        query_tile_status_line(&city, 40, 40, true).starts_with("Clear terrain"),
         "{}",
         query_tile_status_line(&city, 40, 40, true)
-    );
-    assert!(
-        query_tile_status_line(&city, 40, 40, false).starts_with("Flood"),
-        "{}",
-        query_tile_status_line(&city, 40, 40, false)
     );
 }
 
 #[test]
-fn query_tile_status_line_falls_back_for_unknown_buildings() {
+fn query_tile_status_line_names_every_building_from_the_native_table() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_building(10, 10, 199);
 
     assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Building 199"),
+        query_tile_status_line(&city, 10, 10, false).starts_with("Hydroelectric power"),
         "{}",
         query_tile_status_line(&city, 10, 10, false)
     );
@@ -2936,8 +2902,8 @@ fn query_uses_xlabel_title_when_microsim_is_live() {
 
     city.set_label(police, "");
     assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Police"),
-        "empty XLAB falls through to the palette name: {}",
+        query_tile_status_line(&city, 10, 10, false).starts_with("Police station"),
+        "empty XLAB falls through to the QueryGeneral name: {}",
         query_tile_status_line(&city, 10, 10, false)
     );
 
@@ -2964,42 +2930,23 @@ fn query_uses_xlabel_title_when_microsim_is_live() {
 }
 
 #[test]
-fn query_uses_xlabel_title_for_user_signs() {
+fn query_general_title_ignores_user_sign_labels() {
+    // Mac export 158 only diverts overlays 0x33..=0xc8; Win95 QueryGeneral reads
+    // pTileNames / string 0x251+index. Neither indexes XLAB for a sign.
     let mut city = City::new_blank("/tmp/sc2000-query-sign.sc2", "test").expect("blank city");
     city.set_text_overlay(10, 10, MIN_USER_TEXT_ENTRIES);
     city.set_label(MIN_USER_TEXT_ENTRIES, "Main Street");
-    assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Main Street"),
-        "{}",
-        query_tile_status_line(&city, 10, 10, false)
-    );
-
     city.set_building(10, 10, 29);
     assert!(
-        query_tile_status_line(&city, 10, 10, false).starts_with("Main Street"),
-        "user-sign XLAB wins over the road palette name: {}",
-        query_tile_status_line(&city, 10, 10, false)
-    );
-
-    city.set_label(MIN_USER_TEXT_ENTRIES, "");
-    assert!(
         query_tile_status_line(&city, 10, 10, false).starts_with("Road"),
-        "empty sign XLAB falls through to the palette: {}",
+        "{}",
         query_tile_status_line(&city, 10, 10, false)
-    );
-
-    city.set_label(0, "Marvin Maxis");
-    city.set_text_overlay(11, 11, 0);
-    assert!(
-        query_tile_status_line(&city, 11, 11, false).starts_with("Terrain"),
-        "XLAB[0] is the mayor name, not a map sign: {}",
-        query_tile_status_line(&city, 11, 11, false)
     );
 
     city.set_text_overlay(12, 12, MAX_USER_TEXT_ENTRIES);
     city.set_label(MAX_USER_TEXT_ENTRIES, "North Gate");
     assert!(
-        query_tile_status_line(&city, 12, 12, false).starts_with("North Gate"),
+        query_tile_status_line(&city, 12, 12, false).starts_with("Clear terrain"),
         "{}",
         query_tile_status_line(&city, 12, 12, false)
     );
@@ -3154,6 +3101,69 @@ fn query_general_rows_follow_each_engines_native_paint_layout() {
     assert_eq!(
         value(&rows(&city, 60, 60), "Watered").as_deref(),
         Some("No")
+    );
+}
+
+#[test]
+fn query_general_titles_follow_the_native_name_index() {
+    use crate::city::TileBits;
+    use crate::win95_overlay::{
+        Win95OverlayRecord, XTHG_PROXY_BASE, XTHG_SAILBOAT, empty_overlay_table,
+    };
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    let title = |city: &City, x, y, fidelity| query_tile_label(city, x, y, fidelity);
+    for (building, win95, mac) in [
+        (1, "Rubble", "Rubble"),
+        (5, "Radioactive Waste", "Radioactive waste"),
+        (0x3f, "Tunnel Entrance", "Tunnel entrance"),
+        (0x70, "Lower-class homes", "Lower-class homes"),
+        (0x7c, "Gas Station", "Gas Station"),
+        (0xff, "Braun Llama-dome", "Braun Llama-dome"),
+    ] {
+        city.set_building(10, 10, building);
+        assert_eq!(
+            title(&city, 10, 10, EngineFidelity::Win95),
+            win95,
+            "{building:#x}"
+        );
+        assert_eq!(
+            title(&city, 10, 10, EngineFidelity::Mac68k),
+            mac,
+            "{building:#x}"
+        );
+    }
+
+    city.set_zone(12, 12, 1);
+    assert_eq!(title(&city, 12, 12, EngineFidelity::Win95), "Clear terrain");
+    city.set_tile_bits(14, 14, TileBits::new(0).with_water_tile(true));
+    assert_eq!(title(&city, 14, 14, EngineFidelity::Win95), "Fresh water");
+    city.set_tile_bits(16, 16, TileBits::new(1).with_water_tile(true));
+    assert_eq!(title(&city, 16, 16, EngineFidelity::Win95), "Salt water");
+
+    let mut table = empty_overlay_table();
+    table[3] = Win95OverlayRecord {
+        kind: XTHG_SAILBOAT,
+        tile_x: 16,
+        tile_y: 16,
+        ..Default::default()
+    };
+    city.set_traffic_overlays_for_test(table);
+    city.set_text_overlay(16, 16, XTHG_PROXY_BASE + 3);
+    assert_eq!(
+        title(&city, 16, 16, EngineFidelity::Win95),
+        "First Light (Capt. J. Scirica)"
+    );
+    assert_eq!(
+        title(&city, 16, 16, EngineFidelity::Mac68k),
+        "First Light (capt.J.Scirica)"
+    );
+
+    city.set_text_overlay(10, 10, 7);
+    city.set_label(7, "Main Street");
+    assert_eq!(
+        title(&city, 10, 10, EngineFidelity::Win95),
+        "Braun Llama-dome",
+        "QueryGeneral never reads XLAB for user signs"
     );
 }
 

@@ -5,17 +5,13 @@
 
 use super::{
     BUS_DEPOT_BUILDING_ID, CityInfoDialog, PlacementSound, RAIL_STATION_BUILDING_ID, RciKind,
-    SUBWAY_STATION_BUILDING_ID, TransitPassengerStats, UNDER_TILE_GREY_BOX_1,
-    UNDER_TILE_GREY_BOX_2, UndergroundKind, ViewerState, ZONE_AIRPORT, ZONE_COMMERCIAL_DENSE,
-    ZONE_COMMERCIAL_LIGHT, ZONE_INDUSTRIAL_DENSE, ZONE_INDUSTRIAL_LIGHT, ZONE_RESIDENTIAL_DENSE,
-    ZONE_RESIDENTIAL_LIGHT, ZONE_SEAPORT, base_building_pipe_present,
+    SUBWAY_STATION_BUILDING_ID, TransitPassengerStats, ViewerState, base_building_pipe_present,
     building_internal_pipe_present, complete_building_count_for_city, format_number,
     is_abandoned_building, is_bridge_tile, is_highway_tile, is_power_tile, is_rail_tile,
-    is_road_tile, is_tunnel_tile, is_user_sign, is_water_terrain, pe_power_recalc_seed,
-    raw_tax_rate_for_city, rci_building_kind, structural_internal_pipe_eligible,
-    tile_power_status_text_with_entry_seed, tile_water_status_text_with_entry_seed,
-    underground_building_pipe_overlay_tile, underground_building_pipe_tile,
-    underground_render_tile, underground_tile_has_kind, water_pipe_network_tile, xbld_tile_size,
+    is_road_tile, is_tunnel_tile, pe_power_recalc_seed, raw_tax_rate_for_city, rci_building_kind,
+    structural_internal_pipe_eligible, tile_power_status_text_with_entry_seed,
+    tile_water_status_text_with_entry_seed, underground_building_pipe_overlay_tile,
+    underground_render_tile, water_pipe_network_tile, xbld_tile_size,
 };
 use crate::city::{
     CITY_HEIGHT, CITY_WIDTH, City, MAX_SIM_TEXT_ENTRIES, MIN_SIM_TEXT_ENTRIES, MicrosimRecord,
@@ -45,12 +41,12 @@ pub(super) fn query_tile_status_line_with_passengers(
     city: &City,
     x: usize,
     y: usize,
-    prefer_underground: bool,
+    _prefer_underground: bool,
     passengers: TransitPassengerStats,
     entry_seed: u32,
     fidelity: EngineFidelity,
 ) -> String {
-    let label = query_tile_label(city, x, y, prefer_underground);
+    let label = query_tile_label(city, x, y, fidelity);
     let mut line = format!(
         "{label} ({x},{y}){}{}",
         tile_water_status_text_with_entry_seed(city, x, y, entry_seed),
@@ -494,82 +490,240 @@ pub(super) fn pe_query_specific_item_sounds(record: MicrosimRecord) -> Vec<Place
     }
 }
 
-pub(super) fn user_sign_query_title(city: &City, x: usize, y: usize) -> Option<String> {
-    let text = city.text_overlay_at(x, y)?;
-    if !is_user_sign(text) {
-        return None;
-    }
-    let name = city.label_at(text)?.trim();
-    if name.is_empty() {
-        return None;
-    }
-    Some(name.to_owned())
-}
-
 pub(super) fn query_tile_label(
     city: &City,
     x: usize,
     y: usize,
-    prefer_underground: bool,
+    fidelity: EngineFidelity,
 ) -> String {
-    if prefer_underground && let Some(label) = underground_query_label(city, x, y) {
-        return label.to_owned();
-    }
-
-    if let Some(label) = city
-        .text_overlay_at(x, y)
-        .and_then(disaster_text_overlay_query_label)
-    {
-        return label.to_owned();
-    }
-
     // Win95 `QuerySpecificItem` (`0x44d24e`): title is XLAB[XTXT] when the
     // overlay maps to a live XMIC row (tile_id != 0). Empty labels fall through
-    // to the palette name like QueryGeneral.
+    // to the QueryGeneral name.
     if let Some(label) = microsim_query_title(city, x, y) {
         return label;
     }
-
-    // User signs are XTXT 1..=50. The Query tool routes those to QueryGeneral,
-    // which never indexes XMIC (`XTXT-51` would be negative). Title is still
-    // the C-string at XLAB[XTXT]; empty labels fall through to the palette.
-    if let Some(label) = user_sign_query_title(city, x, y) {
-        return label;
-    }
-
-    let building = city.building_at(x, y);
-    if let Some(label) = surface_building_query_label(building) {
-        return label.to_owned();
-    }
-    if building != 0 {
-        return format!("Building {building}");
-    }
-
-    if let Some(zone) = city.zone_at(x, y)
-        && let Some(label) = zone_query_label(zone.zone_id())
-    {
-        return label.to_owned();
-    }
-
-    if let Some(label) = underground_query_label(city, x, y) {
-        return label.to_owned();
-    }
-
-    if is_water_terrain(city.terrain_at(x, y)) {
-        "Water".to_owned()
-    } else {
-        "Terrain".to_owned()
-    }
+    query_general_title(city, x, y, fidelity).to_owned()
 }
 
-pub(super) fn disaster_text_overlay_query_label(text_overlay: u8) -> Option<&'static str> {
-    Some(match text_overlay {
-        0xfb => "Toxic Cloud",
-        0xfc => "Flood",
-        0xfd | 0xfe => "Rioters",
-        0xff => "Fire",
-        _ => return None,
-    })
+/// Win95 strings `0x252..=0x2f2` (QueryGeneral index `i` → string `0x251 + i`).
+const QUERY_GENERAL_TITLES: [&str; 161] = [
+    "Rubble",
+    "Radioactive Waste",
+    "Trees",
+    "Park",
+    "Power Lines",
+    "Road",
+    "Railway",
+    "Tunnel Entrance",
+    "Road",
+    "Railway",
+    "Highway",
+    "Suspension Bridge",
+    "Bridge",
+    "Power Lines",
+    "Highway Entrance",
+    "Highway",
+    "Highway Bridge",
+    "Subway to Rail",
+    "Lower-class homes",
+    "Middle-class homes",
+    "Luxury Homes",
+    "Gas Station",
+    "Bed & Breakfast Inn",
+    "Convience Store",
+    "Gas Station",
+    "Small office building",
+    "Office building",
+    "Warehouse",
+    "Cassidy's Toy Store",
+    "Warehouse",
+    "Chemical Storage",
+    "Warehouse",
+    "Industrial substation",
+    "Construction",
+    "Construction",
+    "Abandoned building",
+    "Abandoned building",
+    "Cheap apartments",
+    "Apartments",
+    "Apartments",
+    "Nice Apartments",
+    "Nice Apartments",
+    "Condominium",
+    "Condominium",
+    "Condominium",
+    "Shopping center",
+    "Grocery story",
+    "Office building",
+    "Resort hotel",
+    "Office building",
+    "Office / Retail",
+    "Office building",
+    "Office building",
+    "Office building",
+    "Office building",
+    "Warehouse",
+    "Chemical processing",
+    "Factory",
+    "Factory",
+    "Factory",
+    "Factory",
+    "Factory",
+    "Factory",
+    "Construction",
+    "Construction",
+    "Construction",
+    "Construction",
+    "Abandoned building",
+    "Abandoned building",
+    "Abandoned building",
+    "Abandoned building",
+    "Large apartment building",
+    "Large apartment building",
+    "Condominium",
+    "Condominium",
+    "Office park",
+    "Office tower",
+    "Mini-mall",
+    "Theatre Square",
+    "Drive-in theater",
+    "Office tower",
+    "Office tower",
+    "Parking lot",
+    "Historic office building",
+    "Corporate headquarters",
+    "Chemical processing",
+    "Large factory",
+    "Industrial thingamajig",
+    "Factory",
+    "Large warehouse",
+    "Warehouse",
+    "Construction",
+    "Construction",
+    "Abandoned building",
+    "Abandoned building",
+    "Hydroelectric power",
+    "Hydroelectric power",
+    "Wind power",
+    "Natural gas power plant",
+    "Oil power plant",
+    "Nuclear power plant",
+    "Solar power plant",
+    "Microwave power plant",
+    "Fusion power plant",
+    "Coal power plant",
+    "City Hall",
+    "Hospital",
+    "Police station",
+    "Fire station",
+    "Museum",
+    "Park",
+    "School",
+    "Stadium",
+    "Prison",
+    "College",
+    "Zoo",
+    "Statue",
+    "Water pump",
+    "Runway",
+    "Runway",
+    "Pier",
+    "Crane",
+    "Control tower",
+    "Control tower",
+    "Warehouse",
+    "Building",
+    "Buiding",
+    "Tarmac",
+    "F-15b",
+    "Hanger",
+    "Subway Station",
+    "Radar",
+    "Water tower",
+    "Bus station",
+    "Rail station",
+    "Parking lot",
+    "Parking lot",
+    "Loading bay",
+    "Top Secret",
+    "Cargo yard",
+    "man",
+    "Water treatment plant",
+    "Library",
+    "Hangar",
+    "Church",
+    "Marina",
+    "Missile silo",
+    "Desalinization plant",
+    "Plymoth Archology",
+    "Forest Arcology",
+    "Darco Arcology",
+    "Lanch Archology",
+    "Braun Llama-dome",
+    "Subway entrance",
+    "Subway entrance",
+    "Subway entrance",
+    "Subway entrance",
+    "Clear terrain",
+    "Fresh water",
+    "Salt water",
+    "First Light (Capt. J. Scirica)",
+];
+
+/// QueryGeneral title index (Win95 `0x428062..0x428172`, Mac export 156
+/// `0x14562..0x14642`). Both bucket XBLD < `0x7c` through the same 22-byte
+/// table (PE `0x4e6fa0`, Mac A5-`0x530e`) and map higher IDs to `XBLD - 0x66`.
+pub(super) fn query_general_title_index(city: &City, x: usize, y: usize) -> usize {
+    const BUCKETS: [u8; 22] = [
+        1, 5, 6, 13, 14, 29, 44, 63, 67, 71, 73, 81, 86, 92, 93, 97, 106, 108, 112, 116, 120, 124,
+    ];
+    let building = city.building_at(x, y);
+    let index = if building < 0x7c {
+        BUCKETS
+            .iter()
+            .position(|&bound| bound > building)
+            .unwrap_or(BUCKETS.len())
+    } else {
+        usize::from(building - 0x66)
+    };
+    if index != 0 {
+        return index;
+    }
+    let Some(bits) = city.tile_bits_at(x, y).filter(|bits| bits.water_tile()) else {
+        return 0x9e;
+    };
+    let water = if bits.salt_water() { 0xa0 } else { 0x9f };
+    let ship = city
+        .text_overlay_at(x, y)
+        .filter(|marker| (0xc9..0xf1).contains(marker))
+        .and_then(|marker| {
+            city.traffic_overlays()?
+                .get(usize::from(marker - 0xc9))
+                .map(|record| record.kind == crate::win95_overlay::XTHG_SAILBOAT)
+        })
+        .unwrap_or(false);
+    if ship { 0xa1 } else { water }
+}
+
+/// QueryGeneral title: Win95 `pTileNames[pic]` override (null without a
+/// loaded tile-name set) else string `0x251 + index`; Mac STR# 2000 entry `index`.
+pub(super) fn query_general_title(
+    city: &City,
+    x: usize,
+    y: usize,
+    fidelity: EngineFidelity,
+) -> &'static str {
+    let index = query_general_title_index(city, x, y);
+    if !fidelity.uses_win95() {
+        // Mac STR# 2000 entries that differ from the PE strings.
+        match index {
+            2 => return "Radioactive waste",
+            8 => return "Tunnel entrance",
+            0xa1 => return "First Light (capt.J.Scirica)",
+            _ => {}
+        }
+    }
+    QUERY_GENERAL_TITLES[index - 1]
 }
 
 pub(super) fn surface_building_query_label(building: u8) -> Option<&'static str> {
@@ -666,43 +820,6 @@ pub(super) fn surface_building_query_label(building: u8) -> Option<&'static str>
         255 => "Braun Llama Dome",
         _ => return None,
     })
-}
-
-pub(super) fn zone_query_label(zone_id: u8) -> Option<&'static str> {
-    Some(match zone_id {
-        ZONE_RESIDENTIAL_LIGHT => "Light Residential",
-        ZONE_RESIDENTIAL_DENSE => "Dense Residential",
-        ZONE_COMMERCIAL_LIGHT => "Light Commercial",
-        ZONE_COMMERCIAL_DENSE => "Dense Commercial",
-        ZONE_INDUSTRIAL_LIGHT => "Light Industrial",
-        ZONE_INDUSTRIAL_DENSE => "Dense Industrial",
-        7 => "Military Zone",
-        ZONE_AIRPORT => "Airport Zone",
-        ZONE_SEAPORT => "Seaport Zone",
-        _ => return None,
-    })
-}
-
-pub(super) fn underground_query_label(city: &City, x: usize, y: usize) -> Option<&'static str> {
-    let underground = city.underground_at(x, y);
-    let pipe = underground_tile_has_kind(underground, UndergroundKind::Pipes);
-    let subway = underground_tile_has_kind(underground, UndergroundKind::Subway);
-    let building_pipe =
-        underground_building_pipe_tile(underground) || base_building_pipe_present(city, x, y);
-
-    match (pipe, subway, building_pipe) {
-        (true, true, true) => Some("Pipes/Subway + Building Pipes"),
-        (true, false, true) => Some("Pipes + Building Pipes"),
-        (false, true, true) => Some("Subway + Building Pipes"),
-        (true, true, false) => Some("Pipes/Subway Crossing"),
-        (true, false, false) => Some("Pipes"),
-        (false, true, false) => Some("Subway"),
-        (false, false, true) => Some("Building Pipes"),
-        (false, false, false) => match underground {
-            UNDER_TILE_GREY_BOX_1 | UNDER_TILE_GREY_BOX_2 => Some("Subway Station"),
-            _ => None,
-        },
-    }
 }
 
 impl ViewerState {

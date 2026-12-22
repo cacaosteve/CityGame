@@ -571,7 +571,7 @@ impl ViewerState {
         x: usize,
         y: usize,
     ) {
-        let label = query_tile_label(&self.city, x, y, self.show_underground);
+        let label = query_tile_label(&self.city, x, y, self.engine_fidelity);
         ui::push_pixel_text(
             solids,
             &label,

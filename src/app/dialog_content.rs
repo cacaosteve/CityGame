@@ -919,16 +919,37 @@ pub(super) fn push_compact_info_text(
     y: f32,
     depth: f32,
 ) {
+    push_compact_info_text_colored(solids, label, value, [0.12, 0.12, 0.12, 1.0], x, y, depth);
+}
+
+pub(super) fn push_compact_info_text_colored(
+    solids: &mut Vec<UiSolid>,
+    label: &str,
+    value: &str,
+    value_color: [f32; 4],
+    x: f32,
+    y: f32,
+    depth: f32,
+) {
     ui::push_pixel_text(solids, label, x, y, 2.0, [0.0, 0.0, 0.0, 1.0], depth);
-    ui::push_pixel_text(
-        solids,
-        value,
-        x,
-        y + 14.0,
-        2.0,
-        [0.12, 0.12, 0.12, 1.0],
-        depth,
-    );
+    ui::push_pixel_text(solids, value, x, y + 14.0, 2.0, value_color, depth);
+}
+
+/// QueryGeneral draws a Powered/Watered "No" in red: Win95 COLORREF
+/// `[0x4e705c]` = `0x0000ff`; Mac `RGBForeColor(A5-0x531a)` = `(0xc000, 0, 0)`.
+pub(super) fn query_general_value_color(
+    label: &str,
+    value: &str,
+    fidelity: crate::engine_fidelity::EngineFidelity,
+) -> Option<[f32; 4]> {
+    if !matches!(label, "Powered" | "Watered") || value != "No" {
+        return None;
+    }
+    Some(if fidelity.uses_win95() {
+        [1.0, 0.0, 0.0, 1.0]
+    } else {
+        [0.75, 0.0, 0.0, 1.0]
+    })
 }
 
 pub(super) fn push_demand_row(

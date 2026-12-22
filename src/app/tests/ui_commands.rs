@@ -3105,6 +3105,27 @@ fn query_general_rows_follow_each_engines_native_paint_layout() {
 }
 
 #[test]
+fn query_general_no_service_values_are_drawn_in_each_engines_red() {
+    use crate::app::dialog_content::query_general_value_color;
+    assert_eq!(
+        query_general_value_color("Powered", "No", EngineFidelity::Win95),
+        Some([1.0, 0.0, 0.0, 1.0])
+    );
+    assert_eq!(
+        query_general_value_color("Watered", "No", EngineFidelity::Mac68k),
+        Some([0.75, 0.0, 0.0, 1.0])
+    );
+    assert_eq!(
+        query_general_value_color("Powered", "Yes", EngineFidelity::Win95),
+        None
+    );
+    assert_eq!(
+        query_general_value_color("Crime", "No", EngineFidelity::Win95),
+        None
+    );
+}
+
+#[test]
 fn query_general_titles_follow_the_native_name_index() {
     use crate::city::TileBits;
     use crate::win95_overlay::{

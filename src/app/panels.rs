@@ -595,7 +595,12 @@ impl ViewerState {
         let right = rect.x + rect.w * 0.52;
         let mut y_pos = rect.y + 96.0;
         for (row_label, value) in &general {
-            push_compact_info_text(solids, row_label, value, left, y_pos, depth);
+            match query_general_value_color(row_label, value, self.engine_fidelity) {
+                Some(color) => push_compact_info_text_colored(
+                    solids, row_label, value, color, left, y_pos, depth,
+                ),
+                None => push_compact_info_text(solids, row_label, value, left, y_pos, depth),
+            }
             y_pos += 28.0;
         }
         y_pos = rect.y + 96.0;

@@ -15,6 +15,8 @@ pub(super) const MAX_ZOOM: f32 = 5.0;
 /// Win95 view modes 0..2 (`view + 0x140`) and mode 2 with `view + 0x142`
 /// pixel doubling.
 const PE_ZOOM_LEVELS: [f32; 4] = [0.25, 0.5, 1.0, 2.0];
+/// Mac `ffffe0c8` modes 0..2; CODE 5 exports 101/102 have no doubling step.
+const MAC_ZOOM_LEVELS: [f32; 3] = [0.25, 0.5, 1.0];
 pub(super) const TILE_WIDTH_HALF: f32 = 16.0;
 pub(super) const TILE_HEIGHT_HALF: f32 = 16.0;
 pub(super) const ALTITUDE_LAYER_STEP: f32 = 12.0;
@@ -405,41 +407,41 @@ impl ViewerState {
         (anchor, zoom, sx, sy)
     }
 
-    pub(super) fn zoom_in_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+    fn zoom_command_levels(&self) -> &'static [f32] {
         if self.engine_fidelity.uses_win95() {
-            // `0x43ff20`: modes 0..2, then pixel doubling, about the client centre.
-            if let Some(&zoom) = PE_ZOOM_LEVELS
-                .iter()
-                .find(|&&level| level > self.zoom + f32::EPSILON)
-            {
-                self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
-            }
-            return;
+            &PE_ZOOM_LEVELS
+        } else {
+            &MAC_ZOOM_LEVELS
         }
-        self.zoom_by_at(1.25, anchor, window_size, pixel_scale);
     }
 
-    pub(super) fn zoom_out_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
-        if self.engine_fidelity.uses_win95() {
-            // `0x440060`: undo pixel doubling, then step the mode down to 0.
-            if let Some(&zoom) = PE_ZOOM_LEVELS
-                .iter()
-                .rev()
-                .find(|&&level| level < self.zoom - f32::EPSILON)
-            {
-                self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
-            }
-            return;
+    /// Win95 `0x43ff20` (modes 0..2, then pixel doubling) and Mac CODE 5
+    /// export 102 both step one scale about the view centre and stop at the top.
+    pub(super) fn zoom_in_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if let Some(&zoom) = self
+            .zoom_command_levels()
+            .iter()
+            .find(|&&level| level > self.zoom + f32::EPSILON)
+        {
+            self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
         }
-        self.zoom_by_at(1.0 / 1.25, anchor, window_size, pixel_scale);
+    }
+
+    /// Win95 `0x440060` and Mac CODE 5 export 101 step down and stop at mode 0.
+    pub(super) fn zoom_out_at(&mut self, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
+        if let Some(&zoom) = self
+            .zoom_command_levels()
+            .iter()
+            .rev()
+            .find(|&&level| level < self.zoom - f32::EPSILON)
+        {
+            self.set_zoom_at(zoom, anchor, window_size, pixel_scale);
+        }
     }
 
     pub(super) fn zoom_command_bounds(&self) -> (f32, f32) {
-        if self.engine_fidelity.uses_win95() {
-            (PE_ZOOM_LEVELS[0], PE_ZOOM_LEVELS[PE_ZOOM_LEVELS.len() - 1])
-        } else {
-            (MIN_ZOOM, MAX_ZOOM)
-        }
+        let levels = self.zoom_command_levels();
+        (levels[0], levels[levels.len() - 1])
     }
 
     pub(super) fn zoom_by_at(
@@ -462,12 +464,7 @@ impl ViewerState {
     }
 
     fn set_zoom_at(&mut self, zoom: f32, anchor: Vec2, window_size: (u32, u32), pixel_scale: f32) {
-        let min_zoom = if self.engine_fidelity.uses_win95() {
-            PE_ZOOM_LEVELS[0]
-        } else {
-            MIN_ZOOM
-        };
-        let new_zoom = zoom.clamp(min_zoom, MAX_ZOOM);
+        let new_zoom = zoom.clamp(self.zoom_command_bounds().0.min(MIN_ZOOM), MAX_ZOOM);
         if (new_zoom - self.zoom).abs() < f32::EPSILON {
             return;
         }

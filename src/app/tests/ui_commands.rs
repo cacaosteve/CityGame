@@ -2765,40 +2765,40 @@ fn win95_zoom_commands_step_through_the_four_pe_view_scales() {
 }
 
 #[test]
-fn zoom_palette_buttons_disable_at_zoom_bounds() {
+fn mac_zoom_commands_step_through_the_three_code5_view_scales() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
     state.engine_fidelity = EngineFidelity::Mac68k;
-
-    state.zoom = MIN_ZOOM;
+    let window = (800, 600);
+    let center = viewport_center(window);
+    state.zoom = 2.0;
+    state.camera = Vec2::new(-12.0, 40.0);
+    let fixed = state.screen_to_map_units(center, window, 1.0);
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        state.zoom_out_at(center, window, 1.0);
+        seen.push(state.zoom);
+    }
+    // Export 101 returns early once `ffffe0c8` is 0.
+    assert_eq!(seen, [1.0, 0.5, 0.25, 0.25]);
     assert!(!state.ui_action_enabled(UiAction::ZoomOut));
-    assert!(state.ui_action_enabled(UiAction::ZoomIn));
     assert!(
         state
             .disabled_palette_actions()
             .contains(&UiAction::ZoomOut)
     );
-    assert!(!state.disabled_palette_actions().contains(&UiAction::ZoomIn));
-
-    state.zoom = MAX_ZOOM;
-    assert!(state.ui_action_enabled(UiAction::ZoomOut));
+    assert!(state.ui_action_enabled(UiAction::ZoomIn));
+    seen.clear();
+    for _ in 0..3 {
+        state.zoom_in_at(center, window, 1.0);
+        seen.push(state.zoom);
+    }
+    // Export 102 has no doubling step and stops at mode 2.
+    assert_eq!(seen, [0.5, 1.0, 1.0]);
     assert!(!state.ui_action_enabled(UiAction::ZoomIn));
     assert!(state.disabled_palette_actions().contains(&UiAction::ZoomIn));
-    assert!(
-        !state
-            .disabled_palette_actions()
-            .contains(&UiAction::ZoomOut)
-    );
-
-    state.zoom = (MIN_ZOOM + MAX_ZOOM) * 0.5;
     assert!(state.ui_action_enabled(UiAction::ZoomOut));
-    assert!(state.ui_action_enabled(UiAction::ZoomIn));
-    assert!(
-        !state
-            .disabled_palette_actions()
-            .contains(&UiAction::ZoomOut)
-    );
-    assert!(!state.disabled_palette_actions().contains(&UiAction::ZoomIn));
+    assert!((state.screen_to_map_units(center, window, 1.0) - fixed).length() < 0.01);
 }
 
 #[test]

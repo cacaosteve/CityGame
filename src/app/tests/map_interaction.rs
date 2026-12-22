@@ -828,9 +828,25 @@ fn win95_line_drag_sound_follows_the_worker_debit() {
         drag_release_sounds(state, &outcome)
     };
     let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+    let fresh = state.city.city_funds();
     assert_eq!(
         network(&mut state, EditTool::Road, NetworkKind::Road),
         [PlacementSound::Build]
+    );
+    assert_eq!(state.city.city_funds(), fresh - 40);
+    // `0x448f50` refuses a step onto a parallel straight (only the
+    // perpendicular one sums to 0x1e), so a re-drag along finished road walks
+    // just its start tile; `0x448a90` still charges that tile and it sounds.
+    let funds = state.city.city_funds();
+    let tiles: Vec<_> = (30..=33).map(|x| state.city.building_at(x, 30)).collect();
+    assert_eq!(
+        network(&mut state, EditTool::Road, NetworkKind::Road),
+        [PlacementSound::Build]
+    );
+    assert_eq!(state.city.city_funds(), funds - 10);
+    assert_eq!(
+        (30..=33).map(|x| state.city.building_at(x, 30)).collect::<Vec<_>>(),
+        tiles
     );
     state.city.set_city_funds(0);
     assert_eq!(

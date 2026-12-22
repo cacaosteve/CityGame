@@ -604,52 +604,18 @@ impl ViewerState {
             self.refresh_status_line();
             return true;
         }
-        if self
-            .city_terrain_level_tiles(x, y)
-            .iter()
-            .any(|&(tx, ty)| self.city.dispatch_actor_at(tx, ty).is_some())
-        {
-            return false;
+        // Mac CODE 5 `FUN_00008546` passes the press tile's `land & 0x1f` to
+        // sub-tool 1, `FUN_000087f2`: Raise (`FUN_00008e58`) below it, Lower
+        // (`FUN_000091ca`) above it, nothing at equal land.
+        let land = self.city.altitude_at(x, y) & 0x1f;
+        let target = target_altitude & 0x1f;
+        if land < target {
+            self.place_city_raise_terrain_at(x, y)
+        } else if land > target {
+            self.place_city_terrain_step_at(x, y, EditTool::LowerTerrain)
+        } else {
+            false
         }
-        if !self.can_afford_tool_build_cost(EditTool::LevelTerrain, 1) {
-            return false;
-        }
-        self.level_city_terrain_to(x, y, target_altitude);
-        self.debit_tool_build_cost(EditTool::LevelTerrain, 1);
-        self.query_is_inspect = false;
-        self.refresh_status_line();
-        true
-    }
-
-    pub(in crate::app) fn level_city_terrain_to(
-        &mut self,
-        x: usize,
-        y: usize,
-        target_altitude: u8,
-    ) -> Vec<(usize, usize)> {
-        let tiles = self.clear_surface_for_level_terrain_at(x, y);
-        for &(tx, ty) in &tiles {
-            // PE LevelTerrain @ `0x4449c4`: `0x4012c1` before ALTM write.
-            self.pe_level_hold_ui_wait_4012c1_count =
-                self.pe_level_hold_ui_wait_4012c1_count.wrapping_add(1);
-            let sample = self.city.altm_at(tx, ty);
-            self.city
-                .set_altitude(tx, ty, target_altitude, sample.water);
-            // PE LevelTerrain `0x402b2b`→`0x4448f0` @ `0x444a10`: `0x401a78`→`0x445b50`
-            // after ALTM write; `0x40215d`→`0x447490` neighbor FUN_00447020 (no sound request).
-            let waits_445b50 = pe_post_flatten_neighbor_altm_445b50(&mut self.city, tx, ty);
-            pe_terrain_neighbor_fun_00447020_447490(
-                &mut self.city,
-                Some(&mut self.pe_process_crt),
-                tx,
-                ty,
-            );
-            self.pe_level_hold_ui_wait_4012c1_count = self
-                .pe_level_hold_ui_wait_4012c1_count
-                .wrapping_add(waits_445b50)
-                .wrapping_add(PE_447490_UI_WAIT_4012C1_PER_CALL);
-        }
-        tiles
     }
 
     pub(in crate::app) fn clear_surface_for_level_terrain_at(

@@ -14266,8 +14266,14 @@ fn city_view_terrain_edit_tools_debit_per_successful_tile() {
     assert!(state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.city_funds(), 19_950);
 
+    // Mac `FUN_000087f2`: Level at the press tile's own land does nothing and
+    // costs nothing; toward a different land it bills the Raise worker's step.
     state.tool = EditTool::LevelTerrain;
-    assert!(state.place_city_terrain_edit_at(20, 20));
+    assert!(!state.place_city_terrain_edit_at(20, 20));
+    assert_eq!(state.city.city_funds(), 19_950);
+    let land = state.city.altitude_at(20, 20);
+    assert!(state.place_city_terrain_level_at(20, 20, land + 3));
+    assert_eq!(state.city.altitude_at(20, 20), land + 1);
     assert_eq!(state.city.city_funds(), 19_925);
 
     state.tool = EditTool::RaiseTerrain;
@@ -17052,6 +17058,53 @@ fn win95_city_level_steps_each_entered_tile_toward_the_press_land_like_443200() 
                 "({x},10)"
             );
         }
+        assert!(state.city.city_funds() < 20_000);
+    }
+}
+
+#[test]
+fn mac_city_level_steps_each_entered_tile_toward_the_press_land_like_87f2() {
+    // Mac CODE 5 `FUN_00008546` hands the press tile's `land & 0x1f` to
+    // sub-tool 1, `FUN_000087f2`, once per entered tile: Raise below it,
+    // Lower above it, nothing at equal land.
+    for plateau in [10u8, 6] {
+        let mut city = City::new_blank("/tmp/sc2000-mac-level.sc2", "Level87f2").expect("blank");
+        city.set_city_funds(20_000);
+        for y in 4..17 {
+            for x in 4..20 {
+                city.set_altitude(x, y, plateau, 0);
+            }
+        }
+        city.set_altitude(10, 10, 8, 0);
+        let mut expected = test_state(city.clone());
+        expected.engine_fidelity = EngineFidelity::Mac68k;
+        expected.tool = if plateau < 8 {
+            EditTool::RaiseTerrain
+        } else {
+            EditTool::LowerTerrain
+        };
+        for x in [11, 12, 13] {
+            assert!(expected.place_city_terrain_edit_at(x, 10));
+        }
+        let mut state = test_state(city);
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.tool = EditTool::LevelTerrain;
+
+        // The press tile already has the target land: nothing to do.
+        state.begin_terrain_drag(10, 10);
+        assert_eq!(state.city.altitude_at(10, 10), 8);
+        assert_eq!(state.city.city_funds(), 20_000);
+        assert_eq!(state.update_terrain_drag_to((13, 10)), 3);
+        for y in 4..17 {
+            for x in 4..20 {
+                assert_eq!(
+                    state.city.altitude_at(x, y),
+                    expected.city.altitude_at(x, y),
+                    "plateau {plateau} at ({x},{y})"
+                );
+            }
+        }
+        assert_eq!(state.city.city_funds(), expected.city.city_funds());
         assert!(state.city.city_funds() < 20_000);
     }
 }

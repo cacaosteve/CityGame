@@ -23,13 +23,12 @@ use super::{
     MUSIC_MISC_OFFSET, NewspaperEdition, PeGrowthAggregate, PlacementSound, RATE_OF_GROWTH_NEUTRAL,
     SOUND_EFFECTS_MISC_OFFSET, SpriteCache, ViewerState, Win95FileDialog,
     auto_budget_enabled_for_engine, auto_goto_enabled_for_engine, city_display_name,
-    disaster_start_sound, ensure_budget_misc_defaults_before_extension,
-    ensure_default_city_options_for_engine, ensure_industry_misc_defaults_before_extension,
-    game_clock_from_city, init_pe_process_crt, init_pe_process_lfsr, initialize_hard_start_bond,
-    initialize_new_city_budget_rows, loaded_city_info_dialog_for_city, mac_loop_scheduler,
-    music_enabled_for_engine, newspaper_extra_enabled_for_city,
-    newspaper_subscription_enabled_for_city, no_disasters_enabled_for_engine,
-    ordinance_flags_for_city, pe_disaster_auto_goto_tile, pe_idle_scheduler,
+    ensure_budget_misc_defaults_before_extension, ensure_default_city_options_for_engine,
+    ensure_industry_misc_defaults_before_extension, game_clock_from_city, init_pe_process_crt,
+    init_pe_process_lfsr, initialize_hard_start_bond, initialize_new_city_budget_rows,
+    loaded_city_info_dialog_for_city, mac_loop_scheduler, music_enabled_for_engine,
+    newspaper_extra_enabled_for_city, newspaper_subscription_enabled_for_city,
+    no_disasters_enabled_for_engine, ordinance_flags_for_city, pe_idle_scheduler,
     pe_misc_mirror_storage_active, pe_rebuild_w_city_developed_tiles_46ab56, push_command,
     scenario_start_clock_for_city, set_auto_budget_enabled_for_engine,
     set_auto_goto_enabled_for_engine, set_city_newspaper_extra_enabled,
@@ -1399,22 +1398,14 @@ impl ViewerState {
                 self.toggle_balloon_help();
                 effect.update_title = true;
             }
+            AppCommand::StartDisaster(kind) if self.engine_fidelity.uses_win95() => {
+                // Sound, Auto-Goto and the start follow from the idle admit.
+                effect.disaster_log = Some((*kind, self.queue_pe_menu_disaster(*kind)));
+            }
             AppCommand::StartDisaster(kind) => {
                 let target = self.disaster_target_tile();
                 let started = self.start_disaster_at(*kind, target);
                 effect.disaster_log = Some((*kind, started));
-                if started && self.engine_fidelity.uses_win95() {
-                    effect.update_title = true;
-                    effect.placement_sound = Some(disaster_start_sound(*kind));
-                    if self.auto_goto_enabled {
-                        // Prefer the post-seed pending tile (microwave walk uses process CRT).
-                        effect.auto_goto_tile = self
-                            .take_pending_disaster_auto_goto()
-                            .or_else(|| pe_disaster_auto_goto_tile(&self.city, *kind, target))
-                            .or(Some(target));
-                    }
-                    self.invalidate_sprite_cache();
-                }
             }
             AppCommand::SetTool(tool) => {
                 self.set_tool_and_log(*tool);

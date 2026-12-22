@@ -1472,15 +1472,17 @@ fn state_app_commands_apply_runtime_side_effects_without_sdl() {
 
     state.city.set_building(24, 24, 0x70);
     state.hover_tile = Some((12, 34));
+    // Win95 menu handlers only queue the trigger; the idle poll admits it.
     assert_eq!(
         state.apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Fire)),
         Some(AppCommandStateEffect {
-            update_title: true,
-            placement_sound: Some(PlacementSound::Fire),
             disaster_log: Some((DisasterKind::Fire, true)),
             ..Default::default()
         })
     );
+    assert!(!state.city.has_active_disaster());
+    assert_eq!(state.city.pe_w_trigger_disaster, 1);
+    assert!(state.consume_pe_trigger_disaster());
     assert!(state.city.has_active_disaster());
 
     assert_eq!(
@@ -1494,7 +1496,7 @@ fn state_app_commands_apply_runtime_side_effects_without_sdl() {
     assert_eq!(
         state.apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Flood)),
         Some(AppCommandStateEffect {
-            disaster_log: Some((DisasterKind::Flood, false)),
+            disaster_log: Some((DisasterKind::Flood, true)),
             ..Default::default()
         })
     );

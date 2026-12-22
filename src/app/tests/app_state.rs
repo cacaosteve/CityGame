@@ -432,10 +432,8 @@ fn microwave_auto_goto_centers_on_last_periodic_walk_tile_not_hover() {
         .periodic_goto;
     assert_ne!(goto, (12, 34));
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Microwave))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some(goto));
+    assert!(state.start_disaster(DisasterKind::Microwave));
+    assert_eq!(state.take_pending_disaster_auto_goto(), Some(goto));
     assert_eq!(state.pe_process_crt_seed(), preview.seed());
 }
 

@@ -3392,6 +3392,16 @@ fn start_disaster_fire_without_building_is_nop() {
     assert!(!state.city.has_active_disaster());
 }
 
+/// Start at the hover target and return the queued Auto-Goto tile, as the
+/// runtime drains it after the idle trigger admission.
+fn start_with_auto_goto(state: &mut ViewerState, kind: DisasterKind) -> Option<(usize, usize)> {
+    let target = state.disaster_target_tile();
+    if !state.start_disaster_at(kind, target) {
+        return None;
+    }
+    state.take_pending_disaster_auto_goto()
+}
+
 #[test]
 fn firestorm_auto_goto_centers_on_last_ignite_not_hover() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
@@ -3405,10 +3415,8 @@ fn firestorm_auto_goto_centers_on_last_ignite_not_hover() {
         state.toggle_auto_goto();
     }
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Firestorm))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some(last));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Firestorm);
+    assert_eq!(auto_goto, Some(last));
     assert_eq!(state.city.text_overlay_at(last.0, last.1), Some(0xff));
 
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
@@ -3433,10 +3441,8 @@ fn meltdown_auto_goto_centers_on_plant_not_hover() {
         state.toggle_auto_goto();
     }
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Meltdown))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some((40, 40)));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Meltdown);
+    assert_eq!(auto_goto, Some((40, 40)));
 }
 
 #[test]
@@ -3452,10 +3458,8 @@ fn aircrash_auto_goto_centers_on_crash_tile_not_hover() {
         pe_aircrash_tile_with_lfsr(&state.city, &mut preview_lfsr).expect("PE air-crash tile");
     assert_ne!(crash, (12, 34));
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::AirCrash))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some(crash));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::AirCrash);
+    assert_eq!(auto_goto, Some(crash));
     assert_pe_aircrash_actor(&state.city, crash.0, crash.1);
     assert_eq!(state.pe_process_lfsr_state(), preview_lfsr.state());
 }
@@ -3472,11 +3476,9 @@ fn rioters_auto_goto_stays_on_trigger_not_first_road() {
         state.toggle_auto_goto();
     }
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Rioters))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some((12, 34)));
-    assert_ne!(effect.auto_goto_tile, Some(first));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Rioters);
+    assert_eq!(auto_goto, Some((12, 34)));
+    assert_ne!(auto_goto, Some(first));
 }
 
 #[test]
@@ -3627,10 +3629,8 @@ fn fire_auto_goto_centers_on_ignite_tile_not_hover() {
         .expect("PE fire ignite");
     assert_ne!(ignite, (12, 34));
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Fire))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some(ignite));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Fire);
+    assert_eq!(auto_goto, Some(ignite));
     assert_eq!(state.city.text_overlay_at(ignite.0, ignite.1), Some(0xff));
     assert_eq!(state.pe_process_crt_seed(), preview.seed());
     assert_eq!(state.pe_process_lfsr_state(), preview_lfsr.state());
@@ -5947,20 +5947,16 @@ fn auto_goto_only_targets_successful_disaster_commands_when_enabled() {
     let mut state = test_state(city);
     state.hover_tile = Some((12, 34));
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Tornado))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some((12, 34)));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Tornado);
+    assert_eq!(auto_goto, Some((12, 34)));
 
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
     state.hover_tile = Some((56, 78));
     state.toggle_auto_goto();
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Fire))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, None);
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Fire);
+    assert_eq!(auto_goto, None);
 }
 
 #[test]
@@ -5974,10 +5970,8 @@ fn flood_auto_goto_centers_on_xter_source_not_hover() {
         state.toggle_auto_goto();
     }
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Flood))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some((42, 41)));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Flood);
+    assert_eq!(auto_goto, Some((42, 41)));
     assert_eq!(state.city.terrain_at(42, 41), 0x20);
     assert_eq!(state.city.text_overlay_at(42, 41), Some(0));
 }
@@ -5994,11 +5988,8 @@ fn win95_flood_starts_timer_at_shore_even_when_no_neighbor_can_be_painted() {
         state.auto_goto_enabled = true;
         state.hover_tile = Some((12, 34));
 
-        let effect = state
-            .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Flood))
-            .unwrap();
-        assert_eq!(effect.disaster_log, Some((DisasterKind::Flood, true)));
-        assert_eq!(effect.auto_goto_tile, Some((12, 34)));
+        let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Flood);
+        assert_eq!(auto_goto, Some((12, 34)));
         assert_eq!(state.pe_disaster_duration, PE_FLOOD_HURRICANE_DURATION);
         assert!(disaster_overlay_tiles(&state.city).is_empty());
     }
@@ -6048,10 +6039,8 @@ fn flood_auto_goto_centers_on_fallback_empty_xter() {
     let goto = *overlays.keys().next().expect("fallback XTER overlay");
     assert_eq!(overlays.get(&goto), Some(&0xfc));
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::Flood))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some(goto));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::Flood);
+    assert_eq!(auto_goto, Some(goto));
     assert_eq!(state.city.text_overlay_at(goto.0, goto.1), Some(0xfc));
     assert_eq!(state.pe_process_lfsr_state(), preview_lfsr.state());
 }
@@ -6067,10 +6056,75 @@ fn blizzard_flood_auto_goto_stays_on_trigger_origin() {
         state.toggle_auto_goto();
     }
 
-    let effect = state
-        .apply_state_app_command(&AppCommand::StartDisaster(DisasterKind::BlizzardFlood))
-        .expect("state command");
-    assert_eq!(effect.auto_goto_tile, Some((12, 34)));
+    let auto_goto = start_with_auto_goto(&mut state, DisasterKind::BlizzardFlood);
+    assert_eq!(auto_goto, Some((12, 34)));
+}
+
+#[test]
+fn win95_disasters_menu_queues_native_trigger_and_point_like_0x40f5b0() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_pe_city_center(40, 50);
+    let mut state = test_state(city);
+    state.hover_tile = Some((12, 34));
+    let (cx, cy) = (40_i16, 50_i16);
+
+    let center_rand = |crt: &mut Win95CrtRand, kind: DisasterKind| match kind {
+        DisasterKind::Fire => {
+            let y = crt.random_mod(40) as i16;
+            let x = crt.random_mod(40) as i16;
+            Some((cx + x - 20, cy + y - 20))
+        }
+        DisasterKind::Flood => Some((cx, cy)),
+        DisasterKind::Tornado | DisasterKind::Earthquake => {
+            let y = crt.random_mod(0x7e) as i16 + 1;
+            let x = crt.random_mod(0x7e) as i16 + 1;
+            Some((x, y))
+        }
+        DisasterKind::Monster | DisasterKind::Rioters => {
+            let y = (crt.random_u16() & 0x1f) as i16;
+            let x = (crt.random_u16() & 0x1f) as i16;
+            Some((cx + x - 15, cy + y - 15))
+        }
+        _ => None,
+    };
+    for (kind, trigger) in [
+        (DisasterKind::Fire, 1),
+        (DisasterKind::Flood, 2),
+        (DisasterKind::AirCrash, 0x12),
+        (DisasterKind::Tornado, 7),
+        (DisasterKind::Earthquake, 6),
+        (DisasterKind::Monster, 8),
+        (DisasterKind::Hurricane, 0x10),
+        (DisasterKind::Rioters, 3),
+    ] {
+        state.pe_idle_scheduler.pending_disaster_point = Some((-7, -7));
+        let mut preview = state.pe_process_crt;
+        let expected = center_rand(&mut preview, kind).or(Some((-7, -7)));
+        let effect = state
+            .apply_state_app_command(&AppCommand::StartDisaster(kind))
+            .expect("state command");
+        assert_eq!(effect.disaster_log, Some((kind, true)), "{kind:?}");
+        assert_eq!(effect.auto_goto_tile, None);
+        assert_eq!(state.city.pe_w_trigger_disaster, trigger, "{kind:?}");
+        assert_eq!(
+            state.pe_idle_scheduler.pending_disaster_point, expected,
+            "{kind:?}"
+        );
+        assert_eq!(state.pe_process_crt_seed(), preview.seed(), "{kind:?}");
+        assert!(!state.city.has_active_disaster(), "{kind:?} waits for idle");
+    }
+
+    // Paused: the gameplay idle poll `0x405be8` does not run, so it stays queued.
+    state.traffic.set_speed(GameSpeed::Paused);
+    for _ in 0..20 {
+        state.advance_frame_simulation(Duration::from_millis(200));
+    }
+    assert_eq!(state.city.pe_w_trigger_disaster, 3);
+    state.traffic.set_speed(GameSpeed::Llama);
+    for _ in 0..20 {
+        state.advance_frame_simulation(Duration::from_millis(200));
+    }
+    assert_eq!(state.city.pe_w_trigger_disaster, 0, "idle admit consumed it");
 }
 
 #[test]

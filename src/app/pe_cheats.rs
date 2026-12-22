@@ -153,4 +153,49 @@ impl ViewerState {
         }
         self.pe_idle_scheduler.pending_disaster_point = Some(point);
     }
+
+    /// Win95 Disasters menu handlers `0x40f5b0..0x40f7b0` only write the
+    /// trigger word and, for most kinds, the Point `0x4caa58`; the gameplay
+    /// idle poll `0x405be8` -> `0x45cf10` starts it later (never while
+    /// paused). CRT draws are y first. Air Crash and Hurricane keep the Point.
+    pub(super) fn queue_pe_menu_disaster(&mut self, kind: DisasterKind) -> bool {
+        let (cx, cy) = self.city.pe_city_center();
+        let point = match kind {
+            // `0x40f5b0`: `rand() % 40 + center - 20`.
+            DisasterKind::Fire => {
+                let y = self.pe_process_crt.random_mod(40) as i16;
+                let x = self.pe_process_crt.random_mod(40) as i16;
+                Some((cx.wrapping_add(x) - 20, cy.wrapping_add(y) - 20))
+            }
+            // `0x40f610`: the developed center itself.
+            DisasterKind::Flood => Some((cx, cy)),
+            // `0x40f640` (0x12) and `0x40f7b0` (0x10): trigger only.
+            DisasterKind::AirCrash | DisasterKind::Hurricane => None,
+            // `0x40f650` / `0x40f6a0`: `rand() % 126 + 1`.
+            DisasterKind::Tornado | DisasterKind::Earthquake => {
+                let y = self.pe_process_crt.random_mod(0x7e) as i16 + 1;
+                let x = self.pe_process_crt.random_mod(0x7e) as i16 + 1;
+                Some((x, y))
+            }
+            // `0x40f6f0` / `0x40f750`: `(rand() & 0x1f) + center - 15`.
+            DisasterKind::Monster | DisasterKind::Rioters => {
+                let y = (self.pe_process_crt.random_u16() & 0x1f) as i16;
+                let x = (self.pe_process_crt.random_u16() & 0x1f) as i16;
+                Some((cx.wrapping_add(x) - 15, cy.wrapping_add(y) - 15))
+            }
+            _ => return false,
+        };
+        match point {
+            Some(point) => self.set_pe_trigger_disaster_at(kind, point),
+            None => {
+                let trigger = disaster_kind_misc_type(kind);
+                self.city.pe_w_trigger_disaster = trigger as u16;
+                if pe_misc_mirror_storage_active(&self.city, self.engine_fidelity) {
+                    self.city
+                        .set_misc_u32_at(MISC_TRIGGER_DISASTER_OFFSET, trigger);
+                }
+            }
+        }
+        true
+    }
 }

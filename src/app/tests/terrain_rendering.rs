@@ -2289,6 +2289,7 @@ fn lower_terrain_slope_0x32_still_applies_second_altm_land_plus() {
     lowered.set_altitude(20, 20, 10, 0);
     assert_eq!(pe_fun_00447020_slope_xter(&lowered, 20, 20), 0x32);
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_edit_at(20, 20));
     // Lower 11→10, slope 0x32 second ++ → 11 (net unchanged); dry XTER 0.
@@ -7343,6 +7344,7 @@ fn place_city_terrain_lower_destroys_small_park_via_destroy_building() {
     city.set_traffic_density(48, 48, 0x37);
     city.set_tile_bits(48, 48, TileBits::new(0).with_piped(true).with_watered(true));
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
     assert_eq!(state.city.building_at(48, 48), 0);
@@ -7534,6 +7536,7 @@ fn place_city_terrain_lower_slope_32_writes_xter_0x10_when_wet() {
     city.set_altitude(10, 10, 1, BLANK_MAP_BASE_HEIGHT + 1);
     city.set_terrain(48, 48, 0x09);
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
     assert_eq!(state.city.altitude_at(48, 48), BLANK_MAP_BASE_HEIGHT);
@@ -7643,6 +7646,7 @@ fn place_city_terrain_lower_slope_32_dry_radioactivity_writes_xter_zero() {
     city.set_building(48, 48, 5);
     city.set_terrain(48, 48, 0x0a);
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
     state.tool = EditTool::LowerTerrain;
     assert!(state.place_city_terrain_step_at(48, 48, EditTool::LowerTerrain));
     assert_eq!(state.city.building_at(48, 48), 5);
@@ -14219,6 +14223,7 @@ fn raise_and_lower_terrain_drag_step_each_path_tile() {
     }
     city.set_building(22, 20, 112);
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
 
     state.tool = EditTool::RaiseTerrain;
     state.begin_terrain_drag(10, 10);
@@ -14251,6 +14256,7 @@ fn city_view_terrain_edit_tools_debit_per_successful_tile() {
     city.set_altitude(20, 21, 6, 0);
     city.set_building(30, 30, 112);
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
 
     state.tool = EditTool::RaiseTerrain;
     assert!(state.place_city_terrain_edit_at(20, 20));
@@ -14260,17 +14266,15 @@ fn city_view_terrain_edit_tools_debit_per_successful_tile() {
     assert!(state.place_city_terrain_edit_at(20, 20));
     assert_eq!(state.city.city_funds(), 19_950);
 
-    // Level at the press tile's own land is a free no-op in `0x443200`.
     state.tool = EditTool::LevelTerrain;
-    assert!(!state.place_city_terrain_edit_at(20, 20));
-    assert_eq!(state.city.city_funds(), 19_950);
+    assert!(state.place_city_terrain_edit_at(20, 20));
+    assert_eq!(state.city.city_funds(), 19_925);
 
     state.tool = EditTool::RaiseTerrain;
     // PE FUN_00447020: no vacant-only gate — DestroyBuilding for XBLD >= 0x0D then raise.
     assert!(state.place_city_terrain_edit_at(30, 30));
-    let left = state.city.building_at(30, 30);
-    assert!(left == 0 || is_rubble_tile(left), "{left:#x}");
-    assert_eq!(state.city.city_funds(), 19_925);
+    assert_eq!(state.city.building_at(30, 30), 0);
+    assert_eq!(state.city.city_funds(), 19_900);
 }
 
 #[test]
@@ -17050,4 +17054,50 @@ fn win95_city_level_steps_each_entered_tile_toward_the_press_land_like_443200() 
         }
         assert!(state.city.city_funds() < 20_000);
     }
+}
+
+#[test]
+fn win95_city_lower_runs_the_444440_dig_billed_per_lowered_tile() {
+    // MENU 136 `0x8042` is Bulldozer sub-tool 3: `0x442ef0` calls
+    // `0x444440(x, y, 1)`, which bills `0x4dc140[3]` for the tile and for each
+    // neighbour its queue lowers, then reclassifies the padded rectangle.
+    let mut city = City::new_blank("/tmp/sc2000-win95-lower.sc2", "Lower444440").expect("blank");
+    city.set_city_funds(20_000);
+    city.set_altitude(20, 20, 5, 0);
+    city.set_altitude(21, 20, 9, 0);
+    city.set_altitude(19, 20, 7, 0);
+    city.set_altitude(20, 19, 8, 0);
+    city.set_altitude(20, 21, 6, 0);
+    let mut state = test_state(city);
+    assert_eq!(state.engine_fidelity, EngineFidelity::Win95);
+    state.tool = EditTool::LowerTerrain;
+
+    let mut expected = state.city.clone();
+    let mut crt = state.pe_process_crt;
+    assert!(
+        pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt_effects(
+            &mut expected,
+            Some(&mut crt),
+            20,
+            20,
+            1,
+            3
+        )
+        .is_some()
+    );
+
+    assert!(state.place_city_terrain_edit_at(20, 20));
+    for y in 10..31 {
+        for x in 10..31 {
+            assert_eq!(
+                state.city.altitude_at(x, y),
+                expected.altitude_at(x, y),
+                "({x},{y})"
+            );
+        }
+    }
+    assert_eq!(state.city.city_funds(), expected.city_funds());
+    assert_eq!(state.pe_process_crt.seed(), crt.seed());
+    // The steep neighbours were dug too, each at $25, not one $25 step.
+    assert!(state.city.city_funds() < 20_000 - 25);
 }

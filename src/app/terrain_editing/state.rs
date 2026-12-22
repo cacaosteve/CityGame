@@ -501,6 +501,25 @@ impl ViewerState {
         if !self.can_edit_city_terrain_tile(x, y) {
             return false;
         }
+        if tool == EditTool::LowerTerrain && self.engine_fidelity.uses_win95() {
+            // MENU 136 `0x8042` is Bulldozer sub-tool 3: `0x442ef0` calls
+            // `0x402ce8`→`0x444440(x, y, 1)`, billed from `0x4dc140[3]`.
+            if pe_lower_terrain_land_dec_444440_mode_with_submode_and_crt_effects(
+                &mut self.city,
+                Some(&mut self.pe_process_crt),
+                x,
+                y,
+                1,
+                3,
+            )
+            .is_none()
+            {
+                return false;
+            }
+            self.query_is_inspect = false;
+            self.refresh_status_line();
+            return true;
+        }
         if !self.can_afford_tool_build_cost(tool, 1) {
             return false;
         }

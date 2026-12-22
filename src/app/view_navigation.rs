@@ -523,7 +523,24 @@ impl ViewerState {
                 (4 - self.camera_rotation) & 3,
             ));
         }
-        self.tile_at_screen_with_surface_height(screen, window_size, pixel_scale, false)
+        // PE `0x444bf0` returns -1 unless its inverse lands on a map tile, so a
+        // point outside every tile's diamond is off-map rather than an edge tile.
+        let map_point = self.screen_to_map_units(screen, window_size, pixel_scale);
+        let mut best: Option<(usize, usize, f32)> = None;
+        let mut on_map = false;
+        for y in 0..CITY_HEIGHT {
+            for x in 0..CITY_WIDTH {
+                let offset = map_point - self.projected_tile_units_for_view(x, y);
+                on_map |= offset.x.abs() / TILE_WIDTH_HALF
+                    + offset.y.abs() / (TILE_HEIGHT_HALF * 0.5)
+                    <= 1.0;
+                let distance = offset.length_squared();
+                if best.is_none_or(|(_, _, best_distance)| distance < best_distance) {
+                    best = Some((x, y, distance));
+                }
+            }
+        }
+        best.filter(|_| on_map).map(|(x, y, _)| (x, y))
     }
 
     fn tile_at_screen_with_surface_height(

@@ -940,6 +940,50 @@ fn win95_shift_click_queries_and_ctrl_click_bulldozes_with_any_tool() {
     state.restore_pe_modifier_tool();
     assert_eq!(state.tool, EditTool::Road);
 
+    // Only 0x43f220's normal exit restores sub-mode `[0x4cc950]`; an off-map
+    // Ctrl press leaves Bulldozer sub-tools on Demolish/Clear.
+    let off_map = Vec2::new(-100_000.0, -100_000.0);
+    assert!(state.tile_at_screen(off_map, WINDOW, SCALE).is_none());
+    // Probe between the centers of two neighbouring tiles, where the nearest
+    // center and the containing diamond differ on this anisotropic grid.
+    let (a, b) = (tile_screen(&state, (40, 40)), tile_screen(&state, (41, 40)));
+    let holes = (0..=40)
+        .flat_map(|i| (-8..=8).map(move |j| (i, j)))
+        .map(|(i, j)| a + (b - a) * (i as f32 / 40.0) + Vec2::new(0.0, j as f32))
+        .filter(|&point| state.tile_at_screen(point, WINDOW, SCALE).is_none())
+        .count();
+    assert_eq!(holes, 0, "interior points between tiles stay on the map");
+    let press = |state: &mut ViewerState, point: Vec2, shift: bool, ctrl: bool| {
+        let (mut painting, mut paint_tile) = (false, None);
+        begin_map_pointer_interaction_with_modifiers(
+            state,
+            point,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            shift,
+            ctrl,
+            |_, _| {},
+        );
+        state.restore_pe_modifier_tool();
+        state.tool
+    };
+    for tool in [
+        EditTool::LevelTerrain,
+        EditTool::RaiseTerrain,
+        EditTool::LowerTerrain,
+        EditTool::DeZone,
+    ] {
+        state.tool = tool;
+        assert_eq!(press(&mut state, off_map, true, true), tool, "Shift wins");
+        let on_map = tile_screen(&state, (5, 5));
+        assert_eq!(press(&mut state, on_map, false, true), tool, "{tool:?}");
+        assert_eq!(press(&mut state, off_map, false, true), EditTool::Bulldoze);
+    }
+    state.tool = EditTool::Road;
+    assert_eq!(press(&mut state, off_map, false, true), EditTool::Road);
+
     let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Mac68k);
     assert!(click(&mut state, (30, 30), false, true));
     assert_eq!(state.tool, EditTool::Road);

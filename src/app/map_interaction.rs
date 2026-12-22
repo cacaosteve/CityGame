@@ -195,6 +195,22 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
         }
     }
     state.update_hover_tile(screen, window_size, pixel_scale);
+    // `MK_CONTROL` writes sub-mode `[0x4cc950] = 0` and only the normal exit
+    // restores it; an off-map press leaves the Bulldozer on Demolish/Clear.
+    if state.hover_tile.is_none()
+        && ctrl_down
+        && !shift_down
+        && let Some(restore) = state.pe_modifier_tool_restore.as_mut()
+        && matches!(
+            restore,
+            EditTool::LevelTerrain
+                | EditTool::RaiseTerrain
+                | EditTool::LowerTerrain
+                | EditTool::DeZone
+        )
+    {
+        *restore = EditTool::Bulldoze;
+    }
     *paint_tile = None;
     if state.mode == AppMode::EditNewMap {
         if state.edit_map_sampled_height_tool() {

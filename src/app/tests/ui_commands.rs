@@ -11813,3 +11813,60 @@ fn win95_terrain_generation_requests_the_generator_sound() {
         );
     }
 }
+
+#[test]
+fn win95_budget_bond_book_button_toggles_the_history_list() {
+    use crate::app::{budget_window, dialog_layout::budget_bond_book_rect};
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
+    let book = budget_bond_book_rect(dialog);
+    let issue = budget_window::bond_rect(dialog, true);
+    let auto = budget_window::auto_rect(dialog);
+    // The new button must not overlap its neighbours.
+    for other in [issue, auto] {
+        assert!(book.x + book.w <= other.x || other.x + other.w <= book.x);
+    }
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(book.x + 8.0, book.y + 8.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
+        Some(CityInfoDialogAction::ToggleBondBook)
+    );
+
+    // Drawing with the list on replaces the row area and adds twelve month rows.
+    let mut city = City::new_blank("/tmp/citygame-bond-book-ui.sc2", "BookUi").unwrap();
+    city.set_city_funds(50_000);
+    let state = test_state(city);
+    let entries =
+        budget_window::entries_for_city_for_month(&state.city, state.engine_fidelity, 3, false);
+    let rows = crate::app::budget::win95_bond_book_rows(&state.city, 2);
+    let draw_with = |bond_book| {
+        let (mut solids, mut images) = (Vec::new(), Vec::new());
+        budget_window::draw(
+            dialog,
+            &budget_window::Content {
+                city: "BookUi",
+                date: "April 1900",
+                funds: 50_000,
+                bonds: 0,
+                rating: "AAA",
+                auto_budget: false,
+                can_issue: true,
+                can_repay: false,
+                entries: &entries,
+                font_atlas: None,
+                dark_appearance: false,
+                mac_layout: false,
+                bond_book,
+                bond_book_month: 2,
+            },
+            &mut solids,
+            &mut images,
+            100.0,
+        );
+        solids.len()
+    };
+    assert_ne!(draw_with(None), draw_with(Some(rows)));
+}

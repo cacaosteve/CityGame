@@ -1146,6 +1146,8 @@ struct ViewerState {
     nature_drag: Option<NatureDrag>,
     power_plant_dialog: Option<PowerPlantDialogState>,
     arcology_dialog: Option<ArcologyDialogState>,
+    /// Win95 budget page: the Bond Payments `BOOK` history list is showing.
+    budget_bond_book_open: bool,
     sign_dialog: Option<SignDialogState>,
     win95_new_city_setup: Option<win95_new_city_setup::Setup>,
     military_base_dialog: Option<MilitaryBaseDialogState>,

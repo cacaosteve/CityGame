@@ -17944,3 +17944,39 @@ fn win95_stadium_team_dialog_escape_writes_nothing_and_full_mask_lists_all_sport
     assert_eq!(state.city.pe_w_sports_teams(), 0x1f);
     assert_eq!(state.city.text_overlay_at(24, 24), xtxt);
 }
+
+#[test]
+fn win95_bond_book_rows_follow_the_41b030_arithmetic() {
+    use crate::app::budget::win95_bond_book_rows;
+    let mut city = City::new_blank("/tmp/citygame-bond-book.sc2", "Book").unwrap();
+    let offset = budget_row_misc_offset_for_city(&city, BUDGET_BOND_ROW, 0).unwrap();
+    let mut values = city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+    // Live pair: 3 bonds at 7%; history: January 1 bond at 3%, February 2 at 4%.
+    values[BUDGET_SERVICE_CURRENT_FIELD] = 3;
+    values[BUDGET_SERVICE_FUNDING_FIELD] = 7 * BOND_RATE_SCALE;
+    let (c0, r0) = pe_budget_month_history_fields(0);
+    let (c1, r1) = pe_budget_month_history_fields(1);
+    values[c0] = 1;
+    values[r0] = 3 * BOND_RATE_SCALE;
+    values[c1] = 2;
+    values[r1] = 4 * BOND_RATE_SCALE;
+    city.set_budget_misc_u32_values(offset, &values);
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 0);
+
+    let rows = win95_bond_book_rows(&city, 1);
+    assert_eq!(rows[0].bond_dollars, 10_000);
+    assert_eq!(rows[0].rate_percent, 3);
+    // acc0 = 30000; cost = (30000 + 30000 % 1200) / -1200 = -25; total = 30000 / -1200 = -25.
+    assert_eq!((rows[0].cost, rows[0].total), (-25, -25));
+    assert_eq!(rows[1].bond_dollars, 20_000);
+    assert_eq!(rows[1].rate_percent, 4);
+    // acc1 = 30000 + 80000 = 110000; 110000 % 1200 = 800; cost = (80000 + 800) / -1200 = -67.
+    assert_eq!((rows[1].cost, rows[1].total), (-67, -91));
+    // Months after the current one show the live pair while the year-end flag is clear.
+    assert_eq!(rows[2].bond_dollars, 30_000);
+    assert_eq!(rows[2].rate_percent, 7);
+    // With the December flag set they read their own (empty) history instead.
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+    let rows = win95_bond_book_rows(&city, 1);
+    assert_eq!((rows[2].bond_dollars, rows[2].rate_percent), (0, 0));
+}

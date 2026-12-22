@@ -12,6 +12,10 @@ const LINE: [f32; 4] = [0.65, 0.69, 0.69, 1.0];
 const INCOME: [f32; 4] = [0.015, 0.20, 0.11, 1.0];
 const EXPENSE: [f32; 4] = [0.38, 0.035, 0.025, 1.0];
 
+const BOND_BOOK_MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 const LABELS: [&str; BUDGET_TOTAL_COUNT] = [
     "Residential taxes",
     "Commercial taxes",
@@ -54,6 +58,9 @@ pub(super) struct Content<'a> {
     pub font_atlas: Option<usize>,
     pub dark_appearance: bool,
     pub mac_layout: bool,
+    /// Win95 bonds history list (`0x41b030`) when the BOOK toggle is on.
+    pub bond_book: Option<[Win95BondBookRow; 12]>,
+    pub bond_book_month: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -366,6 +373,10 @@ pub(super) fn win95_group_adjust_rect(
 pub(super) fn auto_rect(page: FloatRect) -> FloatRect {
     area(page, 28.0, 716.0, 210.0, 36.0)
 }
+/// Win95 Bond Payments `BOOK` toggle, left of the "Bonds are $10,000 each" note.
+pub(super) fn bond_book_rect(page: FloatRect) -> FloatRect {
+    area(page, 250.0, 716.0, 150.0, 36.0)
+}
 pub(super) fn bond_rect(page: FloatRect, issue: bool) -> FloatRect {
     area(page, if issue { 586.0 } else { 784.0 }, 716.0, 188.0, 36.0)
 }
@@ -598,69 +609,122 @@ pub(super) fn draw(
         c.text(label, x + 14.0, 116.0, 268.0, 13.0, MUTED, false);
         c.text(&value, x + 14.0, 137.0, 268.0, 28.0, color, false);
     }
-    c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
-    c.text("CATEGORY", 42.0, 199.0, 350.0, 14.0, INK, false);
-    c.text("RATE / FUNDING", 421.0, 199.0, 145.0, 14.0, INK, false);
-    c.text("YEAR TO DATE", 584.0, 199.0, 151.0, 14.0, INK, true);
-    c.text("ANNUAL BUDGET", 766.0, 199.0, 192.0, 14.0, INK, true);
-    let rows = win95_rows(content.entries);
-    for (index, row) in rows.iter().enumerate() {
-        let y = win95_row_y(index);
-        c.rect(
-            28.0,
-            y - 7.0,
-            944.0,
-            38.0,
-            if index % 2 == 0 {
-                WHITE
-            } else {
-                [0.86, 0.88, 0.86, 1.0]
-            },
-        );
-        if index == 1 || index == 3 || index == 6 || index == 7 {
-            c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
+    if let Some(rows) = content.bond_book {
+        // PE bonds dialog list (`0x41b030`): Month / Bond$ / Rate% / Cost$ / Total$.
+        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
+        for (x, label, right) in [
+            (42.0, "MONTH", false),
+            (250.0, "BOND$", true),
+            (420.0, "RATE%", true),
+            (590.0, "COST$", true),
+            (790.0, "TOTAL$", true),
+        ] {
+            c.text(label, x, 199.0, 150.0, 14.0, INK, right);
         }
-        c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
-        if let Some(setting) = row.setting {
-            // PE group handlers gate each underlying rate independently, so
-            // the displayed average cannot determine whether the whole group
-            // has reached either bound.
-            c.adjust_at(y, false, true);
-            c.adjust_at(y, true, true);
-            let value = format!("{setting}%");
-            let width = typeface::width(&value, 19.0 / 7.2);
+        for (index, row) in rows.iter().enumerate() {
+            let y = 234.0 + index as f32 * 33.0;
+            let current = index == content.bond_book_month;
+            c.rect(
+                28.0,
+                y - 7.0,
+                944.0,
+                33.0,
+                if current {
+                    [0.70, 0.84, 0.88, 1.0]
+                } else if index % 2 == 0 {
+                    WHITE
+                } else {
+                    [0.86, 0.88, 0.86, 1.0]
+                },
+            );
+            let month = BOND_BOOK_MONTHS[row.month.min(11)];
+            c.text(month, 42.0, y, 150.0, 19.0, INK, false);
             c.text(
-                &value,
-                452.0 + (86.0 - width) * 0.5,
+                &row.bond_dollars.to_string(),
+                250.0,
                 y,
-                86.0,
-                21.0,
+                150.0,
+                19.0,
                 INK,
-                false,
+                true,
+            );
+            c.text(
+                &format!("{}%", row.rate_percent),
+                420.0,
+                y,
+                150.0,
+                19.0,
+                INK,
+                true,
+            );
+            c.text(&row.cost.to_string(), 590.0, y, 150.0, 19.0, INK, true);
+            c.text(&row.total.to_string(), 790.0, y, 150.0, 19.0, INK, true);
+        }
+    } else {
+        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
+        c.text("CATEGORY", 42.0, 199.0, 350.0, 14.0, INK, false);
+        c.text("RATE / FUNDING", 421.0, 199.0, 145.0, 14.0, INK, false);
+        c.text("YEAR TO DATE", 584.0, 199.0, 151.0, 14.0, INK, true);
+        c.text("ANNUAL BUDGET", 766.0, 199.0, 192.0, 14.0, INK, true);
+        let rows = win95_rows(content.entries);
+        for (index, row) in rows.iter().enumerate() {
+            let y = win95_row_y(index);
+            c.rect(
+                28.0,
+                y - 7.0,
+                944.0,
+                38.0,
+                if index % 2 == 0 {
+                    WHITE
+                } else {
+                    [0.86, 0.88, 0.86, 1.0]
+                },
+            );
+            if index == 1 || index == 3 || index == 6 || index == 7 {
+                c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
+            }
+            c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
+            if let Some(setting) = row.setting {
+                // PE group handlers gate each underlying rate independently, so
+                // the displayed average cannot determine whether the whole group
+                // has reached either bound.
+                c.adjust_at(y, false, true);
+                c.adjust_at(y, true, true);
+                let value = format!("{setting}%");
+                let width = typeface::width(&value, 19.0 / 7.2);
+                c.text(
+                    &value,
+                    452.0 + (86.0 - width) * 0.5,
+                    y,
+                    86.0,
+                    21.0,
+                    INK,
+                    false,
+                );
+            }
+            let ytd = row
+                .year_to_date
+                .map(money)
+                .unwrap_or_else(|| "—".to_owned());
+            c.text(
+                &ytd,
+                584.0,
+                y,
+                151.0,
+                21.0,
+                row.year_to_date.map(cash_color).unwrap_or(MUTED),
+                true,
+            );
+            c.text(
+                &money(row.annual),
+                766.0,
+                y,
+                192.0,
+                21.0,
+                cash_color(row.annual),
+                true,
             );
         }
-        let ytd = row
-            .year_to_date
-            .map(money)
-            .unwrap_or_else(|| "—".to_owned());
-        c.text(
-            &ytd,
-            584.0,
-            y,
-            151.0,
-            21.0,
-            row.year_to_date.map(cash_color).unwrap_or(MUTED),
-            true,
-        );
-        c.text(
-            &money(row.annual),
-            766.0,
-            y,
-            192.0,
-            21.0,
-            cash_color(row.annual),
-            true,
-        );
     }
     c.rect(28.0, 650.0, 944.0, 1.0, LINE);
     c.text("Annual income", 28.0, 668.0, 150.0, 16.0, MUTED, false);
@@ -677,11 +741,21 @@ pub(super) fn draw(
         content.auto_budget,
         true,
     );
+    c.button(
+        bond_book_rect(page),
+        if content.bond_book.is_some() {
+            "Close Bond Book"
+        } else {
+            "Bond Book"
+        },
+        content.bond_book.is_some(),
+        true,
+    );
     c.text(
         "Bonds are $10,000 each",
-        258.0,
+        414.0,
         727.0,
-        310.0,
+        160.0,
         15.0,
         MUTED,
         false,
@@ -1902,6 +1976,8 @@ mod tests {
                 font_atlas: Some(0),
                 dark_appearance: false,
                 mac_layout: false,
+                bond_book: None,
+                bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());
             draw(page, &content, &mut solids, &mut images, 100.0);

@@ -1207,6 +1207,15 @@ impl ViewerState {
                     .and_then(|r| r.atlas_for_sprite(crate::newspaper_font::ATLAS_ID)),
                 dark_appearance: renderer.is_some_and(|r| r.dark_appearance()),
                 mac_layout: !self.engine_fidelity.uses_win95(),
+                bond_book: (self.engine_fidelity.uses_win95() && self.budget_bond_book_open).then(
+                    || {
+                        win95_bond_book_rows(
+                            &self.city,
+                            pe_budget_month_index(self.game_clock.month()),
+                        )
+                    },
+                ),
+                bond_book_month: pe_budget_month_index(self.game_clock.month()),
             },
             solids,
             images,

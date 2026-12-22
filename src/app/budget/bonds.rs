@@ -138,3 +138,55 @@ pub(in crate::app) fn remove_oldest_bond_rate_for_city(city: &mut City) -> bool 
     city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, rates.len() as u32);
     true
 }
+
+/// One row of the Win95 bonds history list (`0x41b030`, format `0x4e6df8`:
+/// `"\t%3s\t%-5ld\t%3.1ld%%\t%-5ld\t%4ld"`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95BondBookRow {
+    /// Zero-based month; the row for the current month is highlighted.
+    pub(in crate::app) month: usize,
+    /// `count * 10000`.
+    pub(in crate::app) bond_dollars: i32,
+    /// `rate / 10000`.
+    pub(in crate::app) rate_percent: i32,
+    /// `(rate*count + acc % 1200) / -1200`.
+    pub(in crate::app) cost: i32,
+    /// `acc / -1200`, with `acc` the running sum of `rate*count`.
+    pub(in crate::app) total: i32,
+}
+
+/// PE `0x41b030`: twelve rows read the bond row's month history (count at
+/// `book+0x1c0+4*m`, rate at `book+0x1f0+4*m`). Months after the current one
+/// read the live pair (`+0x220/+0x224`) while the year-end flag `0x4cad2c`
+/// is clear. 32-bit wrap matches the PE arithmetic.
+pub(in crate::app) fn win95_bond_book_rows(
+    city: &City,
+    current_month: usize,
+) -> [Win95BondBookRow; 12] {
+    let values = budget_row_misc_offset_for_city(city, BUDGET_BOND_ROW, 0)
+        .map(|offset| city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE))
+        .unwrap_or_default();
+    let field = |index: usize| values.get(index).copied().unwrap_or(0) as i32;
+    let year_end = city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+    let mut acc = 0_i32;
+    std::array::from_fn(|month| {
+        let (count, rate) = if !year_end && month > current_month {
+            (
+                field(BUDGET_SERVICE_CURRENT_FIELD),
+                field(BUDGET_SERVICE_FUNDING_FIELD),
+            )
+        } else {
+            let (count_field, rate_field) = pe_budget_month_history_fields(month);
+            (field(count_field), field(rate_field))
+        };
+        let product = rate.wrapping_mul(count);
+        acc = acc.wrapping_add(product);
+        Win95BondBookRow {
+            month,
+            bond_dollars: count.wrapping_mul(10_000),
+            rate_percent: rate / 10_000,
+            cost: product.wrapping_add(acc % 1200) / -1200,
+            total: acc / -1200,
+        }
+    })
+}

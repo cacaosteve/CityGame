@@ -360,6 +360,7 @@ pub(super) enum CityInfoDialogAction {
     AdjustWin95TransitFunding { delta: i32 },
     IssueBond,
     RepayBond,
+    ToggleBondBook,
     SelectRoadBridge(u8),
     SelectRailBridge,
     SelectPowerBridge,

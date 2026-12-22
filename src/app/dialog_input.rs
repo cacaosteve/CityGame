@@ -268,6 +268,20 @@ pub(super) fn apply_city_info_dialog_action(
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
+    // The Win95 bonds list replaces the budget rows, so their controls are hidden.
+    if state.budget_bond_book_open
+        && matches!(
+            action,
+            CityInfoDialogAction::ToggleAutoBudget
+                | CityInfoDialogAction::AdjustBudgetTax { .. }
+                | CityInfoDialogAction::AdjustBudgetFunding { .. }
+                | CityInfoDialogAction::AdjustWin95PropertyTaxes { .. }
+                | CityInfoDialogAction::AdjustWin95EducationFunding { .. }
+                | CityInfoDialogAction::AdjustWin95TransitFunding { .. }
+        )
+    {
+        return;
+    }
     match action {
         CityInfoDialogAction::Close => close_city_info_dialog_from_input(state, window),
         CityInfoDialogAction::OpenHelp => {
@@ -350,6 +364,10 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
                 state.update_window_title(video, window.id());
             }
+        }
+        CityInfoDialogAction::ToggleBondBook => {
+            state.budget_bond_book_open = !state.budget_bond_book_open;
+            state.play_click_sound(sound);
         }
         CityInfoDialogAction::IssueBond => {
             let issued = if state.engine_fidelity.uses_win95() {
@@ -630,6 +648,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 }
             }
             return None;
+        }
+        if point_in_float_rect(screen, budget_bond_book_rect(dialog)) {
+            return Some(CityInfoDialogAction::ToggleBondBook);
         }
         if point_in_float_rect(screen, budget_auto_budget_rect(dialog)) {
             return Some(CityInfoDialogAction::ToggleAutoBudget);

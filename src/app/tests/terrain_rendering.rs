@@ -15752,6 +15752,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         pe_modifier_tool_restore: None,
         map_shortcut_menu: None,
         pe_skip_next_view_click: false,
+        pe_scrollbar_press: None,
         pe_cheat_matcher: Default::default(),
         music_enabled: true,
         no_disasters_enabled: false,

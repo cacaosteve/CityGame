@@ -196,7 +196,7 @@ fn pe_rotate_view_scroll(
 }
 
 /// Convert the host camera to the PE's integer client center and scroll.
-fn pe_view_scroll(
+pub(super) fn pe_view_scroll(
     camera: Vec2,
     zoom: f32,
     pixel_scale: f32,
@@ -218,7 +218,7 @@ fn pe_view_scroll(
 }
 
 /// Inverse of [`pe_view_scroll`].
-fn pe_scroll_camera(
+pub(super) fn pe_scroll_camera(
     center: (i16, i16),
     scroll: (i16, i16),
     zoom: f32,
@@ -292,45 +292,10 @@ impl ViewerState {
         self.camera = pe_scroll_camera(center, scroll, self.zoom, native_zoom, display_scale);
     }
 
-    /// Win95 view `WM_LBUTTONDOWN` `0x4106c0`: the hidden vertical scrollbar's
-    /// strip (`SM_CXVSCROLL` wide, above the `SM_CYHSCROLL` band) still takes
-    /// presses. Its arrow and thumb rects from `0x411000` are empty, so a
-    /// press below the fixed thumb top `(100 + SM_CYVTHUMB) / 2` is
-    /// `SB_PAGEDOWN`, otherwise `SB_PAGEUP`; `0x411560` scrolls by
-    /// `∓2 * (client height / 2)`. The corner box `+0xe8` (strip x, bottom
-    /// band y) swallows the press; the rest of the bottom band has no
-    /// handler and falls through to the tool. Returns whether it took the press.
-    pub(super) fn pe_scrollbar_strip_page(
-        &mut self,
-        screen: Vec2,
-        window_size: (u32, u32),
-        pixel_scale: f32,
-    ) -> bool {
-        const SCROLLBAR: f32 = 16.0;
-        const THUMB_TOP: f32 = (100.0 + SCROLLBAR) / 2.0;
-        let display_scale = pixel_scale.max(1.0);
-        let client = Vec2::new(window_size.0 as f32, window_size.1 as f32) / display_scale;
-        let point = screen / display_scale;
-        if point.x < client.x - SCROLLBAR
-            || point.x >= client.x
-            || point.y < 0.0
-            || point.y >= client.y
-        {
-            return false;
-        }
-        if point.y >= client.y - SCROLLBAR {
-            // Size-box corner `+0xe8`: `0x4106c0` returns before the tool.
-            return true;
-        }
-        let page = (client.y as i16 / 2) * 2;
-        let delta = if point.y > THUMB_TOP { -page } else { page };
-        self.native_scroll_view_by((0, delta), window_size, pixel_scale);
-        true
-    }
-
     /// Win95 view `WM_SETCURSOR` `0x4104c0`: the tool cursor `[0x4c71ec]`
-    /// over the view, but slot 0 (arrow) in the size-box corner `+0xe8` and
-    /// for any other window (`host_ui`: CityGame's menubar, panels, palette).
+    /// over the view; slot 0 (arrow) in the size box `+0xe8` and for any other
+    /// window: the scrollbar children and CityGame's menubar, panels and
+    /// palette (`host_ui`).
     pub(super) fn cursor_kind_at(
         &self,
         panning: bool,
@@ -339,18 +304,13 @@ impl ViewerState {
         pixel_scale: f32,
         host_ui: bool,
     ) -> GameCursor {
-        if self.engine_fidelity.uses_win95() && !panning {
-            const SCROLLBAR: f32 = 16.0;
-            let display_scale = pixel_scale.max(1.0);
-            let client = Vec2::new(window_size.0 as f32, window_size.1 as f32) / display_scale;
-            let point = screen / display_scale;
-            let size_box = point.x >= client.x - SCROLLBAR
-                && point.x < client.x
-                && point.y >= client.y - SCROLLBAR
-                && point.y < client.y;
-            if host_ui || size_box {
-                return GameCursor::Arrow;
-            }
+        if self.engine_fidelity.uses_win95()
+            && !panning
+            && (host_ui
+                || self.pe_scrollbar_press_active()
+                || self.pe_point_over_scrollbars(screen, window_size, pixel_scale))
+        {
+            return GameCursor::Arrow;
         }
         self.cursor_kind(panning)
     }
@@ -929,7 +889,7 @@ impl ViewerState {
 
 /// Convert the Win95 MISC view selector (`obj+0x140`) to CityGame's logical zoom.
 /// The PE's 4/8/16-pixel tile projection corresponds to CityGame zoom 0.25/0.5/1.
-fn pe_saved_view_zoom(mode: u32) -> Option<f32> {
+pub(super) fn pe_saved_view_zoom(mode: u32) -> Option<f32> {
     match mode {
         0..=2 => Some(2.0_f32.powi(mode as i32 - 2)),
         _ => None,
@@ -937,7 +897,7 @@ fn pe_saved_view_zoom(mode: u32) -> Option<f32> {
 }
 
 /// Pick the nearest of the three Win95 saved-view zoom levels for CityGame's continuous zoom.
-fn pe_saved_view_mode(zoom: f32) -> u32 {
+pub(super) fn pe_saved_view_mode(zoom: f32) -> u32 {
     (zoom.max(MIN_ZOOM).log2() + 2.0).round().clamp(0.0, 2.0) as u32
 }
 

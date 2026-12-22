@@ -1848,6 +1848,11 @@ fn handle_mouse_event(
                 return Ok(());
             }
             state.end_status_panel_drag();
+            if state.end_pe_scrollbar_press(renderer.size(), pixel_scale(window, renderer.size())) {
+                input.painting = false;
+                input.dragging = false;
+                return Ok(());
+            }
             if input.docked_palette.is_dragging() {
                 input.docked_palette.end_drag();
                 input.dragging = false;

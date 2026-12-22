@@ -192,6 +192,7 @@ mod runtime;
 mod scenario;
 mod scenario_lifecycle;
 mod session;
+mod pe_scrollbars;
 mod shortcut_menu;
 mod special_building_growth;
 mod special_zone_growth;
@@ -1012,6 +1013,7 @@ struct ViewerState {
     /// Win95 view `[+0x10c]`: set once the shortcut menu closes, cleared by
     /// Center Map `0x412960` or by the next view press, which it swallows.
     pe_skip_next_view_click: bool,
+    pe_scrollbar_press: Option<pe_scrollbars::PeScrollbarPress>,
     pe_cheat_matcher: pe_cheats::PeCheatMatcher,
     music_enabled: bool,
     no_disasters_enabled: bool,

@@ -1247,60 +1247,165 @@ fn win95_centering_clamps_the_scroll_like_0x411770() {
 }
 
 #[test]
-fn win95_hidden_vertical_scrollbar_strip_pages_like_0x4106c0() {
-    use crate::app::map_interaction::begin_win95_scrollbar_strip_page;
-    let setup = |mode, fidelity| {
-        let mut state = fixture(EditTool::Road, mode, fidelity);
+fn win95_scrollbar_thumbs_round_trip_like_0x4119f0_and_0x4118d0() {
+    use crate::app::pe_scrollbars::geometry::{
+        scroll_for_thumbs_for_test, thumb_positions_for_test,
+    };
+    let center = (512, 384);
+    for mode in 0..3 {
+        // A centred scroll (`scroll.y - center.y = -bias`) shows both thumbs at 50.
+        let centred = scroll_for_thumbs_for_test(mode, center, Some(50), Some(50)).unwrap();
+        assert_eq!(
+            thumb_positions_for_test(mode, center, centred),
+            Some((50, 50))
+        );
+        for pos in [0_u16, 1, 25, 49, 51, 99, 100] {
+            let scroll = scroll_for_thumbs_for_test(mode, center, Some(pos), Some(pos)).unwrap();
+            assert_eq!(
+                thumb_positions_for_test(mode, center, scroll),
+                Some((pos, pos)),
+                "mode {mode} pos {pos}"
+            );
+        }
+    }
+    // Mode 0: thumb 0 is the -500 / -470 scroll limit, thumb 100 the opposite.
+    assert_eq!(
+        scroll_for_thumbs_for_test(0, (0, 0), Some(0), Some(0)),
+        Some((500, 30))
+    );
+    assert_eq!(
+        scroll_for_thumbs_for_test(0, (0, 0), Some(100), Some(100)),
+        Some((-500, -470))
+    );
+}
+
+#[test]
+fn win95_scrollbar_arrows_pages_and_size_box_scroll_like_0x411560() {
+    use crate::app::map_interaction::begin_win95_view_press;
+    use crate::app::pe_scrollbars::geometry::BAR_FOR_TEST as BAR;
+    use crate::menubar::MenubarUi;
+    let (w, h) = (WINDOW.0 as f32, WINDOW.1 as f32);
+    let top = MenubarUi::occupied_top(SCALE);
+    let setup = |mode| {
+        let mut state = fixture(EditTool::Road, mode, EngineFidelity::Win95);
         state.zoom = 1.0;
         state.center_tile_at_viewport(64, 64, WINDOW, SCALE);
         state
     };
-    let right = WINDOW.0 as f32 - 8.0;
+    let line_v = (h as i16 / 2) >> 1;
+    let line_h = (w as i16 / 2) >> 1;
     for mode in [AppMode::CityView, AppMode::EditNewMap] {
-        for (y, delta) in [(400.0, -768_i16), (58.0, 768)] {
-            let mut state = setup(mode, EngineFidelity::Win95);
-            let mut expected = setup(mode, EngineFidelity::Win95);
-            expected.native_scroll_view_by((0, delta), WINDOW, SCALE);
-            assert!(begin_win95_scrollbar_strip_page(
-                &mut state,
-                Vec2::new(right, y),
-                WINDOW,
-                SCALE
-            ));
-            assert_ne!(state.camera, setup(mode, EngineFidelity::Win95).camera);
-            assert_eq!(state.camera, expected.camera, "{mode:?} y={y}");
-        }
-        // The size-box corner `+0xe8` swallows the press without scrolling;
-        // the hidden horizontal band and the rest of the view reach the tool.
-        let mut state = setup(mode, EngineFidelity::Win95);
-        let before = state.camera;
-        assert!(begin_win95_scrollbar_strip_page(
-            &mut state,
-            Vec2::new(right, WINDOW.1 as f32 - 8.0),
-            WINDOW,
-            SCALE
-        ));
-        for point in [
-            Vec2::new(WINDOW.0 as f32 - 17.0, WINDOW.1 as f32 - 8.0),
-            Vec2::new(WINDOW.0 as f32 - 17.0, 400.0),
+        for (point, delta) in [
+            (Vec2::new(w - 8.0, top + 8.0), (0, line_v)),
+            (Vec2::new(w - 8.0, h - BAR - 8.0), (0, -line_v)),
+            (Vec2::new(8.0, h - 8.0), (line_h, 0)),
+            (Vec2::new(w - BAR - 8.0, h - 8.0), (-line_h, 0)),
+            // Track below / right of the centred thumb pages forward.
+            (
+                Vec2::new(w - 8.0, h - BAR * 2.0 - 4.0),
+                (0, -(h as i16 / 2) * 2),
+            ),
+            (Vec2::new(BAR + 4.0, h - 8.0), ((w as i16 / 2) * 2, 0)),
         ] {
-            assert!(!begin_win95_scrollbar_strip_page(
-                &mut state, point, WINDOW, SCALE
-            ));
+            let mut state = setup(mode);
+            let mut expected = setup(mode);
+            expected.native_scroll_view_by(delta, WINDOW, SCALE);
+            assert!(begin_win95_view_press(&mut state, point, WINDOW, SCALE));
+            assert_eq!(state.camera, expected.camera, "{mode:?} {point:?}");
+            assert!(state.end_pe_scrollbar_press(WINDOW, SCALE));
         }
-        assert_eq!(state.camera, before);
-        let mut mac = setup(mode, EngineFidelity::Mac68k);
-        assert!(!begin_win95_scrollbar_strip_page(
-            &mut mac,
-            Vec2::new(right, 400.0),
+        // The size box takes the press; the view proper reaches the tool.
+        let mut state = setup(mode);
+        let before = state.camera;
+        assert!(begin_win95_view_press(
+            &mut state,
+            Vec2::new(w - 8.0, h - 8.0),
             WINDOW,
             SCALE
         ));
+        assert!(!begin_win95_view_press(
+            &mut state,
+            Vec2::new(w - BAR - 1.0, 400.0),
+            WINDOW,
+            SCALE
+        ));
+        assert_eq!(state.camera, before);
     }
+    let mut mac = setup(AppMode::CityView);
+    mac.engine_fidelity = EngineFidelity::Mac68k;
+    assert!(!begin_win95_view_press(
+        &mut mac,
+        Vec2::new(w - 8.0, top + 8.0),
+        WINDOW,
+        SCALE
+    ));
 }
 
 #[test]
-fn win95_view_cursor_is_arrow_in_size_box_and_over_host_ui_like_0x4104c0() {
+fn win95_scrollbar_repeats_held_arrows_and_drops_dragged_thumb() {
+    use crate::app::map_interaction::begin_win95_view_press;
+    use crate::app::pe_scrollbars::geometry::BAR_FOR_TEST as BAR;
+    use crate::menubar::MenubarUi;
+    use std::time::Duration;
+    let (w, h) = (WINDOW.0 as f32, WINDOW.1 as f32);
+    let top = MenubarUi::occupied_top(SCALE);
+    let setup = || {
+        let mut state = fixture(EditTool::Road, AppMode::CityView, EngineFidelity::Win95);
+        state.zoom = 1.0;
+        state.center_tile_at_viewport(64, 64, WINDOW, SCALE);
+        state
+    };
+    let line_v = (h as i16 / 2) >> 1;
+
+    // Held up arrow: one line on press, the next after 200 ms, then every 50 ms.
+    let arrow = Vec2::new(w - 8.0, top + 8.0);
+    let mut state = setup();
+    let mut expected = setup();
+    assert!(begin_win95_view_press(&mut state, arrow, WINDOW, SCALE));
+    expected.native_scroll_view_by((0, line_v), WINDOW, SCALE);
+    assert!(!state.tick_pe_scrollbar_press(arrow, Duration::from_millis(199), WINDOW, SCALE));
+    assert_eq!(state.camera, expected.camera);
+    assert!(state.tick_pe_scrollbar_press(arrow, Duration::from_millis(1), WINDOW, SCALE));
+    expected.native_scroll_view_by((0, line_v), WINDOW, SCALE);
+    assert_eq!(state.camera, expected.camera);
+    state.tick_pe_scrollbar_press(arrow, Duration::from_millis(100), WINDOW, SCALE);
+    expected.native_scroll_view_by((0, line_v), WINDOW, SCALE);
+    expected.native_scroll_view_by((0, line_v), WINDOW, SCALE);
+    assert_eq!(state.camera, expected.camera);
+    // Off the arrow, the repeat pauses.
+    let before = state.camera;
+    state.tick_pe_scrollbar_press(
+        Vec2::new(300.0, 300.0),
+        Duration::from_millis(500),
+        WINDOW,
+        SCALE,
+    );
+    assert_eq!(state.camera, before);
+    assert!(state.end_pe_scrollbar_press(WINDOW, SCALE));
+
+    // Thumb drag: tracking does not scroll; the drop applies `0x4118d0`.
+    let mut state = setup();
+    let (hpos, vpos) = state.pe_thumb_positions(WINDOW, SCALE).unwrap();
+    let track_start = top + BAR;
+    let room = (h - BAR - BAR) - track_start - BAR;
+    let thumb = track_start + (room * f32::from(vpos) / 100.0).trunc();
+    let grab = Vec2::new(w - 8.0, thumb + 4.0);
+    let before = state.camera;
+    assert!(begin_win95_view_press(&mut state, grab, WINDOW, SCALE));
+    assert_eq!(state.camera, before);
+    state.tick_pe_scrollbar_press(
+        Vec2::new(w - 8.0, h),
+        Duration::from_millis(16),
+        WINDOW,
+        SCALE,
+    );
+    assert_eq!(state.camera, before, "SB_THUMBTRACK is ignored");
+    assert!(state.end_pe_scrollbar_press(WINDOW, SCALE));
+    assert_eq!(state.pe_thumb_positions(WINDOW, SCALE), Some((hpos, 100)));
+}
+
+#[test]
+fn win95_view_cursor_is_arrow_over_scrollbars_and_host_ui_like_0x4104c0() {
     use crate::app::cursors::GameCursor;
     let corner = Vec2::new(WINDOW.0 as f32 - 8.0, WINDOW.1 as f32 - 8.0);
     let view = Vec2::new(300.0, 300.0);
@@ -1319,11 +1424,11 @@ fn win95_view_cursor_is_arrow_in_size_box_and_over_host_ui_like_0x4104c0() {
         state.cursor_kind_at(false, view, WINDOW, SCALE, true),
         GameCursor::Arrow
     );
-    // The hidden vertical strip keeps the tool cursor; panning keeps Pan.
+    // The scrollbar children get the arrow too; panning keeps Pan.
     let strip = Vec2::new(WINDOW.0 as f32 - 8.0, 300.0);
     assert_eq!(
         state.cursor_kind_at(false, strip, WINDOW, SCALE, false),
-        tool
+        GameCursor::Arrow
     );
     assert_eq!(
         state.cursor_kind_at(true, corner, WINDOW, SCALE, true),
@@ -1338,7 +1443,7 @@ fn win95_view_cursor_is_arrow_in_size_box_and_over_host_ui_like_0x4104c0() {
 
 #[test]
 fn win95_shortcut_menu_arms_one_skipped_view_press_like_0x412884() {
-    use crate::app::map_interaction::begin_win95_scrollbar_strip_page;
+    use crate::app::map_interaction::begin_win95_view_press;
     use crate::app::shortcut_menu::MapShortcutItem;
     let target = |state: &ViewerState| tile_screen(state, (40, 40));
     let item_point = |state: &ViewerState, item| {
@@ -1360,30 +1465,20 @@ fn win95_shortcut_menu_arms_one_skipped_view_press_like_0x412884() {
     let query = item_point(&state, MapShortcutItem::QueryTile);
     state.click_map_shortcut_menu(query, WINDOW, SCALE);
     state.close_city_info_dialog();
-    assert!(begin_win95_scrollbar_strip_page(
-        &mut state, inner, WINDOW, SCALE
-    ));
-    assert!(!begin_win95_scrollbar_strip_page(
-        &mut state, inner, WINDOW, SCALE
-    ));
+    assert!(begin_win95_view_press(&mut state, inner, WINDOW, SCALE));
+    assert!(!begin_win95_view_press(&mut state, inner, WINDOW, SCALE));
 
     // Escape / outside dismissal arms it too.
     assert!(state.open_map_shortcut_menu(point, WINDOW, SCALE));
     assert!(state.close_map_shortcut_menu());
-    assert!(begin_win95_scrollbar_strip_page(
-        &mut state, inner, WINDOW, SCALE
-    ));
-    assert!(!begin_win95_scrollbar_strip_page(
-        &mut state, inner, WINDOW, SCALE
-    ));
+    assert!(begin_win95_view_press(&mut state, inner, WINDOW, SCALE));
+    assert!(!begin_win95_view_press(&mut state, inner, WINDOW, SCALE));
 
     // Center Map `0x412960` clears it.
     assert!(state.open_map_shortcut_menu(point, WINDOW, SCALE));
     let center = item_point(&state, MapShortcutItem::CenterMap);
     state.click_map_shortcut_menu(center, WINDOW, SCALE);
-    assert!(!begin_win95_scrollbar_strip_page(
-        &mut state, inner, WINDOW, SCALE
-    ));
+    assert!(!begin_win95_view_press(&mut state, inner, WINDOW, SCALE));
 }
 
 #[test]

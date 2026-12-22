@@ -555,6 +555,14 @@ pub fn run() -> Result<()> {
                 last_frame = frame_start;
                 e
             };
+            if state.pe_scrollbar_press_active() {
+                let ps = pixel_scale(&window, renderer.size());
+                if window.has_input_focus() && event_pump.mouse_state().left() {
+                    state.tick_pe_scrollbar_press(input.mouse_pos, elapsed, renderer.size(), ps);
+                } else {
+                    state.end_pe_scrollbar_press(renderer.size(), ps);
+                }
+            }
             if !input.blocking_file_dialog() && state.traffic.speed() != GameSpeed::Paused {
                 state.advance_ambient_animation(elapsed.as_secs_f32());
             }

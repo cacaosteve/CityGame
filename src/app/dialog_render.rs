@@ -323,8 +323,8 @@ impl ViewerState {
         ui::push_pixel_text(
             solids,
             title,
-            dialog_rect.x + (dialog_rect.w - ui::pixel_text_width(title, text_scale)) * 0.5,
-            dialog_rect.y + 16.0 * layout_scale,
+            dialog_rect.x + 10.0 * layout_scale,
+            dialog_rect.y + 10.0 * layout_scale,
             text_scale,
             [0.0, 0.0, 0.0, 1.0],
             depth + 0.4,
@@ -462,8 +462,8 @@ impl ViewerState {
         ui::push_pixel_text(
             solids,
             title,
-            dialog_rect.x + (dialog_rect.w - ui::pixel_text_width(title, text_scale)) * 0.5,
-            dialog_rect.y + 16.0 * layout_scale,
+            dialog_rect.x + 10.0 * layout_scale,
+            dialog_rect.y + 391.0 * layout_scale,
             text_scale,
             [0.0, 0.0, 0.0, 1.0],
             depth + 0.4,
@@ -509,7 +509,7 @@ impl ViewerState {
                     renderer.sprite_frame_rect(resolved_atlas, resolved_id)
             {
                 let scale = ((card.w - 24.0 * layout_scale) / src_w as f32)
-                    .min((card.h - 58.0 * layout_scale) / src_h as f32)
+                    .min((card.h - 100.0 * layout_scale) / src_h as f32)
                     .min(1.25 * layout_scale);
                 let w = src_w as f32 * scale;
                 let h = src_h as f32 * scale;
@@ -542,8 +542,8 @@ impl ViewerState {
             ui::push_pixel_text(
                 solids,
                 &capacity,
-                card.x + 16.0 * layout_scale,
-                card.y + card.h - 38.0 * layout_scale,
+                card.x + (card.w - ui::pixel_text_width(&capacity, text_scale)) * 0.5,
+                card.y + card.h - 72.0 * layout_scale,
                 text_scale,
                 text_color,
                 depth + 0.4,
@@ -551,8 +551,8 @@ impl ViewerState {
             ui::push_pixel_text(
                 solids,
                 &cost,
-                card.x + card.w - ui::pixel_text_width(&cost, text_scale) - 16.0 * layout_scale,
-                card.y + card.h - 38.0 * layout_scale,
+                card.x + (card.w - ui::pixel_text_width(&cost, text_scale)) * 0.5,
+                card.y + card.h - 46.0 * layout_scale,
                 text_scale,
                 text_color,
                 depth + 0.4,

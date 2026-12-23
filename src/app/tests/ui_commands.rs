@@ -6073,11 +6073,20 @@ fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
         None
     );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(dialog.x + 12.0, dialog.y + 52.0), window_size),
+        arcology_dialog_hit_test(
+            Vec2::new(
+                dialog.x + dialog.w * (75.0 / 300.0),
+                dialog.y + dialog.h * 0.5
+            ),
+            window_size
+        ),
         None
     );
     assert!(point_in_arcology_dialog(
-        Vec2::new(dialog.x + 12.0, dialog.y + 52.0),
+        Vec2::new(
+            dialog.x + dialog.w * (75.0 / 300.0),
+            dialog.y + dialog.h * 0.5
+        ),
         window_size
     ));
     assert!(!point_in_arcology_dialog(
@@ -12073,4 +12082,39 @@ fn win95_education_and_transit_lists_have_per_row_funding_editors() {
             .collect::<Vec<_>>(),
         vec![40, 40, 40, 41, 40, 40]
     );
+}
+
+#[test]
+fn win95_power_plant_and_arcology_pickers_follow_templates_113_and_151() {
+    // DIALOG 113: 200 x 245 DU, 3 x 3 cards of 59 x 54, INFO above each card.
+    let power = power_plant_dialog_rect((1920, 1200));
+    let du = power.w / 200.0;
+    assert!((power.h / du - 245.0).abs() < 0.5);
+    let card = power_plant_card_rect(power, 4);
+    assert!(((card.x - power.x) / du - 69.0).abs() < 0.01);
+    assert!(((card.y - power.y) / du - 111.0).abs() < 0.01);
+    assert!((card.w / du - 59.0).abs() < 0.01 && (card.h / du - 54.0).abs() < 0.01);
+    let info = power_plant_info_rect(power, 8);
+    assert!(((info.x - power.x) / du - 149.0).abs() < 0.01);
+    assert!(((info.y - power.y) / du - 172.0).abs() < 0.01);
+    let cancel = power_plant_cancel_rect(power);
+    assert!(
+        ((cancel.x - power.x) / du - 166.0).abs() < 0.01 && (cancel.w / du - 31.0).abs() < 0.01
+    );
+
+    // DIALOG 151: 300 x 143 DU, four 72 x 109 cards in a row, Cancel at the bottom.
+    let arcology = arcology_dialog_rect((1920, 1200));
+    let du = arcology.w / 300.0;
+    assert!((arcology.h / du - 143.0).abs() < 0.5);
+    for index in 0..4 {
+        let card = arcology_card_rect(arcology, index);
+        assert!(((card.x - arcology.x) / du - (2.0 + 75.0 * index as f32)).abs() < 0.01);
+        assert!(((card.y - arcology.y) / du - 15.0).abs() < 0.01);
+        assert!((card.w / du - 72.0).abs() < 0.01 && (card.h / du - 109.0).abs() < 0.01);
+        let info = arcology_info_rect(arcology, index);
+        assert!(((info.x - arcology.x) / du - (23.0 + 75.0 * index as f32)).abs() < 0.01);
+        assert!(info.y + info.h <= card.y + 0.01);
+    }
+    let cancel = arcology_cancel_rect(arcology);
+    assert!(((cancel.y - arcology.y) / du - 127.0).abs() < 0.01);
 }

@@ -639,33 +639,33 @@ pub(super) fn population_panel_transit_rows(
     ]
 }
 
-pub(super) const POWER_PLANT_DIALOG_W: f32 = 682.0;
+pub(super) const POWER_PLANT_DIALOG_W: f32 = 680.0;
 
-pub(super) const POWER_PLANT_DIALOG_H: f32 = 602.0;
+pub(super) const POWER_PLANT_DIALOG_H: f32 = 833.0;
 
-pub(super) const POWER_PLANT_CARD_W: f32 = 208.0;
+pub(super) const POWER_PLANT_CARD_W: f32 = 200.6;
 
-pub(super) const POWER_PLANT_CARD_H: f32 = 142.0;
+pub(super) const POWER_PLANT_CARD_H: f32 = 183.6;
 
-pub(super) const POWER_PLANT_INFO_W: f32 = 72.0;
+pub(super) const POWER_PLANT_INFO_W: f32 = 88.4;
 
-pub(super) const POWER_PLANT_INFO_H: f32 = 26.0;
+pub(super) const POWER_PLANT_INFO_H: f32 = 47.6;
 
 pub(super) const POWER_PLANT_UI_SCALE: f32 = 3.0;
 
-pub(super) const ARCOLOGY_DIALOG_W: f32 = 620.0;
+pub(super) const ARCOLOGY_DIALOG_W: f32 = 900.0;
 
-pub(super) const ARCOLOGY_DIALOG_H: f32 = 472.0;
+pub(super) const ARCOLOGY_DIALOG_H: f32 = 429.0;
 
-pub(super) const ARCOLOGY_CARD_W: f32 = 268.0;
+pub(super) const ARCOLOGY_CARD_W: f32 = 216.0;
 
-pub(super) const ARCOLOGY_CARD_H: f32 = 148.0;
+pub(super) const ARCOLOGY_CARD_H: f32 = 327.0;
 
-pub(super) const ARCOLOGY_INFO_W: f32 = 72.0;
+pub(super) const ARCOLOGY_INFO_W: f32 = 78.0;
 
-pub(super) const ARCOLOGY_INFO_H: f32 = 26.0;
+pub(super) const ARCOLOGY_INFO_H: f32 = 42.0;
 
-pub(super) const ARCOLOGY_UI_SCALE: f32 = 3.0;
+pub(super) const ARCOLOGY_UI_SCALE: f32 = 2.2;
 
 pub(super) const CITY_INFO_DIALOG_W: f32 = 720.0;
 

@@ -455,44 +455,51 @@ pub(super) fn power_plant_dialog_scale(dialog: FloatRect) -> f32 {
     dialog.w / POWER_PLANT_DIALOG_W
 }
 
+/// Win95 DIALOG 113 (`Select Power Plant`, 200 x 245 DU): nine 59 x 54 owner-draw
+/// cards in a 3 x 3 grid with an INFO button above each and Cancel at the top
+/// right. One DU is 3.4 base pixels here.
+const POWER_PLANT_DU: f32 = 3.4;
+const POWER_PLANT_COLUMNS_DU: [f32; 3] = [3.0, 69.0, 134.0];
+const POWER_PLANT_CARD_ROWS_DU: [f32; 3] = [34.0, 111.0, 188.0];
+const POWER_PLANT_INFO_COLUMNS_DU: [f32; 3] = [19.0, 85.0, 149.0];
+const POWER_PLANT_INFO_ROWS_DU: [f32; 3] = [18.0, 95.0, 172.0];
+
 pub(super) fn power_plant_cancel_rect(dialog: FloatRect) -> FloatRect {
-    let s = power_plant_dialog_scale(dialog);
+    let u = power_plant_dialog_scale(dialog) * POWER_PLANT_DU;
     FloatRect {
-        x: dialog.x + dialog.w - 132.0 * s,
-        y: dialog.y + 10.0 * s,
-        w: 104.0 * s,
-        h: 32.0 * s,
+        x: dialog.x + 166.0 * u,
+        y: dialog.y + 1.0 * u,
+        w: 31.0 * u,
+        h: 12.0 * u,
     }
 }
 
 pub(super) fn power_plant_card_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let s = power_plant_dialog_scale(dialog);
-    let col = index % 3;
-    let row = index / 3;
+    let u = power_plant_dialog_scale(dialog) * POWER_PLANT_DU;
     FloatRect {
-        x: dialog.x + 24.0 * s + col as f32 * 216.0 * s,
-        y: dialog.y + 76.0 * s + row as f32 * 166.0 * s,
-        w: POWER_PLANT_CARD_W * s,
-        h: POWER_PLANT_CARD_H * s,
+        x: dialog.x + POWER_PLANT_COLUMNS_DU[index % 3] * u,
+        y: dialog.y + POWER_PLANT_CARD_ROWS_DU[(index / 3).min(2)] * u,
+        w: 59.0 * u,
+        h: 54.0 * u,
     }
 }
 
 pub(super) fn power_plant_info_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let card = power_plant_card_rect(dialog, index);
-    let s = power_plant_dialog_scale(dialog);
+    let u = power_plant_dialog_scale(dialog) * POWER_PLANT_DU;
     FloatRect {
-        x: card.x + (card.w - POWER_PLANT_INFO_W * s) * 0.5,
-        y: card.y - 32.0 * s,
-        w: POWER_PLANT_INFO_W * s,
-        h: POWER_PLANT_INFO_H * s,
+        x: dialog.x + POWER_PLANT_INFO_COLUMNS_DU[index % 3] * u,
+        y: dialog.y + POWER_PLANT_INFO_ROWS_DU[(index / 3).min(2)] * u,
+        w: 26.0 * u,
+        h: 14.0 * u,
     }
 }
 
+/// Info text (WinHelp in the original) is shown centered over the dialog.
 pub(super) fn power_plant_info_panel_rect(dialog: FloatRect) -> FloatRect {
     let s = power_plant_dialog_scale(dialog);
     FloatRect {
         x: dialog.x + 68.0 * s,
-        y: dialog.y + 232.0 * s,
+        y: dialog.y + (dialog.h - 132.0 * s) * 0.5,
         w: dialog.w - 136.0 * s,
         h: 132.0 * s,
     }
@@ -506,36 +513,38 @@ pub(super) fn arcology_dialog_scale(dialog: FloatRect) -> f32 {
     dialog.w / ARCOLOGY_DIALOG_W
 }
 
+/// Win95 DIALOG 151 (`Select Arcology`, 300 x 143 DU): four 72 x 109 cards in a
+/// row, INFO (26 x 14) at the top of each, Cancel at the bottom. One DU is 3 base
+/// pixels.
+const ARCOLOGY_DU: f32 = 3.0;
+
 pub(super) fn arcology_cancel_rect(dialog: FloatRect) -> FloatRect {
-    let s = arcology_dialog_scale(dialog);
+    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
     FloatRect {
-        x: dialog.x + dialog.w - 132.0 * s,
-        y: dialog.y + 10.0 * s,
-        w: 104.0 * s,
-        h: 32.0 * s,
+        x: dialog.x + 128.0 * u,
+        y: dialog.y + 127.0 * u,
+        w: 50.0 * u,
+        h: 14.0 * u,
     }
 }
 
 pub(super) fn arcology_card_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let s = arcology_dialog_scale(dialog);
-    let col = index % 2;
-    let row = index / 2;
+    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
     FloatRect {
-        x: dialog.x + 28.0 * s + col as f32 * 296.0 * s,
-        y: dialog.y + 86.0 * s + row as f32 * 184.0 * s,
-        w: ARCOLOGY_CARD_W.min((ARCOLOGY_DIALOG_W - 84.0) * 0.5) * s,
-        h: ARCOLOGY_CARD_H * s,
+        x: dialog.x + (2.0 + 75.0 * (index % 4) as f32) * u,
+        y: dialog.y + 15.0 * u,
+        w: 72.0 * u,
+        h: 109.0 * u,
     }
 }
 
 pub(super) fn arcology_info_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let card = arcology_card_rect(dialog, index);
-    let s = arcology_dialog_scale(dialog);
+    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
     FloatRect {
-        x: card.x + (card.w - ARCOLOGY_INFO_W * s) * 0.5,
-        y: card.y - 34.0 * s,
-        w: ARCOLOGY_INFO_W * s,
-        h: ARCOLOGY_INFO_H * s,
+        x: dialog.x + (23.0 + 75.0 * (index % 4) as f32) * u,
+        y: dialog.y,
+        w: 26.0 * u,
+        h: 14.0 * u,
     }
 }
 
@@ -543,7 +552,7 @@ pub(super) fn arcology_info_panel_rect(dialog: FloatRect) -> FloatRect {
     let s = arcology_dialog_scale(dialog);
     FloatRect {
         x: dialog.x + 52.0 * s,
-        y: dialog.y + 158.0 * s,
+        y: dialog.y + (dialog.h - 154.0 * s) * 0.5,
         w: dialog.w - 104.0 * s,
         h: 154.0 * s,
     }

@@ -159,6 +159,18 @@ pub(super) fn entries_for_city(
     entries_for_city_for_month(city, fidelity, 1, false)
 }
 
+/// Year-end flag tested by the budget panels (Mac A5-`0x1b52`, Win95 `0x4cad2c`):
+/// set by the December publication and cleared by the January settlement.
+pub(super) fn budget_year_end_flag_set(city: &City, fidelity: EngineFidelity) -> bool {
+    if fidelity.uses_win95() && city.kind != CityFileKind::MacCity {
+        city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0
+    } else {
+        city.mac_state_misc_u32_at(MISC_YEAR_END_OFFSET)
+            .unwrap_or(0) as u8
+            != 0
+    }
+}
+
 pub(super) fn entries_for_city_for_month(
     city: &City,
     fidelity: EngineFidelity,
@@ -2185,6 +2197,44 @@ mod tests {
         let annual_review = entries_for_city_for_month(&city, EngineFidelity::Mac68k, 1, true);
         assert_eq!(
             annual_review[0].mac_estimate_pre_month_division,
+            Some(60_000 / 75)
+        );
+    }
+
+    #[test]
+    fn budget_panels_take_the_year_end_branch_from_the_december_flag() {
+        let mut city =
+            City::new_blank("/tmp/year-end-flag.SC2", "Year end flag").expect("blank city");
+        let offset = budget_row_misc_offset_for_city(&city, 0, 0).expect("tax row");
+        let mut values = vec![0; BUDGET_SERVICE_MISC_STRIDE];
+        values[0] = 1_000;
+        values[1] = 5;
+        values[2] = 10_000;
+        city.set_budget_misc_u32_values(offset, &values);
+
+        assert!(!budget_year_end_flag_set(&city, EngineFidelity::Mac68k));
+        assert!(!budget_year_end_flag_set(&city, EngineFidelity::Win95));
+        let open = |city: &City, fidelity| {
+            entries_for_city_for_month(city, fidelity, 12, budget_year_end_flag_set(city, fidelity))
+        };
+        let before = open(&city, EngineFidelity::Mac68k);
+        assert!(!before[0].mac_annual_review);
+        assert_eq!(before[0].mac_estimate_pre_month_division, Some(10_000 / 75));
+
+        // Mac export 225 (`tst.b 0x771c06` at 0x496bdc) and Win95 paint
+        // 0x416d70 (`[0x4cad2c]` at 0x41701b) switch projection and
+        // End of Year Funds to the year-end branch once December sets it.
+        city.set_mac_state_misc_low_byte_at(MISC_YEAR_END_OFFSET, 0xff);
+        city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+        for fidelity in [EngineFidelity::Mac68k, EngineFidelity::Win95] {
+            assert!(budget_year_end_flag_set(&city, fidelity));
+            let entries = open(&city, fidelity);
+            assert!(entries.iter().all(|entry| entry.mac_annual_review));
+            let summary = mac_cashflow_summary(&entries, 500);
+            assert_eq!(summary.end_of_year_funds, 500 + summary.year_to_date);
+        }
+        assert_eq!(
+            open(&city, EngineFidelity::Mac68k)[0].mac_estimate_pre_month_division,
             Some(60_000 / 75)
         );
     }

@@ -1192,7 +1192,8 @@ impl ViewerState {
             &self.city,
             self.engine_fidelity,
             self.game_clock.month(),
-            self.mac_loop_scheduler.january_budget_review_pending,
+            self.mac_loop_scheduler.january_budget_review_pending
+                || budget_window::budget_year_end_flag_set(&self.city, self.engine_fidelity),
         );
         let date = self.game_clock.status_line();
         budget_window::draw(

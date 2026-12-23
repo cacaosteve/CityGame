@@ -69,6 +69,8 @@ pub(super) struct Entry {
     year_to_date: Option<i64>,
     mac_ytd_pre_month_division: Option<i64>,
     mac_estimate_pre_month_division: Option<i64>,
+    /// The panel was opened by the January review (A5-`0x1b52` set).
+    mac_annual_review: bool,
     annual: i64,
 }
 
@@ -246,6 +248,7 @@ pub(super) fn entries_for_city_for_month(
                 };
                 i64::from(projected_raw) / divisor
             }),
+            mac_annual_review: annual_budget_review,
             annual,
         }
     })
@@ -509,7 +512,15 @@ fn mac_cashflow_summary(
     let estimated = mac_estimate_accumulator
         .map(|accumulator| i64::from(accumulator / 12))
         .unwrap_or_else(|| total(|entry| entry.annual));
-    let end_of_year_funds = (current_funds as i32).wrapping_add(year_to_date as i32) as i64;
+    // Export 225 (`0x496bdc`): the January review adds the YTD sum, any other
+    // opening adds the projected (+0x6c) sum.
+    let annual_review = entries.iter().all(|entry| entry.mac_annual_review);
+    let addend = if annual_review {
+        year_to_date
+    } else {
+        estimated
+    };
+    let end_of_year_funds = (current_funds as i32).wrapping_add(addend as i32) as i64;
     MacCashflowSummary {
         year_to_date,
         estimated,
@@ -1514,6 +1525,7 @@ mod tests {
             year_to_date: Some(0),
             mac_ytd_pre_month_division: None,
             mac_estimate_pre_month_division: None,
+            mac_annual_review: true,
             annual: 0,
         });
         entries[0].year_to_date = Some(221);
@@ -1745,6 +1757,7 @@ mod tests {
             year_to_date: Some(0),
             mac_ytd_pre_month_division: Some(0),
             mac_estimate_pre_month_division: Some(0),
+            mac_annual_review: true,
             annual: 0,
         });
         let captures = [
@@ -1882,6 +1895,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -1917,6 +1931,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -1952,6 +1967,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -1988,6 +2004,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -2024,6 +2041,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -2060,6 +2078,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -2096,6 +2115,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -2128,6 +2148,7 @@ mod tests {
             year_to_date: Some(row_ytd[index]),
             mac_ytd_pre_month_division: Some(ytd_pre_month_division[index]),
             mac_estimate_pre_month_division: Some(estimate_pre_month_division[index]),
+            mac_annual_review: true,
             annual: row_estimate[index],
         });
 
@@ -2220,6 +2241,7 @@ mod tests {
             year_to_date: Some(index as i64),
             mac_ytd_pre_month_division: None,
             mac_estimate_pre_month_division: None,
+            mac_annual_review: true,
             annual: index as i64 * 10,
         });
 
@@ -2259,6 +2281,7 @@ mod tests {
             year_to_date: Some(-9_999_999_999),
             mac_ytd_pre_month_division: None,
             mac_estimate_pre_month_division: None,
+            mac_annual_review: true,
             annual: 9_999_999_999,
         });
         for window in [(400, 360), (1024, 768), (2624, 1644)] {
@@ -9409,6 +9432,96 @@ mod tests {
         assert_eq!(
             mac_cashflow_summary(&reloaded_entries, i64::from(reloaded.city_funds())),
             summary
+        );
+    }
+
+    #[test]
+    #[ignore = "requires private R38 November 1975 mid-year Police edit RAM captures and Flint.city"]
+    fn mac_r38_november_1975_midyear_police_decrease_matches_native_budget_window() {
+        let root =
+            std::path::PathBuf::from(std::env::var_os("CITYGAME_MAC_R38_CAPTURE_DIR").unwrap());
+        let read = |name: &str| std::fs::read(root.join(name)).unwrap();
+        let (pre, edit) = (read("pre.ram"), read("edit.ram"));
+        let u32_at = |ram: &[u8], address: usize| {
+            u32::from_be_bytes(ram[address..address + 4].try_into().unwrap())
+        };
+        let a5 = u32_at(&pre, 0x904) as usize;
+        let at_a5 = |offset: usize| a5 + offset - 0x10000;
+        assert_eq!(
+            pre[at_a5(0xe4ae)],
+            0,
+            "mid-year window, not the annual review"
+        );
+        let table = u32_at(&pre, at_a5(0xfd66)) as usize;
+
+        let mut city = City::load(std::env::var("CITYGAME_MAC_R31_FLINT_CITY").unwrap()).unwrap();
+        city.set_saved_date(crate::city::CityDate {
+            year: 1975,
+            month: 11,
+        });
+        city.set_city_funds(u32_at(&pre, at_a5(0xefac)) as i32);
+        for row in 0..16 {
+            let start = table + row * 0x70;
+            let mut values = vec![0; BUDGET_SERVICE_MISC_STRIDE];
+            for (field, offset) in [96usize, 100, 104].into_iter().enumerate() {
+                values[field] = u32_at(&pre, start + offset);
+            }
+            city.set_budget_misc_u32_values(0x077c + row * BUDGET_SERVICE_MISC_STRIDE * 4, &values);
+        }
+        assert_eq!(city.city_funds(), 19_587);
+        let before = entries_for_city_for_month(&city, EngineFidelity::Mac68k, 11, false);
+        // Native panel (06-budget-open.png): YTD 425, estimate 466, year end 20,053.
+        assert_eq!(
+            mac_cashflow_summary(&before, i64::from(city.city_funds())),
+            MacCashflowSummary {
+                year_to_date: 425,
+                estimated: 466,
+                end_of_year_funds: 20_053,
+            }
+        );
+
+        let mut state = crate::app::tests::test_state(city);
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.game_clock = crate::app::GameClock::new(1975, 11);
+        state
+            .city
+            .set_mac_state_misc_u32_at(AUTO_BUDGET_MISC_OFFSET, u32::from(pre[a5 - 0x29fa]));
+        assert!(state.adjust_budget_service_funding_from_dialog(0, -5));
+        let edit_table = u32_at(&edit, at_a5(0xfd66)) as usize;
+        for row in 0..16 {
+            let native = |offset: usize| u32_at(&edit, edit_table + row * 0x70 + offset);
+            let base = 0x077c + row * BUDGET_SERVICE_MISC_STRIDE * 4;
+            assert_eq!(
+                state.city.budget_misc_u32_at(base),
+                Some(native(96)),
+                "row {row} current"
+            );
+            assert_eq!(
+                state.city.budget_misc_u32_at(base + 4),
+                Some(native(100)),
+                "row {row} funding"
+            );
+            assert_eq!(
+                state.city.budget_misc_u32_at(base + 8),
+                Some(native(104)),
+                "row {row} YTD"
+            );
+        }
+        let after = entries_for_city_for_month(&state.city, EngineFidelity::Mac68k, 11, false);
+        // Police projection: 8800 + 8 * 95 * 1 = 9560 (native +0x6c), divided by
+        // the expense row's -1 divisor and shown as 796.
+        assert_eq!(
+            after[5].mac_estimate_pre_month_division,
+            Some(-i64::from(u32_at(&edit, edit_table + 5 * 0x70 + 108) as i32))
+        );
+        // Native panel (07-after-police-down.png): estimate 470, year end 20,057.
+        assert_eq!(
+            mac_cashflow_summary(&after, i64::from(state.city.city_funds())),
+            MacCashflowSummary {
+                year_to_date: 425,
+                estimated: 470,
+                end_of_year_funds: 20_057,
+            }
         );
     }
 

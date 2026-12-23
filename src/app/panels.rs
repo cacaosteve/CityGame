@@ -1172,6 +1172,50 @@ impl ViewerState {
         }
     }
 
+    /// Spin editors under the open Win95 BOOK list: Property Taxes (120),
+    /// Education (125) and Transit (126).
+    pub(super) fn win95_book_funding(&self) -> Vec<(&'static str, i32)> {
+        if self.engine_fidelity.uses_win95()
+            && self.budget_book_open == Some(budget_window::Win95BudgetBook::Taxes)
+        {
+            ["Res%", "Com%", "Ind%"]
+                .into_iter()
+                .enumerate()
+                .map(|(tax_index, label)| {
+                    let value = tax_rate_misc_offset_for_city(&self.city, tax_index)
+                        .and_then(|offset| self.city.budget_misc_u32_at(offset))
+                        .unwrap_or(DEFAULT_TAX_RATE) as i32;
+                    (label, value)
+                })
+                .collect()
+        } else {
+            let (labels, first): (&[&'static str], usize) = match self.budget_book_open {
+                Some(budget_window::Win95BudgetBook::Education)
+                    if self.engine_fidelity.uses_win95() =>
+                {
+                    (&["Schools", "Colleges"], 3)
+                }
+                Some(budget_window::Win95BudgetBook::Transit)
+                    if self.engine_fidelity.uses_win95() =>
+                {
+                    (&["Road", "Hiway", "Bridge", "Rail", "Subway", "Tunnel"], 5)
+                }
+                _ => (&[], 0),
+            };
+            labels
+                .iter()
+                .enumerate()
+                .map(|(slot, label)| {
+                    let value =
+                        budget_service_funding_misc_offset_for_city(&self.city, first + slot)
+                            .and_then(|offset| self.city.budget_misc_u32_at(offset))
+                            .unwrap_or(0) as i32;
+                    (*label, value)
+                })
+                .collect()
+        }
+    }
+
     pub(super) fn push_budget_panel(
         &self,
         renderer: Option<&Renderer<'_>>,
@@ -1220,34 +1264,7 @@ impl ViewerState {
                 loan_book: (self.engine_fidelity.uses_win95()
                     && self.budget_book_open == Some(budget_window::Win95BudgetBook::Loan))
                 .then(|| win95_loan_rating(&self.city)),
-                book_funding: {
-                    let (labels, first): (&[&'static str], usize) = match self.budget_book_open {
-                        Some(budget_window::Win95BudgetBook::Education)
-                            if self.engine_fidelity.uses_win95() =>
-                        {
-                            (&["Schools", "Colleges"], 3)
-                        }
-                        Some(budget_window::Win95BudgetBook::Transit)
-                            if self.engine_fidelity.uses_win95() =>
-                        {
-                            (&["Road", "Hiway", "Bridge", "Rail", "Subway", "Tunnel"], 5)
-                        }
-                        _ => (&[], 0),
-                    };
-                    labels
-                        .iter()
-                        .enumerate()
-                        .map(|(slot, label)| {
-                            let value = budget_service_funding_misc_offset_for_city(
-                                &self.city,
-                                first + slot,
-                            )
-                            .and_then(|offset| self.city.budget_misc_u32_at(offset))
-                            .unwrap_or(0) as i32;
-                            (*label, value)
-                        })
-                        .collect()
-                },
+                book_funding: self.win95_book_funding(),
                 advice: match self.budget_book_open {
                     Some(budget_window::Win95BudgetBook::Advice { message, .. })
                         if self.engine_fidelity.uses_win95() =>

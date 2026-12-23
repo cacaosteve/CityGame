@@ -12086,6 +12086,65 @@ fn win95_education_and_transit_lists_have_per_row_funding_editors() {
             .collect::<Vec<_>>(),
         vec![40, 40, 40, 41, 40, 40]
     );
+    // 0x41c5e0 clamps both bounds after the step, unlike the Education list.
+    set(&mut state, 7, 150);
+    assert!(state.adjust_win95_book_funding_editor(2, -1));
+    assert_eq!(funding(&state, 7), 100);
+}
+
+#[test]
+fn win95_property_tax_list_has_res_com_ind_rate_editors() {
+    use crate::app::budget_window::Win95BudgetBook;
+    let mut state = test_state(City::new_blank("/tmp/citygame-tax-edit.sc2", "TaxEdit").unwrap());
+    state.engine_fidelity = EngineFidelity::Win95;
+    let rate = |state: &ViewerState, tax: usize| {
+        let offset = tax_rate_misc_offset_for_city(&state.city, tax).unwrap();
+        state
+            .city
+            .budget_misc_u32_at(offset)
+            .unwrap_or(DEFAULT_TAX_RATE) as i32
+    };
+    let set = |state: &mut ViewerState, tax: usize, value: u32| {
+        let offset = tax_rate_misc_offset_for_city(&state.city, tax).unwrap();
+        state.city.set_budget_misc_u32_values(offset, &[value]);
+    };
+    for tax in 0..3 {
+        set(&mut state, tax, 7);
+    }
+    let industry_offset = industry_tax_misc_offset(0).unwrap();
+    state.city.set_misc_u32_at(industry_offset, 9);
+    state.budget_book_open = Some(Win95BudgetBook::Taxes);
+    // Template 120 spins 0x1ba/0x1bb/0x1bc: Res%, Com%, Ind% (rows 0..2).
+    assert!(state.adjust_win95_book_funding_editor(0, 1));
+    assert!(state.adjust_win95_book_funding_editor(1, -1));
+    assert!(state.adjust_win95_book_funding_editor(2, 1));
+    assert_eq!(
+        (rate(&state, 0), rate(&state, 1), rate(&state, 2)),
+        (8, 6, 8)
+    );
+    // 0x419ff0 writes only the Ind% row, not the per-industry rates.
+    assert_eq!(state.city.misc_u32_at(industry_offset), Some(9));
+    assert!(
+        !state.adjust_win95_book_funding_editor(3, 1),
+        "three editors"
+    );
+    set(&mut state, 0, 20);
+    assert!(
+        !state.adjust_win95_book_funding_editor(0, 1),
+        "capped at 20"
+    );
+    set(&mut state, 2, 25);
+    assert!(state.adjust_win95_book_funding_editor(2, -1));
+    assert_eq!(rate(&state, 2), 20, "both bounds clamp after the step");
+    set(&mut state, 1, 0);
+    assert!(
+        !state.adjust_win95_book_funding_editor(1, -1),
+        "floored at 0"
+    );
+    assert_eq!(
+        state.win95_book_funding(),
+        vec![("Res%", 20), ("Com%", 0), ("Ind%", 20)]
+    );
 }
 
 #[test]

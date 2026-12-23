@@ -6076,6 +6076,27 @@ fn win95_pickers_show_only_enabled_cards_like_41d0b5_and_47bcbb() {
 }
 
 #[test]
+fn pickers_select_unaffordable_plants_like_41de80_and_mac_4f4() {
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+        city.set_city_funds(100);
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.open_power_plant_dialog();
+        state.apply_power_plant_dialog_mouse_down(PowerPlantDialogAction::Select(
+            EditTool::PowerPlantNuclear,
+        ));
+        assert_eq!(
+            state.finish_power_plant_dialog_mouse_up(Some(PowerPlantDialogAction::Select(
+                EditTool::PowerPlantNuclear
+            ))),
+            Some(EditTool::PowerPlantNuclear),
+            "{fidelity:?}"
+        );
+    }
+}
+
+#[test]
 fn power_plant_dialog_selects_only_matching_pressed_card() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(4_000);
@@ -6112,7 +6133,7 @@ fn power_plant_dialog_selects_only_matching_pressed_card() {
 }
 
 #[test]
-fn power_plant_dialog_ignores_unaffordable_cards_but_keeps_info_enabled() {
+fn power_plant_dialog_selects_unaffordable_cards_and_keeps_info_enabled() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(399);
     let mut state = test_state(city);
@@ -6129,20 +6150,6 @@ fn power_plant_dialog_ignores_unaffordable_cards_but_keeps_info_enabled() {
     state.apply_power_plant_dialog_mouse_down(PowerPlantDialogAction::Select(
         EditTool::PowerPlantHydro,
     ));
-    assert_eq!(state.power_plant_dialog.expect("dialog").pressed_tool, None);
-    assert_eq!(
-        state.finish_power_plant_dialog_mouse_up(Some(PowerPlantDialogAction::Select(
-            EditTool::PowerPlantHydro
-        ))),
-        None
-    );
-    assert_eq!(state.tool, EditTool::Query);
-    assert!(state.power_plant_dialog.is_some());
-
-    state.city.set_city_funds(400);
-    state.apply_power_plant_dialog_mouse_down(PowerPlantDialogAction::Select(
-        EditTool::PowerPlantHydro,
-    ));
     assert_eq!(
         state.power_plant_dialog.expect("dialog").pressed_tool,
         Some(EditTool::PowerPlantHydro)
@@ -6153,7 +6160,6 @@ fn power_plant_dialog_ignores_unaffordable_cards_but_keeps_info_enabled() {
         ))),
         Some(EditTool::PowerPlantHydro)
     );
-    assert_eq!(state.tool, EditTool::PowerPlantHydro);
 }
 
 #[test]
@@ -6519,7 +6525,7 @@ fn arcology_dialog_selects_only_matching_pressed_card() {
 }
 
 #[test]
-fn arcology_dialog_ignores_unavailable_or_unaffordable_cards_but_keeps_info_enabled() {
+fn arcology_dialog_ignores_unavailable_cards_but_selects_unaffordable_ones() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(200_000);
     let mut state = test_state(city);
@@ -6536,18 +6542,6 @@ fn arcology_dialog_ignores_unavailable_or_unaffordable_cards_but_keeps_info_enab
 
     state.city.set_rewards_available_mask(1 << 4);
     state.city.set_city_funds(199_999);
-    state.apply_arcology_dialog_mouse_down(ArcologyDialogAction::Select(EditTool::ArcologyLaunch));
-    assert_eq!(state.arcology_dialog.expect("dialog").pressed_tool, None);
-    assert_eq!(
-        state.finish_arcology_dialog_mouse_up(Some(ArcologyDialogAction::Select(
-            EditTool::ArcologyLaunch
-        ))),
-        None
-    );
-    assert_eq!(state.tool, EditTool::Query);
-    assert!(state.arcology_dialog.is_some());
-
-    state.city.set_city_funds(200_000);
     state.apply_arcology_dialog_mouse_down(ArcologyDialogAction::Select(EditTool::ArcologyLaunch));
     assert_eq!(
         state.arcology_dialog.expect("dialog").pressed_tool,

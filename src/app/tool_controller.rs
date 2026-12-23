@@ -526,9 +526,10 @@ impl ViewerState {
         u32::from(self.game_clock.year()) >= discovery_year
     }
 
+    /// Neither picker reads funds: Win95 `0x41de80` and Mac `0x4f4` return the
+    /// clicked plant directly, leaving the cost check to placement.
     pub(super) fn chooser_tool_enabled(&self, tool: EditTool) -> bool {
         self.ui_action_enabled(UiAction::SelectTool(tool))
-            && self.can_afford_tool_build_cost(tool, 1)
     }
 
     fn active_tool_cost_per_tile(&self) -> Option<u32> {

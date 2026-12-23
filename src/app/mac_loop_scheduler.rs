@@ -564,8 +564,10 @@ impl ViewerState {
         // TickCount continues while the map editor is open, but the Mac
         // simulation callback belongs to the live city view. Keep editor
         // frames out of both the actor sweep and calendar/action dispatcher.
+        // The military offer and the CODE 11 `0x4f4`/`0xb38` pickers run their
+        // own event loops, so the main idle loop does not reach the scheduler.
         if self.mode != AppMode::CityView
-            || self.military_base_dialog.is_some()
+            || self.mac_modal_loop_open()
             || self
                 .city_info_dialog
                 .is_some_and(CityInfoDialog::holds_mac_simulation)
@@ -721,7 +723,7 @@ impl ViewerState {
             .fiscal_notice
             .is_some_and(|notice| !notice.holds_dispatch(now));
         if self.mode != AppMode::CityView
-            || self.military_base_dialog.is_some()
+            || self.mac_modal_loop_open()
             || self.city_info_dialog.is_some_and(|dialog| {
                 dialog.holds_mac_simulation()
                     && !(fiscal_notice_resumable && dialog == CityInfoDialog::FiscalCrisis)

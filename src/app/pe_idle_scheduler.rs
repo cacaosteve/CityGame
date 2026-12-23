@@ -218,8 +218,12 @@ impl ViewerState {
         if !self.engine_fidelity.uses_win95() {
             return;
         }
+        // The power plant (0x40da6c) and arcology (0x40dba0) pickers also run
+        // through the 0x4815e0 wrapper.
         let admitted = self.pe_idle_scheduler.external_modal
             || self.pe_about.dialog.is_some()
+            || self.power_plant_dialog.is_some()
+            || self.arcology_dialog.is_some()
             || matches!(
                 self.city_info_dialog,
                 Some(CityInfoDialog::Budget | CityInfoDialog::Newspaper(_))
@@ -566,6 +570,35 @@ mod tests {
         state.set_pe_external_modal(false);
         assert!(!state.pe_modal_active());
         assert_eq!(state.traffic.speed(), GameSpeed::Llama);
+    }
+
+    #[test]
+    fn pickers_pause_like_pe_4815e0_and_hold_the_mac_scheduler() {
+        let city = crate::city::City::new_blank("/tmp/pe-picker-modal.sc2", "Modal").unwrap();
+        let mut state = crate::app::tests::test_state(city);
+        state.engine_fidelity = EngineFidelity::Win95;
+        state.traffic.set_speed(GameSpeed::Llama);
+        state.open_power_plant_dialog();
+        assert!(state.pe_modal_active());
+        assert_eq!(state.traffic.speed(), GameSpeed::Paused);
+        state.close_power_plant_dialog();
+        assert!(!state.pe_modal_active());
+        assert_eq!(state.traffic.speed(), GameSpeed::Llama);
+
+        state.open_arcology_dialog();
+        assert!(state.pe_modal_active());
+        assert!(state.finish_arcology_dialog_mouse_up(None).is_none());
+        state.select_tool_state(EditTool::ArcologyPlymouth);
+        assert!(state.arcology_dialog.is_none());
+        assert!(!state.pe_modal_active());
+        assert_eq!(state.traffic.speed(), GameSpeed::Llama);
+
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.open_power_plant_dialog();
+        assert!(!state.pe_modal_active());
+        assert!(state.mac_modal_loop_open());
+        state.close_power_plant_dialog();
+        assert!(!state.mac_modal_loop_open());
     }
 
     #[test]

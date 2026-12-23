@@ -36,6 +36,13 @@ impl ViewerState {
         self.arcology_dialog = None;
         self.cancel_sign_dialog();
         self.military_base_dialog = None;
+        self.sync_pe_city_info_modal_state();
+    }
+
+    pub(super) fn mac_modal_loop_open(&self) -> bool {
+        self.military_base_dialog.is_some()
+            || self.power_plant_dialog.is_some()
+            || self.arcology_dialog.is_some()
     }
 
     pub(super) fn close_modal_dialogs(&mut self) {
@@ -72,12 +79,14 @@ impl ViewerState {
             info_tool: None,
             pressed_tool: None,
         });
+        self.sync_pe_city_info_modal_state();
         self.query_is_inspect = false;
         self.refresh_status_line();
     }
 
     pub(super) fn close_power_plant_dialog(&mut self) {
         self.power_plant_dialog = None;
+        self.sync_pe_city_info_modal_state();
     }
 
     pub(super) fn open_arcology_dialog(&mut self) {
@@ -100,12 +109,14 @@ impl ViewerState {
             info_tool: None,
             pressed_tool: None,
         });
+        self.sync_pe_city_info_modal_state();
         self.query_is_inspect = false;
         self.refresh_status_line();
     }
 
     pub(super) fn close_arcology_dialog(&mut self) {
         self.arcology_dialog = None;
+        self.sync_pe_city_info_modal_state();
     }
 
     pub(super) fn open_military_base_dialog(&mut self) {

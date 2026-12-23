@@ -18173,3 +18173,58 @@ fn win95_tax_book_rows_follow_the_41a050_arithmetic() {
     );
     assert_eq!(rows[0].total, 7000 / 900 + 3500 / 900 + 1800 / 900);
 }
+
+#[test]
+fn win95_advice_messages_follow_the_41a490_decision_tree() {
+    use crate::app::advisor::{PE_ADVICE_STRINGS, pe_advice_message};
+    let mut city = City::new_blank("/tmp/citygame-advice.sc2", "Advice").unwrap();
+    let advice = |city: &City, advisor: usize| pe_advice_message(city, advisor, 5, || 0);
+    assert_eq!(
+        PE_ADVICE_STRINGS[11],
+        "You should lower taxes to encourage growth."
+    );
+
+    // Taxes: a strongly negative RCI sum asks for lower taxes; funds under population
+    // then pick raise (demand > 666) or cut back.
+    city.set_pe_dw_city_population(1000);
+    city.set_city_funds(5000);
+    assert_eq!(advice(&city, 0), 0);
+    city.set_city_funds(10);
+    assert_eq!(advice(&city, 0), 0x0d);
+    city.set_misc_u32_at(RCI_DEMAND_MISC_OFFSET, 700);
+    assert_eq!(advice(&city, 0), 0x0c);
+    for slot in 0..3 {
+        city.set_misc_u32_at(RCI_DEMAND_MISC_OFFSET + 4 * slot, (-300_i16) as u16 as u32);
+    }
+    assert_eq!(advice(&city, 0), 0x0b);
+
+    // Police: crime thresholds 0x28 / 0x1e (unless watch is on) / 0x14.
+    for (crime, flags, expected) in [
+        (0x29, 0, 7),
+        (0x1f, 0, 0x10),
+        (0x1f, 0x800, 6),
+        (0x13, 0, 5),
+        (0x14, 0, 6),
+    ] {
+        city.set_pe_attitude_score_at(3, crime);
+        city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, flags);
+        assert_eq!(
+            advice(&city, 3),
+            expected,
+            "crime {crime:#x} flags {flags:#x}"
+        );
+    }
+
+    // Fire: 150 * stations / 9 * funding against the population.
+    city.set_pe_dw_city_population(1000);
+    city.pe_dw_tile_count[211] = 6; // 100 per funding unit
+    city.set_misc_u32_at(budget_row_misc_offset_for_city(&city, 6, 1).unwrap(), 5);
+    assert_eq!(advice(&city, 4), 0x0a); // 500 < 1000: more firemen
+    city.set_misc_u32_at(budget_row_misc_offset_for_city(&city, 6, 1).unwrap(), 10);
+    assert_eq!(advice(&city, 4), 9); // 1000 vs 2/3 * 1000 is adequate
+    city.set_misc_u32_at(budget_row_misc_offset_for_city(&city, 6, 1).unwrap(), 20);
+    assert_eq!(advice(&city, 4), 8); // 2000 and two thirds still cover the city
+
+    // Transit: funding below 600 is the "can't cut back" message.
+    assert_eq!(advice(&city, 7), 0x1e);
+}

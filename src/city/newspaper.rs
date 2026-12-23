@@ -490,6 +490,12 @@ impl City {
         self.pe_attitude_scores.get(index).copied().unwrap_or(0)
     }
 
+    pub fn set_pe_attitude_score_at(&mut self, index: usize, value: u32) {
+        if let Some(slot) = self.pe_attitude_scores.get_mut(index) {
+            *slot = value;
+        }
+    }
+
     /// Hydrate the latest four PE graph-series values after city open.
     /// The native pointer table addresses series 4..7, each 52 DWORDs long.
     pub(crate) fn hydrate_pe_attitude_scores_from_xgrp(&mut self) {

@@ -492,6 +492,12 @@ impl City {
         self.pe_age_cohorts.get(index).copied().unwrap_or(0)
     }
 
+    pub fn set_pe_age_cohort_at(&mut self, index: usize, value: u32) {
+        if let Some(slot) = self.pe_age_cohorts.get_mut(index) {
+            *slot = value;
+        }
+    }
+
     pub fn pe_eq_deaths(&self) -> u32 {
         self.pe_eq_deaths
     }

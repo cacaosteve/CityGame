@@ -65,6 +65,7 @@ use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::time::Duration;
 
+mod advisor;
 mod budget;
 mod budget_accounting;
 mod budget_calendar;

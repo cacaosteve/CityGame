@@ -1219,6 +1219,14 @@ impl ViewerState {
                 loan_book: (self.engine_fidelity.uses_win95()
                     && self.budget_book_open == Some(budget_window::Win95BudgetBook::Loan))
                 .then(|| win95_loan_rating(&self.city)),
+                advice: match self.budget_book_open {
+                    Some(budget_window::Win95BudgetBook::Advice { message, .. })
+                        if self.engine_fidelity.uses_win95() =>
+                    {
+                        Some(super::advisor::PE_ADVICE_STRINGS[usize::from(message).min(32)])
+                    }
+                    _ => None,
+                },
                 service_book: self
                     .budget_book_open
                     .filter(|_| self.engine_fidelity.uses_win95())

@@ -11950,6 +11950,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
                 bond_book,
                 service_book: None,
                 loan_book,
+                advice: None,
                 table_book: None,
                 bond_book_month: 2,
             },
@@ -11973,4 +11974,37 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
     );
     let loan = crate::app::budget::win95_loan_rating(&state.city);
     assert_ne!(draw_with(None, None), draw_with(None, Some(loan)));
+}
+
+#[test]
+fn win95_budget_advice_buttons_open_the_modal_advice_dialog() {
+    use crate::app::dialog_layout::{
+        budget_advice_ok_rect, budget_row_advice_rect, budget_row_book_rect,
+    };
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
+    for index in 0..8 {
+        let rect = budget_row_advice_rect(dialog, index);
+        assert_eq!(
+            city_info_dialog_hit_test(
+                Vec2::new(rect.x + 4.0, rect.y + 4.0),
+                window_size,
+                CityInfoDialog::Budget
+            ),
+            Some(CityInfoDialogAction::OpenAdvice(index)),
+            "row {index}"
+        );
+        // BOOK sits left of ADVICE and never overlaps it.
+        let book = budget_row_book_rect(dialog, index);
+        assert!(book.x + book.w <= rect.x);
+    }
+    let ok = budget_advice_ok_rect(dialog);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(ok.x + 4.0, ok.y + 4.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
+        Some(CityInfoDialogAction::CloseAdvice)
+    );
 }

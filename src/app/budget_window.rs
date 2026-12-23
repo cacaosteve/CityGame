@@ -46,6 +46,12 @@ pub(super) enum Win95BudgetBook {
     Transit,
     Taxes,
     Loan,
+    /// Advice dialog (DIALOG 127) for budget row `advisor`; `message` indexes
+    /// `PE_ADVICE_STRINGS` and is fixed when the button is pressed.
+    Advice {
+        advisor: u8,
+        message: u8,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -78,6 +84,8 @@ pub(super) struct Content<'a> {
     pub table_book: Option<(Win95BudgetBook, Vec<Vec<String>>)>,
     /// Loan Rating dialog (`0x41e540`) opened by the bonds list's Show Bonds button.
     pub loan_book: Option<Win95LoanRating>,
+    /// Advice dialog text over the rows.
+    pub advice: Option<&'a str>,
     /// Highlighted month (`usize::MAX` for none).
     pub bond_book_month: usize,
 }
@@ -372,7 +380,18 @@ fn win95_row_y(index: usize) -> f32 {
 }
 /// Win95 per-row `BOOK` button (Police, Fire and Health rows: 3, 4, 5).
 pub(super) fn win95_row_book_rect(page: FloatRect, index: usize) -> FloatRect {
-    area(page, 330.0, win95_row_y(index) - 1.0, 70.0, 22.0)
+    area(page, 306.0, win95_row_y(index) - 1.0, 54.0, 22.0)
+}
+/// Win95 per-row `ADVICE` button (DIALOG 102 control at the right of `BOOK`).
+pub(super) fn win95_row_advice_rect(page: FloatRect, index: usize) -> FloatRect {
+    area(page, 364.0, win95_row_y(index) - 1.0, 60.0, 22.0)
+}
+/// Advice dialog (127) panel and its OK button.
+pub(super) fn advice_panel_rect(page: FloatRect) -> FloatRect {
+    area(page, 300.0, 290.0, 400.0, 210.0)
+}
+pub(super) fn advice_ok_rect(page: FloatRect) -> FloatRect {
+    area(page, 584.0, 448.0, 96.0, 36.0)
 }
 fn adjust_rect_at(page: FloatRect, y: f32, increase: bool) -> FloatRect {
     area(
@@ -527,6 +546,9 @@ impl Canvas<'_> {
         }
     }
     fn button(&mut self, rect: FloatRect, label: &str, active: bool, enabled: bool) {
+        self.button_pad(rect, label, active, enabled, 16.0);
+    }
+    fn button_pad(&mut self, rect: FloatRect, label: &str, active: bool, enabled: bool, pad: f32) {
         let scale = self.page.w / WIDTH;
         let x = (rect.x - self.page.x) / scale;
         let y = (rect.y - self.page.y) / scale;
@@ -551,7 +573,7 @@ impl Canvas<'_> {
         } else {
             MUTED
         };
-        let size = (17.0_f32 / 7.2).min((w - 16.0) / typeface::width(label, 1.0).max(1.0));
+        let size = (17.0_f32 / 7.2).min((w - pad) / typeface::width(label, 1.0).max(1.0));
         let label_x = x + (w - typeface::width(label, size)) * 0.5;
         self.text(label, label_x, y + 9.0, w - 8.0, size * 7.2, color, false);
     }
@@ -843,10 +865,17 @@ pub(super) fn draw(
             if index == 1 || index == 3 || index == 6 || index == 7 {
                 c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
             }
-            c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
+            c.text(row.label, 42.0, y, 260.0, 21.0, INK, false);
             if index <= 1 || (3..=7).contains(&index) {
-                c.button(win95_row_book_rect(page, index), "BOOK", false, true);
+                c.button_pad(win95_row_book_rect(page, index), "BOOK", false, true, 6.0);
             }
+            c.button_pad(
+                win95_row_advice_rect(page, index),
+                "ADVICE",
+                false,
+                true,
+                6.0,
+            );
             if let Some(setting) = row.setting {
                 // PE group handlers gate each underlying rate independently, so
                 // the displayed average cannot determine whether the whole group
@@ -964,6 +993,36 @@ pub(super) fn draw(
         MUTED,
         false,
     );
+    if let Some(message) = content.advice {
+        c.depth += 0.5;
+        let panel = advice_panel_rect(page);
+        let scale = page.w / WIDTH;
+        let (x, y) = ((panel.x - page.x) / scale, (panel.y - page.y) / scale);
+        let (w, h) = (panel.w / scale, panel.h / scale);
+        c.rect(x - 3.0, y - 3.0, w + 6.0, h + 6.0, LINE);
+        c.rect(x, y, w, h, WHITE);
+        let size = 22.0 / 7.2;
+        let mut line = String::new();
+        let mut line_y = y + 26.0;
+        for word in message.split_whitespace() {
+            let candidate = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            if !line.is_empty() && typeface::width(&candidate, size) > w - 48.0 {
+                c.text(&line, x + 24.0, line_y, w - 48.0, 22.0, INK, false);
+                line_y += 34.0;
+                line = word.to_string();
+            } else {
+                line = candidate;
+            }
+        }
+        if !line.is_empty() {
+            c.text(&line, x + 24.0, line_y, w - 48.0, 22.0, INK, false);
+        }
+        c.button(advice_ok_rect(page), "OK", false, true);
+    }
 }
 
 fn draw_mac(
@@ -2163,6 +2222,7 @@ mod tests {
                 service_book: None,
                 table_book: None,
                 loan_book: None,
+                advice: None,
                 bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());

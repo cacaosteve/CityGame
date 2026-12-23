@@ -363,6 +363,8 @@ pub(super) enum CityInfoDialogAction {
     ToggleBondBook,
     ToggleLoanRating,
     OpenOrdinancesBook,
+    OpenAdvice(usize),
+    CloseAdvice,
     ToggleBudgetBook(super::budget_window::Win95BudgetBook),
     SelectRoadBridge(u8),
     SelectRailBridge,

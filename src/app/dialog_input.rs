@@ -268,6 +268,14 @@ pub(super) fn apply_city_info_dialog_action(
     window: &sdl3::video::Window,
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
+    // The Advice dialog is modal over the budget.
+    if matches!(
+        state.budget_book_open,
+        Some(budget_window::Win95BudgetBook::Advice { .. })
+    ) && !matches!(action, CityInfoDialogAction::CloseAdvice)
+    {
+        return;
+    }
     // The Win95 bonds list replaces the budget rows, so their controls are hidden.
     if state.budget_book_open.is_some()
         && matches!(
@@ -386,6 +394,31 @@ pub(super) fn apply_city_info_dialog_action(
             };
             if next != state.budget_book_open {
                 state.budget_book_open = next;
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::OpenAdvice(advisor) => {
+            // `0x41a490` picks the message when the dialog opens.
+            if state.budget_book_open.is_none() {
+                let month = pe_budget_month_index(state.game_clock.month());
+                let crt = &mut state.pe_process_crt;
+                let message =
+                    super::advisor::pe_advice_message(&state.city, advisor, month, || {
+                        crt.random_u15()
+                    });
+                state.budget_book_open = Some(budget_window::Win95BudgetBook::Advice {
+                    advisor: advisor as u8,
+                    message: message as u8,
+                });
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::CloseAdvice => {
+            if matches!(
+                state.budget_book_open,
+                Some(budget_window::Win95BudgetBook::Advice { .. })
+            ) {
+                state.budget_book_open = None;
                 state.play_click_sound(sound);
             }
         }
@@ -685,6 +718,14 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 }
             }
             return None;
+        }
+        if point_in_float_rect(screen, budget_advice_ok_rect(dialog)) {
+            return Some(CityInfoDialogAction::CloseAdvice);
+        }
+        for index in 0..8 {
+            if point_in_float_rect(screen, budget_row_advice_rect(dialog, index)) {
+                return Some(CityInfoDialogAction::OpenAdvice(index));
+            }
         }
         if point_in_float_rect(screen, budget_row_book_rect(dialog, 1)) {
             return Some(CityInfoDialogAction::OpenOrdinancesBook);

@@ -11837,6 +11837,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
 
     // Police, Fire and Health rows carry their own BOOK buttons.
     for (index, expected) in [
+        (0, budget_window::Win95BudgetBook::Taxes),
         (3, budget_window::Win95BudgetBook::Police),
         (4, budget_window::Win95BudgetBook::Fire),
         (5, budget_window::Win95BudgetBook::Health),

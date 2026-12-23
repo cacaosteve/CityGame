@@ -44,6 +44,7 @@ pub(super) enum Win95BudgetBook {
     Health,
     Education,
     Transit,
+    Taxes,
 }
 
 #[derive(Clone, Debug)]
@@ -681,7 +682,11 @@ pub(super) fn draw(
         }
     } else if let Some((kind, rows)) = &content.table_book {
         // PE Schools/Colleges (`0x41bae0`) and Roads/Rail (`0x41ca60`) lists.
-        let headings: &[&str] = if *kind == Win95BudgetBook::Education {
+        let headings: &[&str] = if *kind == Win95BudgetBook::Taxes {
+            &[
+                "MONTH", "RES %", "RESIDENT", "COM %", "COMMERCE", "IND %", "INDUSTRY", "TOTAL",
+            ]
+        } else if *kind == Win95BudgetBook::Education {
             &[
                 "MONTH", "SCHOOL", "%", "COST", "COLLEGE", "%", "COST", "TOTAL",
             ]
@@ -795,7 +800,7 @@ pub(super) fn draw(
                 c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
             }
             c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
-            if (3..=7).contains(&index) {
+            if index == 0 || (3..=7).contains(&index) {
                 c.button(win95_row_book_rect(page, index), "BOOK", false, true);
             }
             if let Some(setting) = row.setting {

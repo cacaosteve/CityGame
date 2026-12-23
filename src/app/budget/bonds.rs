@@ -360,3 +360,45 @@ pub(in crate::app) fn win95_transit_book_rows(
         }
     })
 }
+
+/// One row of the Win95 Property Taxes list (`0x41a050`, format `0x4e6dbc`:
+/// `"\t%3s\t%2ld%%\t%-5ld\t%2ld%%\t%-5ld\t%2ld%%\t%-5ld\t%4ld"`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95TaxBookRow {
+    pub(in crate::app) month: usize,
+    /// Residential, Commercial, Industrial tax rate percent.
+    pub(in crate::app) rates: [i32; 3],
+    /// `(rate*base + acc % 900) / 900` per sector.
+    pub(in crate::app) revenue: [i32; 3],
+    /// Sum over sectors of `acc / 900`.
+    pub(in crate::app) total: i32,
+}
+
+/// PE `0x41a050` over budget rows 0..2 with divisor `12 * 75` (`0x4e6a98`);
+/// the running sums are added before the divisions.
+pub(in crate::app) fn win95_tax_book_rows(
+    city: &City,
+    current_month: usize,
+) -> [Win95TaxBookRow; 12] {
+    let rows: Vec<Vec<u32>> = (0..3).map(|row| win95_book_row_values(city, row)).collect();
+    let mut acc = [0_i32; 3];
+    std::array::from_fn(|month| {
+        let mut rates = [0_i32; 3];
+        let mut revenue = [0_i32; 3];
+        let mut total = 0_i32;
+        for sector in 0..3 {
+            let (base, rate) = win95_book_month_pair(city, &rows[sector], month, current_month);
+            let product = base.wrapping_mul(rate);
+            acc[sector] = acc[sector].wrapping_add(product);
+            rates[sector] = rate;
+            revenue[sector] = product.wrapping_add(acc[sector] % 900) / 900;
+            total = total.wrapping_add(acc[sector] / 900);
+        }
+        Win95TaxBookRow {
+            month,
+            rates,
+            revenue,
+            total,
+        }
+    })
+}

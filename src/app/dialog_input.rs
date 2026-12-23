@@ -661,6 +661,7 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             return None;
         }
         for (index, book) in [
+            (0, budget_window::Win95BudgetBook::Taxes),
             (3, budget_window::Win95BudgetBook::Police),
             (4, budget_window::Win95BudgetBook::Fire),
             (5, budget_window::Win95BudgetBook::Health),

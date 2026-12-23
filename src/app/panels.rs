@@ -1244,6 +1244,21 @@ impl ViewerState {
                             .to_owned()
                         };
                         match book {
+                            budget_window::Win95BudgetBook::Taxes => Some((
+                                book,
+                                win95_tax_book_rows(&self.city, month)
+                                    .iter()
+                                    .map(|row| {
+                                        let mut cells = vec![name(row.month)];
+                                        for sector in 0..3 {
+                                            cells.push(format!("{}%", row.rates[sector]));
+                                            cells.push(row.revenue[sector].to_string());
+                                        }
+                                        cells.push(row.total.to_string());
+                                        cells
+                                    })
+                                    .collect(),
+                            )),
                             budget_window::Win95BudgetBook::Education => Some((
                                 book,
                                 win95_education_book_rows(&self.city, month)

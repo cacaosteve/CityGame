@@ -18068,3 +18068,26 @@ fn win95_education_and_transit_book_rows_follow_the_pe_arithmetic() {
     assert_eq!(rows[0].costs, [0, 0, 0, 0, 0, -1]);
     assert_eq!(rows[0].total, -1);
 }
+
+#[test]
+fn win95_tax_book_rows_follow_the_41a050_arithmetic() {
+    use crate::app::budget::win95_tax_book_rows;
+    let mut city = City::new_blank("/tmp/citygame-tax-book.sc2", "TaxBook").unwrap();
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+    for (row, base, rate) in [(0usize, 1000u32, 7u32), (1, 500, 7), (2, 200, 9)] {
+        let offset = budget_row_misc_offset_for_city(&city, row, 0).unwrap();
+        let mut values = city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        let (c0, f0) = pe_budget_month_history_fields(0);
+        values[c0] = base;
+        values[f0] = rate;
+        city.set_budget_misc_u32_values(offset, &values);
+    }
+    let rows = win95_tax_book_rows(&city, 11);
+    // Products 7000, 3500, 1800; revenue = (product + product % 900) / 900.
+    assert_eq!(rows[0].rates, [7, 7, 9]);
+    assert_eq!(
+        rows[0].revenue,
+        [(7000 + 7000 % 900) / 900, (3500 + 3500 % 900) / 900, 2]
+    );
+    assert_eq!(rows[0].total, 7000 / 900 + 3500 / 900 + 1800 / 900);
+}

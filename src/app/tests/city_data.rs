@@ -5697,6 +5697,10 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         "tick,phase,age,qd_before,game_before,app_before,qd_after,game_after,app_after,days"
     )
     .unwrap();
+    let actor_xthg_dir = std::env::var_os("CITYGAME_MAC_R20_ACTOR_XTHG_DIR").map(PathBuf::from);
+    if let Some(dir) = &actor_xthg_dir {
+        std::fs::create_dir_all(dir).expect("create actor XTHG dump directory");
+    }
     let mut actor_timer_trace = std::env::var_os("CITYGAME_MAC_R20_ACTOR_TIMER_TRACE")
         .map(|path| std::fs::File::create(path).expect("create R20 actor timer trace"));
     let actor_refresh_at_check_tick =
@@ -6206,6 +6210,17 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                     rng_after_actor.2,
                 )
                 .unwrap();
+                if let Some(dir) = &actor_xthg_dir {
+                    let local_cgms = crate::city::cgms_v4_from_city_for_test(&state.city).unwrap();
+                    std::fs::write(
+                        dir.join(format!(
+                            "actor-{:08x}{:08x}{:04x}-xthg.bin",
+                            rng_before_actor.0, rng_before_actor.1, rng_before_actor.2
+                        )),
+                        &local_cgms[cgms_xthg_start..],
+                    )
+                    .expect("write CityGame actor XTHG");
+                }
             }
             if !route_capture_only && tick == 5748 {
                 assert_eq!(

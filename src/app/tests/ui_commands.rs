@@ -1693,7 +1693,7 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
     let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
     let tax = budget_window::win95_group_adjust_rect(dialog, 0, true).unwrap();
     let service = budget_window::win95_group_adjust_rect(dialog, 7, false).unwrap();
-    let auto_budget = budget_auto_budget_rect(dialog);
+    let book_ok = crate::app::dialog_layout::budget_book_ok_rect(dialog);
     let issue_bond = budget_bond_button_rect(dialog, true);
     let repay_bond = budget_bond_button_rect(dialog, false);
 
@@ -1719,11 +1719,11 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
     );
     assert_eq!(
         city_info_dialog_hit_test(
-            Vec2::new(auto_budget.x + 8.0, auto_budget.y + 8.0),
+            Vec2::new(book_ok.x + 8.0, book_ok.y + 8.0),
             window_size,
             CityInfoDialog::Budget
         ),
-        Some(CityInfoDialogAction::ToggleAutoBudget)
+        Some(CityInfoDialogAction::CloseBudgetBook)
     );
     assert_eq!(
         city_info_dialog_hit_test(
@@ -1753,7 +1753,7 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
     ));
     assert_eq!(
         city_info_dialog_hit_test(
-            Vec2::new(auto_budget.x + 8.0, auto_budget.y + 8.0),
+            Vec2::new(issue_bond.x + 8.0, issue_bond.y + 8.0),
             window_size,
             CityInfoDialog::Map
         ),
@@ -1786,19 +1786,22 @@ fn industry_dialog_hit_tests_tax_controls_only_for_industry() {
             delta: -BUDGET_TAX_STEP
         })
     );
-    // This screen point overlaps the grouped Police button in Budget's own,
-    // independently scaled layout. Hit testing must follow the active dialog.
+    // The Budget dialog's Police spin sits at its own, independently scaled
+    // position. Hit testing must follow the active dialog.
+    let budget = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
+    let police = budget_window::win95_group_adjust_rect(budget, 3, true).unwrap();
+    let point = Vec2::new(police.x + 8.0, police.y + 4.0);
     assert_eq!(
-        city_info_dialog_hit_test(
-            Vec2::new(tax.x + 8.0, tax.y + 8.0),
-            window_size,
-            CityInfoDialog::Budget
-        ),
+        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Budget),
         Some(CityInfoDialogAction::AdjustBudgetFunding {
             service_index: 0,
             delta: BUDGET_FUNDING_STEP,
         })
     );
+    assert!(!matches!(
+        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Industry),
+        Some(CityInfoDialogAction::AdjustBudgetFunding { .. })
+    ));
 }
 
 #[test]
@@ -9630,8 +9633,12 @@ fn budget_window_controls_hit_their_visible_positions_at_every_scale() {
             Some(CityInfoDialogAction::Close)
         );
         assert_eq!(
-            city_info_dialog_hit_test(center(budget_auto_budget_rect(page)), window, dialog),
-            Some(CityInfoDialogAction::ToggleAutoBudget)
+            city_info_dialog_hit_test(
+                center(crate::app::dialog_layout::budget_book_ok_rect(page)),
+                window,
+                dialog
+            ),
+            Some(CityInfoDialogAction::CloseBudgetBook)
         );
         assert_eq!(
             city_info_dialog_hit_test(center(budget_bond_button_rect(page, true)), window, dialog),
@@ -11893,16 +11900,12 @@ fn win95_terrain_generation_requests_the_generator_sound() {
 
 #[test]
 fn win95_budget_bond_book_button_toggles_the_history_list() {
-    use crate::app::{budget_window, dialog_layout::budget_bond_book_rect};
+    use crate::app::{budget_window, dialog_layout::budget_row_book_rect};
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
-    let book = budget_bond_book_rect(dialog);
+    // Control 140, row 2 (Bond Payments), opens the bonds list.
+    let book = budget_row_book_rect(dialog, 2);
     let issue = budget_window::bond_rect(dialog, true);
-    let auto = budget_window::auto_rect(dialog);
-    // The new button must not overlap its neighbours.
-    for other in [issue, auto] {
-        assert!(book.x + book.w <= other.x || other.x + other.w <= book.x);
-    }
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(book.x + 8.0, book.y + 8.0),
@@ -11971,9 +11974,10 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
         solids.len()
     };
     assert_ne!(draw_with(None, None), draw_with(Some(rows), None));
-    // Show Bonds sits left of Issue bond and swaps the list for the Loan Rating dialog.
+    // Template 121 order: Show Bonds, Issue Bond, Repay Bond, OK (stacked here);
+    // Show Bonds swaps the list for the Loan Rating dialog.
     let show = crate::app::dialog_layout::budget_show_bonds_rect(dialog);
-    assert!(show.x + show.w <= issue.x && book.x + book.w <= show.x);
+    assert!(show.y + show.h <= issue.y);
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(show.x + 8.0, show.y + 8.0),

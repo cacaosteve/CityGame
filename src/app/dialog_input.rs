@@ -374,12 +374,24 @@ pub(super) fn apply_city_info_dialog_action(
             }
         }
         CityInfoDialogAction::ToggleBondBook => {
-            // The bottom button opens the bonds list and closes whichever list is up.
-            state.budget_book_open = state
-                .budget_book_open
-                .is_none()
-                .then_some(budget_window::Win95BudgetBook::Bonds);
-            state.play_click_sound(sound);
+            // Row 2 BOOK (control 140) opens the bonds list over the rows.
+            if state.budget_book_open.is_none() {
+                state.budget_book_open = Some(budget_window::Win95BudgetBook::Bonds);
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::CloseBudgetBook => {
+            // OK: the Loan Rating dialog returns to the bonds list, any list closes.
+            let next = match state.budget_book_open {
+                Some(budget_window::Win95BudgetBook::Loan) => {
+                    Some(budget_window::Win95BudgetBook::Bonds)
+                }
+                _ => None,
+            };
+            if state.budget_book_open.is_some() && next != state.budget_book_open {
+                state.budget_book_open = next;
+                state.play_click_sound(sound);
+            }
         }
         CityInfoDialogAction::ToggleLoanRating => {
             // `Show Bonds` (208) opens the Loan Rating dialog; its OK returns to the list.
@@ -443,6 +455,9 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::IssueBond | CityInfoDialogAction::RepayBond
+            if state.budget_book_open != Some(budget_window::Win95BudgetBook::Bonds)
+                && state.engine_fidelity.uses_win95() => {}
         CityInfoDialogAction::IssueBond => {
             let issued = if state.engine_fidelity.uses_win95() {
                 let prompt = state.win95_issue_bond_prompt();
@@ -746,6 +761,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         if point_in_float_rect(screen, budget_row_book_rect(dialog, 1)) {
             return Some(CityInfoDialogAction::OpenOrdinancesBook);
         }
+        if point_in_float_rect(screen, budget_row_book_rect(dialog, 2)) {
+            return Some(CityInfoDialogAction::ToggleBondBook);
+        }
         for (index, book) in [
             (0, budget_window::Win95BudgetBook::Taxes),
             (3, budget_window::Win95BudgetBook::Police),
@@ -758,14 +776,11 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 return Some(CityInfoDialogAction::ToggleBudgetBook(book));
             }
         }
-        if point_in_float_rect(screen, budget_bond_book_rect(dialog)) {
-            return Some(CityInfoDialogAction::ToggleBondBook);
+        if point_in_float_rect(screen, budget_book_ok_rect(dialog)) {
+            return Some(CityInfoDialogAction::CloseBudgetBook);
         }
         if point_in_float_rect(screen, budget_show_bonds_rect(dialog)) {
             return Some(CityInfoDialogAction::ToggleLoanRating);
-        }
-        if point_in_float_rect(screen, budget_auto_budget_rect(dialog)) {
-            return Some(CityInfoDialogAction::ToggleAutoBudget);
         }
         if point_in_float_rect(screen, budget_bond_button_rect(dialog, true)) {
             return Some(CityInfoDialogAction::IssueBond);

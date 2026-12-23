@@ -1,11 +1,10 @@
 //! Shared geometry and hit-testing for modal and city-information dialogs.
 
 use super::dialogs::{
-    ARCOLOGY_CARD_H, ARCOLOGY_CARD_W, ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W,
-    ARCOLOGY_INFO_H, ARCOLOGY_INFO_W, ArcologyDialogAction, CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W,
-    CITY_MAP_GRID, CityInfoDialog, MilitaryBaseDialogAction, POWER_PLANT_CARD_H,
-    POWER_PLANT_CARD_W, POWER_PLANT_CHOICES, POWER_PLANT_DIALOG_H, POWER_PLANT_DIALOG_W,
-    POWER_PLANT_INFO_H, POWER_PLANT_INFO_W, PowerPlantDialogAction, SignDialogAction,
+    ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W, ArcologyDialogAction,
+    CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CITY_MAP_GRID, CityInfoDialog,
+    MilitaryBaseDialogAction, POWER_PLANT_CHOICES, POWER_PLANT_DIALOG_H, POWER_PLANT_DIALOG_W,
+    PowerPlantDialogAction, SignDialogAction,
 };
 use super::*;
 use sdl3::rect::Rect;
@@ -266,10 +265,6 @@ pub(super) fn graph_scale_rect(dialog: FloatRect, scale_index: usize) -> FloatRe
     }
 }
 
-pub(super) fn budget_auto_budget_rect(dialog: FloatRect) -> FloatRect {
-    budget_window::auto_rect(dialog)
-}
-
 pub(super) fn budget_row_book_rect(dialog: FloatRect, index: usize) -> FloatRect {
     budget_window::win95_row_book_rect(dialog, index)
 }
@@ -286,8 +281,8 @@ pub(super) fn budget_advice_ok_rect(dialog: FloatRect) -> FloatRect {
     budget_window::advice_ok_rect(dialog)
 }
 
-pub(super) fn budget_bond_book_rect(dialog: FloatRect) -> FloatRect {
-    budget_window::bond_book_rect(dialog)
+pub(super) fn budget_book_ok_rect(dialog: FloatRect) -> FloatRect {
+    budget_window::book_ok_rect(dialog)
 }
 
 pub(super) fn budget_show_bonds_rect(dialog: FloatRect) -> FloatRect {

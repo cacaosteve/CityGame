@@ -3,7 +3,15 @@ use super::*;
 use crate::newspaper_font as typeface;
 
 const WIDTH: f32 = 1000.0;
-const HEIGHT: f32 = 810.0;
+/// Win95 DIALOG 102 is 240x251 dialog units; one unit is `WIDTH / 240` logical
+/// pixels, below a caption bar of `TITLE`.
+const DU: f32 = WIDTH / 240.0;
+const TITLE: f32 = 34.0;
+const HEIGHT: f32 = TITLE + 251.0 * DU;
+const FACE: [f32; 4] = [0.753, 0.753, 0.753, 1.0];
+const SHADOW: [f32; 4] = [0.50, 0.50, 0.50, 1.0];
+const WHITE_FACE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const INK: [f32; 4] = [0.011, 0.018, 0.024, 1.0];
 const MUTED: [f32; 4] = [0.15, 0.18, 0.20, 1.0];
 const NAVY: [f32; 4] = [0.016, 0.042, 0.065, 1.0];
@@ -374,19 +382,21 @@ fn area(page: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
     }
 }
 
-pub(super) fn close_rect(page: FloatRect) -> FloatRect {
-    area(page, 888.0, 24.0, 84.0, 34.0)
+/// A DIALOG 102 control rectangle given in dialog units.
+fn du_area(page: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
+    area(page, x * DU, TITLE + y * DU, w * DU, h * DU)
 }
+/// Logical y of Win95 budget row `index` (control rows sit at `40 + 20 * index` DU).
 fn win95_row_y(index: usize) -> f32 {
-    234.0 + index as f32 * 48.0
+    TITLE + (40.0 + 20.0 * index as f32) * DU
 }
-/// Win95 per-row `BOOK` button (Police, Fire and Health rows: 3, 4, 5).
+/// Win95 per-row `BOOK` button (9x9 DU owner-draw control at x=193).
 pub(super) fn win95_row_book_rect(page: FloatRect, index: usize) -> FloatRect {
-    area(page, 306.0, win95_row_y(index) - 1.0, 54.0, 22.0)
+    du_area(page, 193.0, 40.0 + 20.0 * index as f32, 9.0, 9.0)
 }
-/// Win95 per-row `ADVICE` button (DIALOG 102 control at the right of `BOOK`).
+/// Win95 per-row `ADVICE` button (9x9 DU owner-draw control at x=214).
 pub(super) fn win95_row_advice_rect(page: FloatRect, index: usize) -> FloatRect {
-    area(page, 364.0, win95_row_y(index) - 1.0, 60.0, 22.0)
+    du_area(page, 214.0, 40.0 + 20.0 * index as f32, 9.0, 9.0)
 }
 /// Funding editor strip under the Education (templates 125: two editors) and
 /// Transit (126: six editors) lists; `slot` 0..6, minus then plus spin button.
@@ -406,15 +416,8 @@ pub(super) fn advice_panel_rect(page: FloatRect) -> FloatRect {
 pub(super) fn advice_ok_rect(page: FloatRect) -> FloatRect {
     area(page, 584.0, 448.0, 96.0, 36.0)
 }
-fn adjust_rect_at(page: FloatRect, y: f32, increase: bool) -> FloatRect {
-    area(
-        page,
-        if increase { 540.0 } else { 426.0 },
-        y - 1.0,
-        24.0,
-        22.0,
-    )
-}
+/// Win95 row spin (scroll-bar control 10x15 DU at x=90): the upper arrow is
+/// `SB_LINEUP` (increase), the lower arrow `SB_LINEDOWN` (decrease).
 pub(super) fn win95_group_adjust_rect(
     page: FloatRect,
     group_index: usize,
@@ -423,22 +426,33 @@ pub(super) fn win95_group_adjust_rect(
     if !matches!(group_index, 0 | 3 | 4 | 5 | 6 | 7) {
         return None;
     }
-    Some(adjust_rect_at(page, win95_row_y(group_index), increase))
+    let y = 40.0 + 20.0 * group_index as f32;
+    Some(du_area(
+        page,
+        90.0,
+        if increase { y } else { y + 7.5 },
+        10.0,
+        7.5,
+    ))
 }
-pub(super) fn auto_rect(page: FloatRect) -> FloatRect {
-    area(page, 28.0, 716.0, 210.0, 36.0)
+/// The lists' buttons share the free right column below the rows
+/// (template 121 puts Show Bonds, Issue Bond, Repay Bond and OK in one row).
+fn book_button_rect(page: FloatRect, slot: usize) -> FloatRect {
+    area(page, 796.0, 868.0 + 42.0 * slot as f32, 196.0, 36.0)
 }
-/// Win95 Bond Payments `BOOK` toggle, left of the "Bonds are $10,000 each" note.
-pub(super) fn bond_book_rect(page: FloatRect) -> FloatRect {
-    area(page, 250.0, 716.0, 150.0, 36.0)
-}
-/// Win95 `Show Bonds` (`208`) / OK toggle; replaces the bond-size note while a bonds list is up.
+/// Win95 `Show Bonds` (`208`) button of the bonds list.
 pub(super) fn show_bonds_rect(page: FloatRect) -> FloatRect {
-    area(page, 414.0, 716.0, 160.0, 36.0)
+    book_button_rect(page, 0)
 }
-
 pub(super) fn bond_rect(page: FloatRect, issue: bool) -> FloatRect {
-    area(page, if issue { 586.0 } else { 784.0 }, 716.0, 188.0, 36.0)
+    book_button_rect(page, if issue { 1 } else { 2 })
+}
+/// OK of the open list (the Loan Rating dialog's OK returns to the bonds list).
+pub(super) fn book_ok_rect(page: FloatRect) -> FloatRect {
+    book_button_rect(page, 3)
+}
+pub(super) fn close_rect(page: FloatRect) -> FloatRect {
+    du_area(page, 194.0, 2.0, 44.0, 14.0)
 }
 
 fn money(value: i64) -> String {
@@ -451,6 +465,10 @@ fn money(value: i64) -> String {
         grouped.push(ch);
     }
     format!("{}${grouped}", if value < 0 { "-" } else { "" })
+}
+/// `money` without the dollar sign, for fields whose label already ends in `$`.
+fn plain_money(value: i64) -> String {
+    money(value).replacen('$', "", 1)
 }
 fn cash_color(value: i64) -> [f32; 4] {
     if value < 0 {
@@ -561,45 +579,72 @@ impl Canvas<'_> {
     fn button(&mut self, rect: FloatRect, label: &str, active: bool, enabled: bool) {
         self.button_pad(rect, label, active, enabled, 16.0);
     }
+    /// Win95 bevel (`raised` buttons, sunken fields) in logical coordinates.
+    fn bevel(&mut self, x: f32, y: f32, w: f32, h: f32, raised: bool, fill: [f32; 4]) {
+        let (light, dark) = if raised {
+            (WHITE_FACE, SHADOW)
+        } else {
+            (SHADOW, WHITE_FACE)
+        };
+        self.rect(x, y, w, h, fill);
+        self.rect(x, y, w, 2.0, light);
+        self.rect(x, y, 2.0, h, light);
+        self.rect(x, y + h - 2.0, w, 2.0, dark);
+        self.rect(x + w - 2.0, y, 2.0, h, dark);
+        self.rect(x - 1.0, y + h - 1.0, w + 2.0, 1.0, BLACK);
+        self.rect(x + w - 1.0, y - 1.0, 1.0, h + 2.0, BLACK);
+        if !raised {
+            self.rect(x, y, w, 1.0, BLACK);
+            self.rect(x, y, 1.0, h, BLACK);
+        }
+    }
     fn button_pad(&mut self, rect: FloatRect, label: &str, active: bool, enabled: bool, pad: f32) {
         let scale = self.page.w / WIDTH;
         let x = (rect.x - self.page.x) / scale;
         let y = (rect.y - self.page.y) / scale;
         let w = rect.w / scale;
         let h = rect.h / scale;
-        let fill = if active {
-            NAVY
-        } else if enabled {
-            WHITE
-        } else {
-            [0.80, 0.82, 0.81, 1.0]
-        };
-        self.rect(x, y, w, h, fill);
-        self.rect(x, y, w, 0.8, LINE);
-        self.rect(x, y + h - 0.8, w, 0.8, LINE);
-        self.rect(x, y, 0.8, h, LINE);
-        self.rect(x + w - 0.8, y, 0.8, h, LINE);
+        self.bevel(x, y, w, h, !active, if active { NAVY } else { FACE });
         let color = if active {
             WHITE
         } else if enabled {
-            INK
+            BLACK
         } else {
-            MUTED
+            SHADOW
         };
         let size = (17.0_f32 / 7.2).min((w - pad) / typeface::width(label, 1.0).max(1.0));
         let label_x = x + (w - typeface::width(label, size)) * 0.5;
-        self.text(label, label_x, y + 9.0, w - 8.0, size * 7.2, color, false);
+        self.text(
+            label,
+            label_x,
+            y + (h - 17.0) * 0.5,
+            w - 8.0,
+            size * 7.2,
+            color,
+            false,
+        );
     }
-    fn adjust_at(&mut self, y: f32, increase: bool, enabled: bool) {
-        let rect = adjust_rect_at(self.page, y, increase);
-        self.button(rect, "", false, enabled);
-        let x = if increase { 540.0 } else { 426.0 };
-        let y = y - 1.0;
-        let color = if enabled { INK } else { LINE };
-        // Geometry avoids missing '+' glyphs in the legacy menu font fallback.
-        self.rect(x + 7.0, y + 10.0, 10.0, 1.5, color);
-        if increase {
-            self.rect(x + 11.0, y + 6.0, 1.5, 10.0, color);
+    /// One row's scroll-bar spin: arrows stacked in the 10x15 DU control.
+    fn spin(&mut self, page: FloatRect, group_index: usize, enabled: bool) {
+        let scale = page.w / WIDTH;
+        for increase in [true, false] {
+            let Some(rect) = win95_group_adjust_rect(page, group_index, increase) else {
+                return;
+            };
+            let (x, y) = ((rect.x - page.x) / scale, (rect.y - page.y) / scale);
+            let (w, h) = (rect.w / scale, rect.h / scale);
+            self.bevel(x, y, w, h, true, FACE);
+            let color = if enabled { BLACK } else { SHADOW };
+            let (cx, cy) = (x + w * 0.5, y + h * 0.5);
+            for step in 0..4 {
+                let half = 2.0 + 3.0 * step as f32;
+                let dy = if increase {
+                    -6.0 + 3.0 * step as f32
+                } else {
+                    6.0 - 3.0 * step as f32 - 3.0
+                };
+                self.rect(cx - half, cy + dy, half * 2.0, 3.0, color);
+            }
         }
     }
 }
@@ -625,7 +670,7 @@ pub(super) fn draw(
         [0.0, 0.0, 0.0, 0.35],
         depth,
     );
-    push_ui_rect(solids, page, [0.90, 0.91, 0.89, 1.0], depth + 0.05);
+    push_ui_rect(solids, page, FACE, depth + 0.05);
     let mut c = Canvas {
         page,
         solids,
@@ -638,40 +683,108 @@ pub(super) fn draw(
     } else {
         (NAVY, WHITE)
     };
-    c.rect(0.0, 0.0, WIDTH, 88.0, header);
-    c.text("City Budget", 28.0, 18.0, 750.0, 34.0, header_text, false);
+    c.rect(0.0, 0.0, WIDTH, TITLE, header);
+    c.text("Budget", 14.0, 6.0, 300.0, 22.0, header_text, false);
+    // Edit 101 (3,1,91,33 DU): city name and date.
+    c.bevel(
+        3.0 * DU,
+        TITLE + DU,
+        91.0 * DU,
+        33.0 * DU,
+        false,
+        WHITE_FACE,
+    );
     c.text(
-        &format!("{}  /  {}", content.city, content.date),
-        28.0,
-        60.0,
-        800.0,
-        15.0,
-        header_text,
+        content.city,
+        3.0 * DU + 12.0,
+        TITLE + DU + 18.0,
+        91.0 * DU - 24.0,
+        30.0,
+        BLACK,
         false,
     );
-    c.button(close_rect(page), "Done", false, true);
-    let income: i64 = content.entries.iter().map(|row| row.annual.max(0)).sum();
-    let expense: i64 = content.entries.iter().map(|row| row.annual.min(0)).sum();
-    let annual_net = income + expense;
-    for (x, label, value, color) in [
-        (28.0, "CURRENT FUNDS", money(content.funds), INK),
-        (
-            352.0,
-            "PLANNED ANNUAL BALANCE",
-            money(annual_net),
-            cash_color(annual_net),
-        ),
-        (
-            676.0,
-            "OUTSTANDING BONDS",
-            format!("{}  /  {}", content.bonds, content.rating),
-            INK,
-        ),
-    ] {
-        c.rect(x, 106.0, 296.0, 66.0, WHITE);
-        c.text(label, x + 14.0, 116.0, 268.0, 13.0, MUTED, false);
-        c.text(&value, x + 14.0, 137.0, 268.0, 28.0, color, false);
+    c.text(
+        content.date,
+        3.0 * DU + 12.0,
+        TITLE + DU + 78.0,
+        91.0 * DU - 24.0,
+        26.0,
+        MUTED,
+        false,
+    );
+    // Statics 305/306 (113,9) and (149,9), 40x26 DU, three centred lines.
+    let year = content
+        .date
+        .split_whitespace()
+        .find(|word| word.len() == 4 && word.chars().all(|ch| ch.is_ascii_digit()))
+        .unwrap_or("");
+    let rows_visible = content.bond_book.is_none()
+        && content.service_book.is_none()
+        && content.table_book.is_none()
+        && content.loan_book.is_none();
+    for (x, lines) in [
+        (113.0, [year, "To Date", "Expense"]),
+        (149.0, [year, "Year End", "Estimate"]),
+    ]
+    .into_iter()
+    .filter(|_| rows_visible)
+    {
+        for (line, text) in lines.iter().enumerate() {
+            let width = typeface::width(text, 24.0 / 7.2).min(40.0 * DU);
+            c.text(
+                text,
+                x * DU + (40.0 * DU - width) * 0.5,
+                TITLE + 9.0 * DU + line as f32 * 36.0,
+                40.0 * DU,
+                24.0,
+                BLACK,
+                false,
+            );
+        }
     }
+    c.button(close_rect(page), "Done", false, true);
+    let summary = mac_cashflow_summary(content.entries, content.funds);
+    // Statics (4,200,82,27) / (91,200,95,27) and (4,232,82,9) / (91,232,95,9):
+    // the same four cashflow lines as the Mac panel; the labels end in `$`.
+    for (line, (label, value)) in [
+        ("Year to Date Cashflow $", summary.year_to_date),
+        ("Estimated Cashflow $", summary.estimated),
+        ("Current Funds $", content.funds),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let y = TITLE + 200.0 * DU + line as f32 * 9.0 * DU;
+        c.text(label, 4.0 * DU, y, 82.0 * DU, 24.0, BLACK, true);
+        c.text(
+            &plain_money(*value),
+            91.0 * DU,
+            y,
+            95.0 * DU - 8.0,
+            24.0,
+            cash_color(*value),
+            true,
+        );
+    }
+    let y = TITLE + 232.0 * DU;
+    c.text(
+        "End of Year Funds $",
+        4.0 * DU,
+        y,
+        82.0 * DU,
+        24.0,
+        BLACK,
+        true,
+    );
+    c.text(
+        &plain_money(summary.end_of_year_funds),
+        91.0 * DU,
+        y,
+        95.0 * DU - 8.0,
+        24.0,
+        cash_color(summary.end_of_year_funds),
+        true,
+    );
     if let Some(rows) = content.bond_book {
         // PE bonds dialog list (`0x41b030`): Month / Bond$ / Rate% / Cost$ / Total$.
         c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
@@ -856,79 +969,47 @@ pub(super) fn draw(
             c.text(&row.total.to_string(), 790.0, y, 150.0, 19.0, INK, true);
         }
     } else {
-        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
-        c.text("CATEGORY", 42.0, 199.0, 350.0, 14.0, INK, false);
-        c.text("RATE / FUNDING", 421.0, 199.0, 145.0, 14.0, INK, false);
-        c.text("YEAR TO DATE", 584.0, 199.0, 151.0, 14.0, INK, true);
-        c.text("ANNUAL BUDGET", 766.0, 199.0, 192.0, 14.0, INK, true);
         let rows = win95_rows(content.entries);
         for (index, row) in rows.iter().enumerate() {
             let y = win95_row_y(index);
-            c.rect(
-                28.0,
-                y - 7.0,
-                944.0,
-                38.0,
-                if index % 2 == 0 {
-                    WHITE
-                } else {
-                    [0.86, 0.88, 0.86, 1.0]
-                },
-            );
-            if index == 1 || index == 3 || index == 6 || index == 7 {
-                c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
-            }
-            c.text(row.label, 42.0, y, 260.0, 21.0, INK, false);
-            if index <= 1 || (3..=7).contains(&index) {
-                c.button_pad(win95_row_book_rect(page, index), "BOOK", false, true, 6.0);
-            }
-            c.button_pad(
-                win95_row_advice_rect(page, index),
-                "ADVICE",
-                false,
-                true,
-                6.0,
-            );
+            // Statics at x=5: row captions (`Property Taxes` ... `Transit Authority`).
+            c.text(row.label, 5.0 * DU, y + 8.0, 62.0 * DU, 26.0, BLACK, false);
+            c.button_pad(win95_row_book_rect(page, index), "B", false, true, 6.0);
+            c.button_pad(win95_row_advice_rect(page, index), "?", false, true, 6.0);
             if let Some(setting) = row.setting {
                 // PE group handlers gate each underlying rate independently, so
                 // the displayed average cannot determine whether the whole group
                 // has reached either bound.
-                c.adjust_at(y, false, true);
-                c.adjust_at(y, true, true);
-                let value = format!("{setting}%");
-                let width = typeface::width(&value, 19.0 / 7.2);
+                c.spin(page, index, true);
+                // Read-only edits 102/104..108 (68,y,20,15 DU) and the `%` caption.
+                c.bevel(68.0 * DU, y, 20.0 * DU, 15.0 * DU, false, WHITE_FACE);
                 c.text(
-                    &value,
-                    452.0 + (86.0 - width) * 0.5,
-                    y,
-                    86.0,
-                    21.0,
-                    INK,
-                    false,
+                    &setting.to_string(),
+                    68.0 * DU,
+                    y + 12.0,
+                    20.0 * DU - 12.0,
+                    26.0,
+                    BLACK,
+                    true,
                 );
+                c.text("%", 105.0 * DU, y + 8.0, 6.0 * DU, 26.0, BLACK, false);
             }
-            let ytd = row
-                .year_to_date
-                .map(money)
-                .unwrap_or_else(|| "—".to_owned());
-            c.text(
-                &ytd,
-                584.0,
-                y,
-                151.0,
-                21.0,
-                row.year_to_date.map(cash_color).unwrap_or(MUTED),
-                true,
-            );
-            c.text(
-                &money(row.annual),
-                766.0,
-                y,
-                192.0,
-                21.0,
-                cash_color(row.annual),
-                true,
-            );
+            // Read-only edits 200..207 (To Date) and 210..217 (Year End).
+            for (x, value) in [(117.0, row.year_to_date), (152.0, Some(row.annual))] {
+                c.bevel(x * DU, y, 32.0 * DU, 15.0 * DU, false, WHITE_FACE);
+                match value {
+                    Some(value) => c.text(
+                        &plain_money(value),
+                        x * DU,
+                        y + 12.0,
+                        32.0 * DU - 10.0,
+                        24.0,
+                        cash_color(value),
+                        true,
+                    ),
+                    None => c.text("—", x * DU, y + 12.0, 32.0 * DU - 10.0, 24.0, MUTED, true),
+                }
+            }
         }
     }
     for (slot, (label, value)) in content.book_funding.iter().enumerate() {
@@ -946,81 +1027,30 @@ pub(super) fn draw(
         }
         c.text(&format!("{value}%"), x + 78.0, 632.0, 44.0, 15.0, INK, true);
     }
-    c.rect(28.0, 650.0, 944.0, 1.0, LINE);
-    c.text("Annual income", 28.0, 668.0, 150.0, 16.0, MUTED, false);
-    c.text(&money(income), 180.0, 665.0, 206.0, 23.0, INCOME, false);
-    c.text("Annual spending", 454.0, 668.0, 170.0, 16.0, MUTED, false);
-    c.text(&money(expense), 632.0, 665.0, 340.0, 23.0, EXPENSE, true);
-    c.button(
-        auto_rect(page),
-        if content.auto_budget {
-            "Auto Budget: On"
-        } else {
-            "Auto Budget: Off"
-        },
-        content.auto_budget,
-        true,
-    );
-    c.button(
-        bond_book_rect(page),
-        if content.bond_book.is_some()
-            || content.service_book.is_some()
-            || content.table_book.is_some()
-            || content.loan_book.is_some()
-        {
-            "Close Book"
-        } else {
-            "Bond Book"
-        },
-        content.bond_book.is_some()
-            || content.service_book.is_some()
-            || content.table_book.is_some()
-            || content.loan_book.is_some(),
-        true,
-    );
-    if content.bond_book.is_some() || content.loan_book.is_some() {
+    // The lists' buttons (template 121: Show Bonds, Issue Bond, Repay Bond, OK).
+    let bonds_list = content.bond_book.is_some();
+    if bonds_list {
+        c.button(show_bonds_rect(page), "Show Bonds", false, true);
         c.button(
-            show_bonds_rect(page),
-            if content.loan_book.is_some() {
-                "OK"
-            } else {
-                "Show Bonds"
-            },
-            content.loan_book.is_some(),
-            true,
-        );
-    } else {
-        c.text(
-            "Bonds are $10,000 each",
-            414.0,
-            727.0,
-            160.0,
-            15.0,
-            MUTED,
+            bond_rect(page, true),
+            "Issue Bond",
             false,
+            content.can_issue,
+        );
+        c.button(
+            bond_rect(page, false),
+            "Repay Bond",
+            false,
+            content.can_repay,
         );
     }
-    c.button(
-        bond_rect(page, true),
-        "Issue bond",
-        false,
-        content.can_issue,
-    );
-    c.button(
-        bond_rect(page, false),
-        "Repay bond",
-        false,
-        content.can_repay,
-    );
-    c.text(
-        "Annual budget uses current rates and funding. A dash means no recorded YTD amount.",
-        28.0,
-        776.0,
-        944.0,
-        13.0,
-        MUTED,
-        false,
-    );
+    if bonds_list
+        || content.loan_book.is_some()
+        || content.service_book.is_some()
+        || content.table_book.is_some()
+    {
+        c.button(book_ok_rect(page), "OK", false, true);
+    }
     if let Some(message) = content.advice {
         c.depth += 0.5;
         let panel = advice_panel_rect(page);
@@ -2272,11 +2302,51 @@ mod tests {
                 );
             }
             for row in [0, 3, 4, 5, 6, 7] {
-                let left = win95_group_adjust_rect(page, row, false).unwrap();
-                let right = win95_group_adjust_rect(page, row, true).unwrap();
-                assert!(left.x + left.w < right.x && right.x + right.w < page.x + page.w);
+                // The scroll-bar spin stacks its up arrow over its down arrow.
+                let down = win95_group_adjust_rect(page, row, false).unwrap();
+                let up = win95_group_adjust_rect(page, row, true).unwrap();
+                assert!(up.y + up.h <= down.y + 0.01 && (up.x - down.x).abs() < 0.01);
+                assert!(down.x + down.w < page.x + page.w && down.y + down.h < page.y + page.h);
             }
         }
+    }
+
+    #[test]
+    fn win95_budget_controls_follow_template_102_in_dialog_units() {
+        // DIALOG 102: 240x251 DU; BOOK (193,y) and ADVICE (214,y) are 9x9, the
+        // spin scroll bar is (90,y) 10x15, rows sit 20 DU apart from y=40, and
+        // Done is (194,2) 44x14.
+        let page = FloatRect {
+            x: 0.0,
+            y: 0.0,
+            w: WIDTH,
+            h: HEIGHT,
+        };
+        let du = WIDTH / 240.0;
+        let close = close_rect(page);
+        assert!((close.x - 194.0 * du).abs() < 0.01 && (close.w - 44.0 * du).abs() < 0.01);
+        assert!((close.y - (TITLE + 2.0 * du)).abs() < 0.01 && (close.h - 14.0 * du).abs() < 0.01);
+        for index in 0..8 {
+            let top = TITLE + (40.0 + 20.0 * index as f32) * du;
+            let book = win95_row_book_rect(page, index);
+            let advice = win95_row_advice_rect(page, index);
+            assert!((book.x - 193.0 * du).abs() < 0.01 && (book.y - top).abs() < 0.01);
+            assert!((book.w - 9.0 * du).abs() < 0.01 && (book.h - 9.0 * du).abs() < 0.01);
+            assert!((advice.x - 214.0 * du).abs() < 0.01 && (advice.y - top).abs() < 0.01);
+        }
+        for row in [0, 3, 4, 5, 6, 7] {
+            let top = TITLE + (40.0 + 20.0 * row as f32) * du;
+            let up = win95_group_adjust_rect(page, row, true).unwrap();
+            let down = win95_group_adjust_rect(page, row, false).unwrap();
+            assert!((up.x - 90.0 * du).abs() < 0.01 && (up.y - top).abs() < 0.01);
+            assert!((down.y - (top + 7.5 * du)).abs() < 0.01);
+            assert!((up.h + down.h - 15.0 * du).abs() < 0.01 && (up.w - 10.0 * du).abs() < 0.01);
+        }
+        // Ordinances and Bond Payments have no spin (no template control).
+        assert!(win95_group_adjust_rect(page, 1, true).is_none());
+        assert!(win95_group_adjust_rect(page, 2, true).is_none());
+        // The page is the 240x251 DU client below the caption bar.
+        assert!((HEIGHT - TITLE - 251.0 * du).abs() < 0.01);
     }
 
     #[test]

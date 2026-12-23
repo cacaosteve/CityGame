@@ -464,6 +464,29 @@ impl ViewerState {
         }
     }
 
+    /// Mac CODE 8 `export_240` sets `[d404]` bits 0–2 for coal, hydro and oil,
+    /// and bits 3–8 from cleared power timers 0–5. It skips nuclear while the
+    /// Nuclear Free Zone ordinance (`ffffeff3` bit 1) is enacted. CODE 11
+    /// `0x4f4` then lists the set bits in order.
+    pub(super) fn mac_power_plant_slots(&self) -> Option<Vec<usize>> {
+        (self.engine_fidelity == EngineFidelity::Mac68k).then(|| {
+            let nuclear_free = super::ordinances::ordinance_enabled_for_city_with_fidelity(
+                &self.city,
+                super::ordinances::ORDINANCE_NUCLEAR_FREE_ZONE,
+                self.engine_fidelity,
+            );
+            super::dialogs::POWER_PLANT_CHOICES
+                .iter()
+                .enumerate()
+                .filter(|(_, choice)| {
+                    self.tool_technology_available(choice.tool)
+                        && !(nuclear_free && choice.tool == EditTool::PowerPlantNuclear)
+                })
+                .map(|(index, _)| index)
+                .collect()
+        })
+    }
+
     /// Mac CODE 8 `0x478a` counts cleared arcology timers 12–15 into `[d5c2]`;
     /// the picker then shows the first that many cards in fixed order.
     pub(super) fn mac_arcology_cards(&self) -> Option<usize> {

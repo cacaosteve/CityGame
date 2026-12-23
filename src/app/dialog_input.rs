@@ -65,10 +65,18 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if state.power_plant_dialog.is_some() {
-        if let Some(action) = power_plant_dialog_hit_test(screen, window_size) {
+        if let Some(action) = power_plant_dialog_hit_test(
+            screen,
+            window_size,
+            state.mac_power_plant_slots().as_deref(),
+        ) {
             state.handle_power_plant_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
-        } else if !point_in_power_plant_dialog(screen, window_size) {
+        } else if !point_in_power_plant_dialog(
+            screen,
+            window_size,
+            state.mac_power_plant_slots().map(|slots| slots.len()),
+        ) {
             state.close_power_plant_dialog();
         }
         return true;
@@ -589,7 +597,11 @@ pub(super) fn handle_modal_pointer_up(
     }
     if state.power_plant_dialog.is_some() {
         state.handle_power_plant_dialog_mouse_up(
-            power_plant_dialog_hit_test(screen, window_size),
+            power_plant_dialog_hit_test(
+                screen,
+                window_size,
+                state.mac_power_plant_slots().as_deref(),
+            ),
             video,
             window.id(),
         );

@@ -5805,40 +5805,133 @@ fn highway_xter_0x06_stamps_class2_underlay_not_dialog_0x74() {
 #[test]
 fn power_plant_dialog_hit_tests_cancel_info_and_choice_cards() {
     let window_size = (1024, 768);
-    let dialog = power_plant_dialog_rect(window_size);
-    let cancel = power_plant_cancel_rect(dialog);
+    let dialog = power_plant_dialog_rect(window_size, None);
+    let cancel = power_plant_cancel_rect(dialog, None);
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size),
+        power_plant_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size, None),
         Some(PowerPlantDialogAction::Cancel)
     );
 
-    let info = power_plant_info_rect(dialog, 0);
+    let info = power_plant_info_rect(dialog, 0, None);
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size),
+        power_plant_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size, None),
         Some(PowerPlantDialogAction::Info(EditTool::PowerPlantCoal))
     );
 
-    let hydro = power_plant_card_rect(dialog, 1);
+    let hydro = power_plant_card_rect(dialog, 1, None);
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(hydro.x + 4.0, hydro.y + 4.0), window_size),
+        power_plant_dialog_hit_test(Vec2::new(hydro.x + 4.0, hydro.y + 4.0), window_size, None),
         Some(PowerPlantDialogAction::Select(EditTool::PowerPlantHydro))
     );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size),
+        power_plant_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size, None),
         None
     );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(dialog.x + 12.0, dialog.y + 52.0), window_size),
+        power_plant_dialog_hit_test(
+            Vec2::new(dialog.x + 12.0, dialog.y + 52.0),
+            window_size,
+            None
+        ),
         None
     );
     assert!(point_in_power_plant_dialog(
         Vec2::new(dialog.x + 12.0, dialog.y + 52.0),
-        window_size
+        window_size,
+        None
     ));
     assert!(!point_in_power_plant_dialog(
         Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
-        window_size
+        window_size,
+        None
     ));
+}
+
+#[test]
+fn mac_power_plant_picker_packs_enabled_plants_like_code11_4f4() {
+    use crate::app::ordinances::{
+        ORDINANCE_NUCLEAR_FREE_ZONE, set_city_ordinance_enabled_with_fidelity,
+    };
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(200_000);
+    for technology in [
+        Technology::NuclearPower,
+        Technology::SolarPower,
+        Technology::WindPower,
+        Technology::MicrowavePower,
+        Technology::FusionPower,
+    ] {
+        city.set_technology_discovery_year(technology, 2100);
+    }
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3]));
+
+    let window_size = (1920, 1200);
+    let slots = state.mac_power_plant_slots().expect("mac slots");
+    let cards = Some(slots.len());
+    let dialog = power_plant_dialog_rect(window_size, cards);
+    let px = dialog.w / 360.0;
+    assert!((dialog.h / px - 220.0).abs() < 0.01);
+    let rect_px = |rect: FloatRect| {
+        [
+            (rect.x - dialog.x) / px,
+            (rect.y - dialog.y) / px,
+            (rect.x + rect.w - dialog.x) / px,
+            (rect.y + rect.h - dialog.y) / px,
+        ]
+    };
+    let near = |got: [f32; 4], want: [f32; 4]| {
+        got.iter()
+            .zip(want)
+            .all(|(got, want)| (got - want).abs() < 0.01)
+    };
+    assert!(near(
+        rect_px(power_plant_card_rect(dialog, 3, cards)),
+        [4.0, 139.0, 116.0, 216.0]
+    ));
+    assert!(near(
+        rect_px(power_plant_info_rect(dialog, 1, cards)),
+        [160.0, 22.0, 200.0, 37.0]
+    ));
+    assert!(near(
+        rect_px(power_plant_cancel_rect(dialog, cards)),
+        [290.0, 4.0, 350.0, 19.0]
+    ));
+
+    let gas = power_plant_card_rect(dialog, 3, cards);
+    assert_eq!(
+        power_plant_dialog_hit_test(
+            Vec2::new(gas.x + 4.0, gas.y + 4.0),
+            window_size,
+            Some(&slots)
+        ),
+        Some(PowerPlantDialogAction::Select(EditTool::PowerPlantGas))
+    );
+    let empty = power_plant_card_rect(dialog, 4, cards);
+    assert_eq!(
+        power_plant_dialog_hit_test(
+            Vec2::new(empty.x + 4.0, empty.y + 4.0),
+            window_size,
+            Some(&slots)
+        ),
+        None
+    );
+
+    state
+        .city
+        .set_technology_discovery_year(Technology::NuclearPower, 0);
+    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3, 4]));
+    set_city_ordinance_enabled_with_fidelity(
+        &mut state.city,
+        ORDINANCE_NUCLEAR_FREE_ZONE,
+        true,
+        EngineFidelity::Mac68k,
+    );
+    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3]));
+
+    state.engine_fidelity = EngineFidelity::Win95;
+    assert_eq!(state.mac_power_plant_slots(), None);
 }
 
 #[test]
@@ -12236,17 +12329,17 @@ fn win95_property_tax_list_has_res_com_ind_rate_editors() {
 #[test]
 fn win95_power_plant_and_arcology_pickers_follow_templates_113_and_151() {
     // DIALOG 113: 200 x 245 DU, 3 x 3 cards of 59 x 54, INFO above each card.
-    let power = power_plant_dialog_rect((1920, 1200));
+    let power = power_plant_dialog_rect((1920, 1200), None);
     let du = power.w / 200.0;
     assert!((power.h / du - 245.0).abs() < 0.5);
-    let card = power_plant_card_rect(power, 4);
+    let card = power_plant_card_rect(power, 4, None);
     assert!(((card.x - power.x) / du - 69.0).abs() < 0.01);
     assert!(((card.y - power.y) / du - 111.0).abs() < 0.01);
     assert!((card.w / du - 59.0).abs() < 0.01 && (card.h / du - 54.0).abs() < 0.01);
-    let info = power_plant_info_rect(power, 8);
+    let info = power_plant_info_rect(power, 8, None);
     assert!(((info.x - power.x) / du - 149.0).abs() < 0.01);
     assert!(((info.y - power.y) / du - 172.0).abs() < 0.01);
-    let cancel = power_plant_cancel_rect(power);
+    let cancel = power_plant_cancel_rect(power, None);
     assert!(
         ((cancel.x - power.x) / du - 166.0).abs() < 0.01 && (cancel.w / du - 31.0).abs() < 0.01
     );

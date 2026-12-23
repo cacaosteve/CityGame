@@ -1808,7 +1808,11 @@ fn handle_mouse_event(
             let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
             input.mouse_pos = screen;
             state.handle_power_plant_dialog_mouse_up(
-                power_plant_dialog_hit_test(screen, renderer.size()),
+                power_plant_dialog_hit_test(
+                    screen,
+                    renderer.size(),
+                    state.mac_power_plant_slots().as_deref(),
+                ),
                 video,
                 window.id(),
             );

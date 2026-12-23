@@ -45,6 +45,7 @@ pub(super) enum Win95BudgetBook {
     Education,
     Transit,
     Taxes,
+    Loan,
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +76,8 @@ pub(super) struct Content<'a> {
     pub service_book: Option<(Win95BudgetBook, [Win95ServiceBookRow; 12])>,
     /// Education / Transit lists, pre-formatted per row (month, then columns).
     pub table_book: Option<(Win95BudgetBook, Vec<Vec<String>>)>,
+    /// Loan Rating dialog (`0x41e540`) opened by the bonds list's Show Bonds button.
+    pub loan_book: Option<Win95LoanRating>,
     /// Highlighted month (`usize::MAX` for none).
     pub bond_book_month: usize,
 }
@@ -397,6 +400,11 @@ pub(super) fn auto_rect(page: FloatRect) -> FloatRect {
 pub(super) fn bond_book_rect(page: FloatRect) -> FloatRect {
     area(page, 250.0, 716.0, 150.0, 36.0)
 }
+/// Win95 `Show Bonds` (`208`) / OK toggle; replaces the bond-size note while a bonds list is up.
+pub(super) fn show_bonds_rect(page: FloatRect) -> FloatRect {
+    area(page, 414.0, 716.0, 160.0, 36.0)
+}
+
 pub(super) fn bond_rect(page: FloatRect, issue: bool) -> FloatRect {
     area(page, if issue { 586.0 } else { 784.0 }, 716.0, 188.0, 36.0)
 }
@@ -722,6 +730,42 @@ pub(super) fn draw(
                 c.text(cell, x, y, step - 12.0, 19.0, INK, column != 0);
             }
         }
+    } else if let Some(loan) = &content.loan_book {
+        // PE Loan Rating dialog (template 183): labels left, bond rates right.
+        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
+        c.text("LOAN RATING", 42.0, 199.0, 300.0, 14.0, INK, false);
+        c.text("OUTSTANDING BONDS", 560.0, 199.0, 380.0, 14.0, INK, false);
+        let next = loan
+            .next_rate
+            .map_or_else(|| "--".to_owned(), |rate| format!("{rate}%"));
+        for (index, (label, value)) in [
+            ("Loan Rating:", loan.rating.to_owned()),
+            ("Total Bonds", money(loan.total_bonds)),
+            ("Bank Rate%", format!("{}%", loan.bank_rate)),
+            ("Next Bond%", next),
+            ("City Value:", money(loan.city_value)),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let y = 234.0 + index as f32 * 40.0;
+            c.text(label, 42.0, y, 200.0, 19.0, MUTED, false);
+            c.text(value, 250.0, y, 260.0, 19.0, INK, true);
+        }
+        for (column, rates) in loan.rate_columns.iter().enumerate() {
+            let x = 560.0 + column as f32 * 100.0;
+            for (row, rate) in rates.iter().enumerate() {
+                c.text(
+                    &format!("{rate}%"),
+                    x,
+                    234.0 + row as f32 * 33.0,
+                    80.0,
+                    19.0,
+                    INK,
+                    true,
+                );
+            }
+        }
     } else if let Some((kind, rows)) = content.service_book {
         // PE service list (`0x41ede0`): Month / count / Fund% / Cost / Total.
         let heading = match kind {
@@ -865,6 +909,7 @@ pub(super) fn draw(
         if content.bond_book.is_some()
             || content.service_book.is_some()
             || content.table_book.is_some()
+            || content.loan_book.is_some()
         {
             "Close Book"
         } else {
@@ -872,18 +917,32 @@ pub(super) fn draw(
         },
         content.bond_book.is_some()
             || content.service_book.is_some()
-            || content.table_book.is_some(),
+            || content.table_book.is_some()
+            || content.loan_book.is_some(),
         true,
     );
-    c.text(
-        "Bonds are $10,000 each",
-        414.0,
-        727.0,
-        160.0,
-        15.0,
-        MUTED,
-        false,
-    );
+    if content.bond_book.is_some() || content.loan_book.is_some() {
+        c.button(
+            show_bonds_rect(page),
+            if content.loan_book.is_some() {
+                "OK"
+            } else {
+                "Show Bonds"
+            },
+            content.loan_book.is_some(),
+            true,
+        );
+    } else {
+        c.text(
+            "Bonds are $10,000 each",
+            414.0,
+            727.0,
+            160.0,
+            15.0,
+            MUTED,
+            false,
+        );
+    }
     c.button(
         bond_rect(page, true),
         "Issue bond",
@@ -2103,6 +2162,7 @@ mod tests {
                 bond_book: None,
                 service_book: None,
                 table_book: None,
+                loan_book: None,
                 bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());

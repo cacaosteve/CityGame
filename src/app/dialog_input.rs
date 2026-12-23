@@ -373,6 +373,22 @@ pub(super) fn apply_city_info_dialog_action(
                 .then_some(budget_window::Win95BudgetBook::Bonds);
             state.play_click_sound(sound);
         }
+        CityInfoDialogAction::ToggleLoanRating => {
+            // `Show Bonds` (208) opens the Loan Rating dialog; its OK returns to the list.
+            let next = match state.budget_book_open {
+                Some(budget_window::Win95BudgetBook::Bonds) => {
+                    Some(budget_window::Win95BudgetBook::Loan)
+                }
+                Some(budget_window::Win95BudgetBook::Loan) => {
+                    Some(budget_window::Win95BudgetBook::Bonds)
+                }
+                other => other,
+            };
+            if next != state.budget_book_open {
+                state.budget_book_open = next;
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::ToggleBudgetBook(book) => {
             // The row BOOK buttons are hidden while a list replaces the rows.
             if state.budget_book_open.is_none() {
@@ -674,6 +690,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         }
         if point_in_float_rect(screen, budget_bond_book_rect(dialog)) {
             return Some(CityInfoDialogAction::ToggleBondBook);
+        }
+        if point_in_float_rect(screen, budget_show_bonds_rect(dialog)) {
+            return Some(CityInfoDialogAction::ToggleLoanRating);
         }
         if point_in_float_rect(screen, budget_auto_budget_rect(dialog)) {
             return Some(CityInfoDialogAction::ToggleAutoBudget);

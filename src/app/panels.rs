@@ -1212,6 +1212,9 @@ impl ViewerState {
                 .then(|| {
                     win95_bond_book_rows(&self.city, pe_budget_month_index(self.game_clock.month()))
                 }),
+                loan_book: (self.engine_fidelity.uses_win95()
+                    && self.budget_book_open == Some(budget_window::Win95BudgetBook::Loan))
+                .then(|| win95_loan_rating(&self.city)),
                 service_book: self
                     .budget_book_open
                     .filter(|_| self.engine_fidelity.uses_win95())

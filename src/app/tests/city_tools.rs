@@ -17982,6 +17982,41 @@ fn win95_bond_book_rows_follow_the_41b030_arithmetic() {
 }
 
 #[test]
+fn win95_loan_rating_dialog_follows_the_41e540_paint() {
+    use crate::app::budget::win95_loan_rating;
+    let mut city = City::new_blank("/tmp/citygame-loan-rating.sc2", "Loan").unwrap();
+    city.pe_w_national_tax = 4;
+    // No bonds: ratio 0 gives AAA, the next bond adds score + 1 to the bank rate.
+    city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 0);
+    let loan = win95_loan_rating(&city);
+    assert_eq!((loan.rating, loan.total_bonds), ("AAA", 0));
+    assert_eq!((loan.bank_rate, loan.next_rate), (4, Some(5)));
+    assert!(loan.rate_columns.iter().all(Vec::is_empty));
+
+    // 13 bonds on a near-empty city: ratio >= 6 prints F and `--`, 12 rates per column.
+    city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 13);
+    for index in 0..13 {
+        city.set_misc_u32_at(BOND_DATA_MISC_OFFSET + index * 4, 0xabcd_0000 + index as u32 + 1);
+    }
+    let loan = win95_loan_rating(&city);
+    assert_eq!((loan.rating, loan.next_rate), ("F", None));
+    assert_eq!(loan.total_bonds, 130_000);
+    assert_eq!(loan.rate_columns[0], (1..=12).collect::<Vec<i32>>());
+    assert_eq!(loan.rate_columns[1], vec![13]);
+    assert!(loan.rate_columns[2].is_empty());
+
+    // The dialog loop only has four 12-row columns, so bonds 48 and 49 are not listed.
+    city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 50);
+    for index in 0..50 {
+        city.set_misc_u32_at(BOND_DATA_MISC_OFFSET + index * 4, index as u32 + 1);
+    }
+    let loan = win95_loan_rating(&city);
+    assert_eq!(loan.total_bonds, 500_000);
+    assert_eq!(loan.rate_columns.iter().map(Vec::len).sum::<usize>(), 48);
+    assert_eq!(loan.rate_columns[3].last(), Some(&48));
+}
+
+#[test]
 fn win95_service_book_rows_follow_the_41ede0_arithmetic() {
     use crate::app::budget::win95_service_book_rows;
     let mut city = City::new_blank("/tmp/citygame-service-book.sc2", "ServiceBook").unwrap();

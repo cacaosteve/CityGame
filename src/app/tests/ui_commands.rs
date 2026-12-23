@@ -11862,7 +11862,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
     let entries =
         budget_window::entries_for_city_for_month(&state.city, state.engine_fidelity, 3, false);
     let rows = crate::app::budget::win95_bond_book_rows(&state.city, 2);
-    let draw_with = |bond_book| {
+    let draw_with = |bond_book, loan_book| {
         let (mut solids, mut images) = (Vec::new(), Vec::new());
         budget_window::draw(
             dialog,
@@ -11881,6 +11881,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
                 mac_layout: false,
                 bond_book,
                 service_book: None,
+                loan_book,
                 table_book: None,
                 bond_book_month: 2,
             },
@@ -11890,5 +11891,18 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
         );
         solids.len()
     };
-    assert_ne!(draw_with(None), draw_with(Some(rows)));
+    assert_ne!(draw_with(None, None), draw_with(Some(rows), None));
+    // Show Bonds sits left of Issue bond and swaps the list for the Loan Rating dialog.
+    let show = crate::app::dialog_layout::budget_show_bonds_rect(dialog);
+    assert!(show.x + show.w <= issue.x && book.x + book.w <= show.x);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(show.x + 8.0, show.y + 8.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
+        Some(CityInfoDialogAction::ToggleLoanRating)
+    );
+    let loan = crate::app::budget::win95_loan_rating(&state.city);
+    assert_ne!(draw_with(None, None), draw_with(None, Some(loan)));
 }

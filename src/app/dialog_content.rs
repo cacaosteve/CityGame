@@ -361,6 +361,7 @@ pub(super) enum CityInfoDialogAction {
     IssueBond,
     RepayBond,
     ToggleBondBook,
+    ToggleLoanRating,
     ToggleBudgetBook(super::budget_window::Win95BudgetBook),
     SelectRoadBridge(u8),
     SelectRailBridge,

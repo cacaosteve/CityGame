@@ -402,3 +402,47 @@ pub(in crate::app) fn win95_tax_book_rows(
         }
     })
 }
+
+/// PE Loan Rating dialog (template 183, class vtable `0x4d7500`, paint `0x41e540`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95LoanRating {
+    /// Caption `0x4e6a78[min(25000 * bonds / (value + 1), 6)]`.
+    pub(in crate::app) rating: &'static str,
+    /// `[0x4cc4e8] * 10000.0`.
+    pub(in crate::app) total_bonds: i64,
+    /// `movsx` of the national-tax word `[0x4ca938]`, printed `%d%%`.
+    pub(in crate::app) bank_rate: i32,
+    /// `bank + score + 1`, or `--` (`None`) when the score is 6.
+    pub(in crate::app) next_rate: Option<i32>,
+    /// `[0x4ca4d0] * 1000.0`.
+    pub(in crate::app) city_value: i64,
+    /// Four columns of up to twelve bond rates (the loop drops bonds 48 and 49).
+    pub(in crate::app) rate_columns: [Vec<i32>; 4],
+}
+
+pub(in crate::app) fn win95_loan_rating(city: &City) -> Win95LoanRating {
+    let count = outstanding_bond_count_for_city(city) as usize;
+    let score = pe_bond_city_value_ratio_score_would_41e580(city);
+    let bank_rate = i32::from(city.pe_w_national_tax as i16);
+    let mut rate_columns: [Vec<i32>; 4] = Default::default();
+    for (index, rate) in city
+        .misc_u32_values(BOND_DATA_MISC_OFFSET, count)
+        .into_iter()
+        .enumerate()
+    {
+        // `movsx` of the stored WORD, one 12-row column at a time.
+        if let Some(column) = rate_columns.get_mut(index / 12) {
+            column.push(i32::from(rate as u16 as i16));
+        }
+    }
+    Win95LoanRating {
+        rating: pe_bond_credit_rating_caption_4e6a78(score),
+        total_bonds: i64::from(count as u32) * 10_000,
+        bank_rate,
+        next_rate: (score != 6).then(|| bank_rate + i32::from(score) + 1),
+        city_value: i64::from(crate::app::city_valuation::sc2kfix_pe_city_value_total(
+            city,
+        )) * 1000,
+        rate_columns,
+    }
+}

@@ -269,6 +269,10 @@ pub(super) fn budget_bond_book_rect(dialog: FloatRect) -> FloatRect {
     budget_window::bond_book_rect(dialog)
 }
 
+pub(super) fn budget_show_bonds_rect(dialog: FloatRect) -> FloatRect {
+    budget_window::show_bonds_rect(dialog)
+}
+
 pub(super) fn budget_bond_button_rect(dialog: FloatRect, issue: bool) -> FloatRect {
     budget_window::bond_rect(dialog, issue)
 }

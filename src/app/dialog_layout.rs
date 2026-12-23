@@ -278,6 +278,10 @@ pub(super) fn budget_row_advice_rect(dialog: FloatRect, index: usize) -> FloatRe
     budget_window::win95_row_advice_rect(dialog, index)
 }
 
+pub(super) fn budget_book_editor_rect(dialog: FloatRect, slot: usize, increase: bool) -> FloatRect {
+    budget_window::win95_book_editor_rect(dialog, slot, increase)
+}
+
 pub(super) fn budget_advice_ok_rect(dialog: FloatRect) -> FloatRect {
     budget_window::advice_ok_rect(dialog)
 }

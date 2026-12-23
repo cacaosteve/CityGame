@@ -84,6 +84,8 @@ pub(super) struct Content<'a> {
     pub table_book: Option<(Win95BudgetBook, Vec<Vec<String>>)>,
     /// Loan Rating dialog (`0x41e540`) opened by the bonds list's Show Bonds button.
     pub loan_book: Option<Win95LoanRating>,
+    /// In-list funding editors (label, funding %) of the Education / Transit lists.
+    pub book_funding: Vec<(&'static str, i32)>,
     /// Advice dialog text over the rows.
     pub advice: Option<&'a str>,
     /// Highlighted month (`usize::MAX` for none).
@@ -385,6 +387,17 @@ pub(super) fn win95_row_book_rect(page: FloatRect, index: usize) -> FloatRect {
 /// Win95 per-row `ADVICE` button (DIALOG 102 control at the right of `BOOK`).
 pub(super) fn win95_row_advice_rect(page: FloatRect, index: usize) -> FloatRect {
     area(page, 364.0, win95_row_y(index) - 1.0, 60.0, 22.0)
+}
+/// Funding editor strip under the Education (templates 125: two editors) and
+/// Transit (126: six editors) lists; `slot` 0..6, minus then plus spin button.
+pub(super) fn win95_book_editor_rect(page: FloatRect, slot: usize, increase: bool) -> FloatRect {
+    area(
+        page,
+        28.0 + 157.0 * slot as f32 + if increase { 124.0 } else { 54.0 },
+        626.0,
+        22.0,
+        22.0,
+    )
 }
 /// Advice dialog (127) panel and its OK button.
 pub(super) fn advice_panel_rect(page: FloatRect) -> FloatRect {
@@ -917,6 +930,21 @@ pub(super) fn draw(
                 true,
             );
         }
+    }
+    for (slot, (label, value)) in content.book_funding.iter().enumerate() {
+        let x = 28.0 + 157.0 * slot as f32;
+        c.text(label, x + 4.0, 631.0, 48.0, 13.0, INK, false);
+        for increase in [false, true] {
+            let rect = win95_book_editor_rect(page, slot, increase);
+            c.button(rect, "", false, true);
+            let scale = page.w / WIDTH;
+            let (bx, by) = ((rect.x - page.x) / scale, (rect.y - page.y) / scale);
+            c.rect(bx + 6.0, by + 10.0, 10.0, 1.5, INK);
+            if increase {
+                c.rect(bx + 10.0, by + 6.0, 1.5, 10.0, INK);
+            }
+        }
+        c.text(&format!("{value}%"), x + 78.0, 632.0, 44.0, 15.0, INK, true);
     }
     c.rect(28.0, 650.0, 944.0, 1.0, LINE);
     c.text("Annual income", 28.0, 668.0, 150.0, 16.0, MUTED, false);
@@ -2223,6 +2251,7 @@ mod tests {
                 table_book: None,
                 loan_book: None,
                 advice: None,
+                book_funding: Vec::new(),
                 bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());

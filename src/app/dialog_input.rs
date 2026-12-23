@@ -397,6 +397,12 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::AdjustWin95BookFunding { slot, delta } => {
+            if state.adjust_win95_book_funding_editor(slot, delta) {
+                state.play_click_sound(sound);
+                state.update_window_title(video, window.id());
+            }
+        }
         CityInfoDialogAction::OpenAdvice(advisor) => {
             // `0x41a490` picks the message when the dialog opens.
             if state.budget_book_open.is_none() {
@@ -721,6 +727,16 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         }
         if point_in_float_rect(screen, budget_advice_ok_rect(dialog)) {
             return Some(CityInfoDialogAction::CloseAdvice);
+        }
+        for slot in 0..6 {
+            for increase in [false, true] {
+                if point_in_float_rect(screen, budget_book_editor_rect(dialog, slot, increase)) {
+                    return Some(CityInfoDialogAction::AdjustWin95BookFunding {
+                        slot,
+                        delta: if increase { 1 } else { -1 },
+                    });
+                }
+            }
         }
         for index in 0..8 {
             if point_in_float_rect(screen, budget_row_advice_rect(dialog, index)) {

@@ -155,6 +155,33 @@ impl ViewerState {
         changed
     }
 
+    /// Education (template 125) and Transit (126) list spin buttons
+    /// (`0x41b870` / `0x41c5e0`): one editor per funding row, +-1 per click, the
+    /// local copy clamped to 0..=100 only on the side being stepped toward.
+    pub(super) fn adjust_win95_book_funding_editor(&mut self, slot: usize, delta: i32) -> bool {
+        let service_index = match self.budget_book_open {
+            Some(super::budget_window::Win95BudgetBook::Education) if slot < 2 => 3 + slot,
+            Some(super::budget_window::Win95BudgetBook::Transit) if slot < 6 => 5 + slot,
+            _ => return false,
+        };
+        let Some(offset) = budget_service_funding_misc_offset_for_city(&self.city, service_index)
+        else {
+            return false;
+        };
+        let current = self.city.budget_misc_u32_at(offset).unwrap_or(100) as i32;
+        let next = if delta < 0 {
+            current.wrapping_sub(1).max(0)
+        } else {
+            current.wrapping_add(1).min(100)
+        };
+        if next == current {
+            return false;
+        }
+        self.city.set_budget_misc_u32_values(offset, &[next as u32]);
+        self.city.mark_all_dirty();
+        true
+    }
+
     pub(super) fn adjust_win95_budget_funding_group(
         &mut self,
         service_indices: std::ops::Range<usize>,

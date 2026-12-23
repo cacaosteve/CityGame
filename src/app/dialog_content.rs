@@ -364,6 +364,7 @@ pub(super) enum CityInfoDialogAction {
     ToggleLoanRating,
     OpenOrdinancesBook,
     OpenAdvice(usize),
+    AdjustWin95BookFunding { slot: usize, delta: i32 },
     CloseAdvice,
     ToggleBudgetBook(super::budget_window::Win95BudgetBook),
     SelectRoadBridge(u8),

@@ -11951,6 +11951,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
                 service_book: None,
                 loan_book,
                 advice: None,
+                book_funding: Vec::new(),
                 table_book: None,
                 bond_book_month: 2,
             },
@@ -12006,5 +12007,70 @@ fn win95_budget_advice_buttons_open_the_modal_advice_dialog() {
             CityInfoDialog::Budget
         ),
         Some(CityInfoDialogAction::CloseAdvice)
+    );
+}
+
+#[test]
+fn win95_education_and_transit_lists_have_per_row_funding_editors() {
+    use crate::app::budget_window::Win95BudgetBook;
+    use crate::app::dialog_layout::budget_book_editor_rect;
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
+    let plus = budget_book_editor_rect(dialog, 1, true);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(plus.x + 3.0, plus.y + 3.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
+        Some(CityInfoDialogAction::AdjustWin95BookFunding { slot: 1, delta: 1 })
+    );
+    let mut state = test_state(City::new_blank("/tmp/citygame-book-edit.sc2", "BookEdit").unwrap());
+    let funding = |state: &ViewerState, service: usize| {
+        let offset = budget_service_funding_misc_offset_for_city(&state.city, service).unwrap();
+        state.city.budget_misc_u32_at(offset).unwrap() as i32
+    };
+    let set = |state: &mut ViewerState, service: usize, value: u32| {
+        let offset = budget_service_funding_misc_offset_for_city(&state.city, service).unwrap();
+        state.city.set_budget_misc_u32_values(offset, &[value]);
+    };
+    // Closed list: the strip does nothing.
+    set(&mut state, 3, 50);
+    assert!(!state.adjust_win95_book_funding_editor(0, 1));
+    // Education list: slot 0 = schools (service 3), slot 1 = colleges (service 4).
+    state.budget_book_open = Some(Win95BudgetBook::Education);
+    set(&mut state, 4, 100);
+    assert!(state.adjust_win95_book_funding_editor(0, 1));
+    assert_eq!((funding(&state, 3), funding(&state, 4)), (51, 100));
+    assert!(
+        !state.adjust_win95_book_funding_editor(1, 1),
+        "capped at 100"
+    );
+    assert!(
+        !state.adjust_win95_book_funding_editor(2, 1),
+        "no third editor"
+    );
+    set(&mut state, 3, 0);
+    assert!(
+        !state.adjust_win95_book_funding_editor(0, -1),
+        "floored at 0"
+    );
+    // The local edit copy is only clamped toward the stepped side.
+    set(&mut state, 4, 150);
+    assert!(state.adjust_win95_book_funding_editor(1, -1));
+    assert_eq!(funding(&state, 4), 149);
+    assert!(state.adjust_win95_book_funding_editor(1, 1));
+    assert_eq!(funding(&state, 4), 100);
+    // Transit list: six independent editors, services 5..=10.
+    state.budget_book_open = Some(Win95BudgetBook::Transit);
+    for service in 5..=10 {
+        set(&mut state, service, 40);
+    }
+    assert!(state.adjust_win95_book_funding_editor(3, 1));
+    assert_eq!(
+        (5..=10)
+            .map(|service| funding(&state, service))
+            .collect::<Vec<_>>(),
+        vec![40, 40, 40, 41, 40, 40]
     );
 }

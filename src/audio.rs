@@ -53,6 +53,38 @@ pub const SOUND_APP_ACTIVATED: u16 = 0x212;
 
 const RATE: usize = 22_050;
 
+/// A sound held in a loop over a source-sample window, as Mac CODE 9
+/// export 16 plays it with repeat word `0xffff` until export 20 stops it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectLoop {
+    pub sound_id: u16,
+    pub start: usize,
+    pub end: usize,
+}
+
+/// Mac `FUN_00008546` (`0x8578..0x8586`): SND 508 over source samples
+/// `0x2bc..0x1c20`.
+pub const MAC_BULLDOZER_LOOP: EffectLoop = EffectLoop {
+    sound_id: 508,
+    start: 0x2bc,
+    end: 0x1c20,
+};
+
+/// Export 16 clamps the window end to the sound length and plays nothing for
+/// an empty window. `len` and the result are in output samples at `RATE`.
+fn effect_loop_range(
+    len: usize,
+    source_rate: u32,
+    start: usize,
+    end: usize,
+) -> Option<std::ops::Range<usize>> {
+    let scale =
+        |sample: usize| (sample as f64 * RATE as f64 / f64::from(source_rate)).round() as usize;
+    let end = scale(end).min(len);
+    let start = scale(start);
+    (start < end).then_some(start..end)
+}
+
 /// Resolve each event by slot ID and convert mixed-edition WAV formats for playback.
 pub struct SoundPlayer {
     stream: AudioStreamOwner,
@@ -61,6 +93,9 @@ pub struct SoundPlayer {
     mac_voice_order: Cell<[u64; 2]>,
     mac_next_order: Cell<u64>,
     effects: HashMap<u16, Vec<f32>>,
+    effect_rates: HashMap<u16, u32>,
+    loop_stream: Option<AudioStreamOwner>,
+    active_loop: Cell<Option<EffectLoop>>,
     suspended: bool,
 }
 
@@ -72,6 +107,7 @@ impl SoundPlayer {
             &paths.effects
         };
         let mut effects = HashMap::new();
+        let mut effect_rates = HashMap::new();
         if paths.use_citygame_effects {
             for id in 500..=531 {
                 effects.insert(id, citygame_effect(id));
@@ -83,6 +119,7 @@ impl SoundPlayer {
                 Ok(wav) => match decode_wav(&wav) {
                     Some(samples) => {
                         effects.insert(id, samples);
+                        effect_rates.insert(id, wav.freq as u32);
                     }
                     None => log::warn!("unsupported sound format for {}", path.display()),
                 },
@@ -111,9 +148,17 @@ impl SoundPlayer {
             .open_device_stream(Some(&spec))
             .ok()
             .and_then(|stream| stream.resume().ok().map(|_| stream));
+        let loop_stream = audio
+            .default_playback_device()
+            .open_device_stream(Some(&spec))
+            .ok()
+            .and_then(|stream| stream.resume().ok().map(|_| stream));
         Some(Self {
             stream,
             mac_second_stream,
+            effect_rates,
+            loop_stream,
+            active_loop: Cell::new(None),
             mac_voice_mode: Cell::new(false),
             mac_voice_order: Cell::new([0; 2]),
             mac_next_order: Cell::new(1),
@@ -126,6 +171,10 @@ impl SoundPlayer {
     pub fn set_suspended(&mut self, suspended: bool) {
         self.suspended = suspended;
         if suspended {
+            self.active_loop.set(None);
+            if let Some(stream) = &self.loop_stream {
+                let _ = stream.clear();
+            }
             let _ = self.stream.clear();
             let _ = self.stream.pause();
             if let Some(stream) = &self.mac_second_stream {
@@ -155,6 +204,37 @@ impl SoundPlayer {
         }
         self.mac_voice_order.set([0; 2]);
         self.mac_next_order.set(1);
+    }
+
+    /// Keep `wanted` looping, topping up its queue; `None` stops it.
+    pub(crate) fn hold_effect_loop(&self, wanted: Option<EffectLoop>) {
+        let Some(stream) = &self.loop_stream else {
+            return;
+        };
+        let wanted = wanted.filter(|_| !self.suspended);
+        if self.active_loop.replace(wanted) != wanted {
+            let _ = stream.clear();
+        }
+        let Some(effect) = wanted else {
+            return;
+        };
+        let Some(samples) = self.effects.get(&effect.sound_id) else {
+            return;
+        };
+        let rate = self
+            .effect_rates
+            .get(&effect.sound_id)
+            .copied()
+            .unwrap_or(RATE as u32);
+        let Some(range) = effect_loop_range(samples.len(), rate, effect.start, effect.end) else {
+            return;
+        };
+        let low_water = (RATE / 4 * std::mem::size_of::<f32>()) as i32;
+        while stream.queued_bytes().is_ok_and(|bytes| bytes < low_water) {
+            if stream.put_data_f32(&samples[range.clone()]).is_err() {
+                break;
+            }
+        }
     }
 
     pub fn play_click(&self) {
@@ -353,6 +433,26 @@ fn citygame_effect(id: u16) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn effect_loop_range_scales_and_clamps_like_export_16() {
+        use super::{MAC_BULLDOZER_LOOP as L, effect_loop_range};
+        // 11,025 Hz source: the window doubles at the 22,050 Hz output.
+        assert_eq!(
+            effect_loop_range(20_000, 11_025, L.start, L.end),
+            Some(1400..14_400)
+        );
+        // The end clamps to the sound; an empty window plays nothing.
+        assert_eq!(
+            effect_loop_range(5_000, 11_025, L.start, L.end),
+            Some(1400..5000)
+        );
+        assert_eq!(effect_loop_range(1_000, 11_025, L.start, L.end), None);
+        assert_eq!(
+            effect_loop_range(20_000, 22_050, L.start, L.end),
+            Some(700..7200)
+        );
+    }
+
     use super::*;
 
     #[test]

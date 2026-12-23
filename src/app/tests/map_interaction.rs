@@ -981,6 +981,68 @@ fn held_one_click_tool_requests_its_sound_per_entered_tile_like_2cb2_and_410640(
 }
 
 #[test]
+fn mac_bulldozer_press_holds_snd_508_loop_until_release_like_8546() {
+    let press = |tool: EditTool, fidelity: EngineFidelity, tile: Option<(usize, usize)>| {
+        let mut state = fixture(tool, AppMode::CityView, fidelity);
+        state.sound_effects_enabled = true;
+        let screen = match tile {
+            Some(tile) => tile_screen(&state, tile),
+            None => Vec2::new(-100_000.0, -100_000.0),
+        };
+        let mut painting = false;
+        let mut paint_tile = None;
+        begin_map_pointer_interaction(
+            &mut state,
+            screen,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            false,
+            |_, _| {},
+        );
+        state
+    };
+    for tool in [
+        EditTool::Bulldoze,
+        EditTool::LevelTerrain,
+        EditTool::RaiseTerrain,
+        EditTool::LowerTerrain,
+        EditTool::DeZone,
+    ] {
+        let mut state = press(tool, EngineFidelity::Mac68k, Some((20, 20)));
+        assert_eq!(
+            state.mac_bulldozer_loop(),
+            Some(crate::audio::MAC_BULLDOZER_LOOP),
+            "{tool:?}"
+        );
+        state.release_left_mouse_drag(false);
+        assert_eq!(state.mac_bulldozer_loop(), None, "{tool:?}");
+    }
+    // Export 20 also runs when a held drag is cancelled.
+    let mut state = press(EditTool::Bulldoze, EngineFidelity::Mac68k, Some((20, 20)));
+    state.cancel_active_drag();
+    assert_eq!(state.mac_bulldozer_loop(), None);
+    // `ffffd608` gates the loop.
+    let mut state = press(EditTool::Bulldoze, EngineFidelity::Mac68k, Some((20, 20)));
+    state.sound_effects_enabled = false;
+    assert_eq!(state.mac_bulldozer_loop(), None);
+    // Off-map presses never reach slot 0; other slots and Win95 have no loop.
+    assert_eq!(
+        press(EditTool::Bulldoze, EngineFidelity::Mac68k, None).mac_bulldozer_loop(),
+        None
+    );
+    assert_eq!(
+        press(EditTool::SmallPark, EngineFidelity::Mac68k, Some((20, 20))).mac_bulldozer_loop(),
+        None
+    );
+    assert_eq!(
+        press(EditTool::Bulldoze, EngineFidelity::Win95, Some((20, 20))).mac_bulldozer_loop(),
+        None
+    );
+}
+
+#[test]
 fn mac_landscape_counts_a_funds_refusal_per_entered_tile_like_2e22() {
     for (fidelity, tool, expected) in [
         (EngineFidelity::Mac68k, EditTool::Trees, 3),

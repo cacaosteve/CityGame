@@ -703,6 +703,9 @@ pub fn run() -> Result<()> {
                     PlacementSound::Explode,
                 );
             }
+            if let Some(player) = &sound {
+                player.hold_effect_loop(state.mac_bulldozer_loop());
+            }
             state.tick_earthquake_shake();
             sync_window(&video, window.id());
 

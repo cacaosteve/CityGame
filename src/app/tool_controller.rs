@@ -744,6 +744,7 @@ impl ViewerState {
             || self.edit_map_level_drag_active()
             || self.edit_map_height_hold.is_some()
             || self.nature_drag_active();
+        self.mac_bulldozer_hold = false;
         self.cancel_zone_drag();
         self.cancel_network_drag();
         self.cancel_underground_drag();
@@ -759,6 +760,7 @@ impl ViewerState {
 
     pub(super) fn release_left_mouse_drag(&mut self, cancel_drag: bool) -> DragReleaseOutcome {
         let mut outcome = DragReleaseOutcome::default();
+        self.mac_bulldozer_hold = false;
         let height_changed = self.edit_map_height_hold.take() == Some(true);
 
         if cancel_drag {

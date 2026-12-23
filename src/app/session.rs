@@ -1036,6 +1036,7 @@ impl ViewerState {
             pe_level_hold_ui_wait_4012c1_count: 0,
             pe_spread_hold_ui_refresh_count: 0,
             pe_spread_hold_cursor_id: 0,
+            mac_bulldozer_hold: false,
             pe_spread_hold_cursor_arg: 0,
             pe_spread_ui_cursor_4519e0_count: 0,
             pe_spread_ui_cursor_4519e0_last_arg: 0,

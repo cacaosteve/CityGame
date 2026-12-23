@@ -144,6 +144,13 @@ impl PlacementSound {
 }
 
 impl ViewerState {
+    /// The Mac Bulldozer hold loop, gated on the sound-effects flag
+    /// (`ffffd608`) like `FUN_00008546`'s start and stop calls.
+    pub(super) fn mac_bulldozer_loop(&self) -> Option<crate::audio::EffectLoop> {
+        (self.mac_bulldozer_hold && self.sound_effects_enabled)
+            .then_some(crate::audio::MAC_BULLDOZER_LOOP)
+    }
+
     pub(super) fn sound_effects_player<'a>(
         &self,
         sound: Option<&'a crate::audio::SoundPlayer>,

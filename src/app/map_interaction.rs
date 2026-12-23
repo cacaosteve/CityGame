@@ -350,6 +350,18 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
         *restore = EditTool::Bulldoze;
     }
     *paint_tile = None;
+    // `FUN_00002cb2` reaches slot 0 only for an on-map tile.
+    state.mac_bulldozer_hold = mac
+        && state.mode == AppMode::CityView
+        && state.hover_tile.is_some()
+        && matches!(
+            state.tool,
+            EditTool::Bulldoze
+                | EditTool::LevelTerrain
+                | EditTool::RaiseTerrain
+                | EditTool::LowerTerrain
+                | EditTool::DeZone
+        );
     if state.mode == AppMode::EditNewMap {
         if state.edit_map_sampled_height_tool() {
             *painting = state.begin_edit_map_height_hold();

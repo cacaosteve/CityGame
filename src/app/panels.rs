@@ -1220,7 +1220,7 @@ impl ViewerState {
                             budget_window::Win95BudgetBook::Police => 0,
                             budget_window::Win95BudgetBook::Fire => 1,
                             budget_window::Win95BudgetBook::Health => 2,
-                            budget_window::Win95BudgetBook::Bonds => return None,
+                            _ => return None,
                         };
                         Some((
                             book,
@@ -1230,6 +1230,52 @@ impl ViewerState {
                                 pe_budget_month_index(self.game_clock.month()),
                             ),
                         ))
+                    }),
+                table_book: self
+                    .budget_book_open
+                    .filter(|_| self.engine_fidelity.uses_win95())
+                    .and_then(|book| {
+                        let month = pe_budget_month_index(self.game_clock.month());
+                        let name = |month: usize| {
+                            [
+                                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+                                "Oct", "Nov", "Dec",
+                            ][month.min(11)]
+                            .to_owned()
+                        };
+                        match book {
+                            budget_window::Win95BudgetBook::Education => Some((
+                                book,
+                                win95_education_book_rows(&self.city, month)
+                                    .iter()
+                                    .map(|row| {
+                                        vec![
+                                            name(row.month),
+                                            row.school_count.to_string(),
+                                            format!("{}%", row.school_funding),
+                                            row.school_cost.to_string(),
+                                            row.college_count.to_string(),
+                                            format!("{}%", row.college_funding),
+                                            row.college_cost.to_string(),
+                                            row.total.to_string(),
+                                        ]
+                                    })
+                                    .collect(),
+                            )),
+                            budget_window::Win95BudgetBook::Transit => Some((
+                                book,
+                                win95_transit_book_rows(&self.city, month)
+                                    .iter()
+                                    .map(|row| {
+                                        let mut cells = vec![name(row.month)];
+                                        cells.extend(row.costs.iter().map(|c| c.to_string()));
+                                        cells.push(row.total.to_string());
+                                        cells
+                                    })
+                                    .collect(),
+                            )),
+                            _ => None,
+                        }
                     }),
                 bond_book_month: {
                     let month = pe_budget_month_index(self.game_clock.month());

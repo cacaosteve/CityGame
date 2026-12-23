@@ -664,6 +664,8 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             (3, budget_window::Win95BudgetBook::Police),
             (4, budget_window::Win95BudgetBook::Fire),
             (5, budget_window::Win95BudgetBook::Health),
+            (6, budget_window::Win95BudgetBook::Education),
+            (7, budget_window::Win95BudgetBook::Transit),
         ] {
             if point_in_float_rect(screen, budget_row_book_rect(dialog, index)) {
                 return Some(CityInfoDialogAction::ToggleBudgetBook(book));

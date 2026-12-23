@@ -18022,3 +18022,49 @@ fn win95_service_book_rows_follow_the_41ede0_arithmetic() {
         assert_eq!(rows[1].total, (product + live) / -12, "service {service}");
     }
 }
+
+#[test]
+fn win95_education_and_transit_book_rows_follow_the_pe_arithmetic() {
+    use crate::app::budget::{win95_education_book_rows, win95_transit_book_rows};
+    let mut city = City::new_blank("/tmp/citygame-edu-book.sc2", "EduBook").unwrap();
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+    let set = |city: &mut City, row: usize, count: u32, funding: u32| {
+        let offset = budget_row_misc_offset_for_city(city, row, 0).unwrap();
+        let mut values = city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        let (c0, f0) = pe_budget_month_history_fields(0);
+        values[c0] = count;
+        values[f0] = funding;
+        city.set_budget_misc_u32_values(offset, &values);
+    };
+    set(&mut city, 8, 3, 100);
+    set(&mut city, 9, 2, 50);
+    let rows = win95_education_book_rows(&city, 11);
+    // S = 300, C = 100; school cost (300 + 300 % 48) / -48 = -6;
+    // college cost (100 + 100 % 12) / -12 = -8; total = 300 / -48 - 100 / 12 = -14.
+    assert_eq!(
+        (
+            rows[0].school_count,
+            rows[0].school_funding,
+            rows[0].school_cost
+        ),
+        (3, 100, -6)
+    );
+    assert_eq!(
+        (
+            rows[0].college_count,
+            rows[0].college_funding,
+            rows[0].college_cost
+        ),
+        (2, 50, -8)
+    );
+    assert_eq!(rows[0].total, -14);
+
+    // Road (row 10, divisor -1000 * 12) and Tunnel (row 15, -250 * 12).
+    set(&mut city, 10, 100, 100);
+    set(&mut city, 15, 30, 100);
+    let rows = win95_transit_book_rows(&city, 11);
+    // Road: product 10000, (10000 + 0) / -12000 = 0; total 10000 / -12000 = 0.
+    // Tunnel: product 3000, (3000 + 0) / -3000 = -1; total 3000 / -3000 = -1.
+    assert_eq!(rows[0].costs, [0, 0, 0, 0, 0, -1]);
+    assert_eq!(rows[0].total, -1);
+}

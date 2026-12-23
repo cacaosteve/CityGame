@@ -11840,6 +11840,8 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
         (3, budget_window::Win95BudgetBook::Police),
         (4, budget_window::Win95BudgetBook::Fire),
         (5, budget_window::Win95BudgetBook::Health),
+        (6, budget_window::Win95BudgetBook::Education),
+        (7, budget_window::Win95BudgetBook::Transit),
     ] {
         let rect = crate::app::dialog_layout::budget_row_book_rect(dialog, index);
         assert_eq!(
@@ -11878,6 +11880,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
                 mac_layout: false,
                 bond_book,
                 service_book: None,
+                table_book: None,
                 bond_book_month: 2,
             },
             &mut solids,

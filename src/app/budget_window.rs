@@ -42,6 +42,8 @@ pub(super) enum Win95BudgetBook {
     Police,
     Fire,
     Health,
+    Education,
+    Transit,
 }
 
 #[derive(Clone, Debug)]
@@ -70,6 +72,8 @@ pub(super) struct Content<'a> {
     /// Win95 bonds history list (`0x41b030`) when the BOOK toggle is on.
     pub bond_book: Option<[Win95BondBookRow; 12]>,
     pub service_book: Option<(Win95BudgetBook, [Win95ServiceBookRow; 12])>,
+    /// Education / Transit lists, pre-formatted per row (month, then columns).
+    pub table_book: Option<(Win95BudgetBook, Vec<Vec<String>>)>,
     /// Highlighted month (`usize::MAX` for none).
     pub bond_book_month: usize,
 }
@@ -675,6 +679,44 @@ pub(super) fn draw(
             c.text(&row.cost.to_string(), 590.0, y, 150.0, 19.0, INK, true);
             c.text(&row.total.to_string(), 790.0, y, 150.0, 19.0, INK, true);
         }
+    } else if let Some((kind, rows)) = &content.table_book {
+        // PE Schools/Colleges (`0x41bae0`) and Roads/Rail (`0x41ca60`) lists.
+        let headings: &[&str] = if *kind == Win95BudgetBook::Education {
+            &[
+                "MONTH", "SCHOOL", "%", "COST", "COLLEGE", "%", "COST", "TOTAL",
+            ]
+        } else {
+            &[
+                "MONTH", "ROAD", "HWY", "BRDG", "RAIL", "SUB", "TUNNEL", "TOTAL",
+            ]
+        };
+        let columns = headings.len();
+        let step = 900.0 / columns as f32;
+        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
+        for (column, label) in headings.iter().enumerate() {
+            let x = 42.0 + step * column as f32;
+            c.text(label, x, 199.0, step - 12.0, 14.0, INK, column != 0);
+        }
+        for (index, cells) in rows.iter().enumerate() {
+            let y = 234.0 + index as f32 * 33.0;
+            c.rect(
+                28.0,
+                y - 7.0,
+                944.0,
+                33.0,
+                if index == content.bond_book_month {
+                    [0.70, 0.84, 0.88, 1.0]
+                } else if index % 2 == 0 {
+                    WHITE
+                } else {
+                    [0.86, 0.88, 0.86, 1.0]
+                },
+            );
+            for (column, cell) in cells.iter().enumerate() {
+                let x = 42.0 + step * column as f32;
+                c.text(cell, x, y, step - 12.0, 19.0, INK, column != 0);
+            }
+        }
     } else if let Some((kind, rows)) = content.service_book {
         // PE service list (`0x41ede0`): Month / count / Fund% / Cost / Total.
         let heading = match kind {
@@ -753,7 +795,7 @@ pub(super) fn draw(
                 c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
             }
             c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
-            if (3..=5).contains(&index) {
+            if (3..=7).contains(&index) {
                 c.button(win95_row_book_rect(page, index), "BOOK", false, true);
             }
             if let Some(setting) = row.setting {
@@ -815,12 +857,17 @@ pub(super) fn draw(
     );
     c.button(
         bond_book_rect(page),
-        if content.bond_book.is_some() || content.service_book.is_some() {
+        if content.bond_book.is_some()
+            || content.service_book.is_some()
+            || content.table_book.is_some()
+        {
             "Close Book"
         } else {
             "Bond Book"
         },
-        content.bond_book.is_some() || content.service_book.is_some(),
+        content.bond_book.is_some()
+            || content.service_book.is_some()
+            || content.table_book.is_some(),
         true,
     );
     c.text(
@@ -2050,6 +2097,7 @@ mod tests {
                 mac_layout: false,
                 bond_book: None,
                 service_book: None,
+                table_book: None,
                 bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());

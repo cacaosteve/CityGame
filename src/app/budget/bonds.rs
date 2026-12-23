@@ -246,3 +246,117 @@ pub(in crate::app) fn win95_service_book_rows(
         }
     })
 }
+
+/// Per-month `(count, funding)` for budget `row`, with the live pair standing
+/// in for months after the current one while the year-end flag is clear
+/// (the shared branch in every `BOOK` list paint routine).
+fn win95_book_month_pair(
+    city: &City,
+    values: &[u32],
+    month: usize,
+    current_month: usize,
+) -> (i32, i32) {
+    let field = |index: usize| values.get(index).copied().unwrap_or(0) as i32;
+    let year_end = city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+    if !year_end && month > current_month {
+        (
+            field(BUDGET_SERVICE_CURRENT_FIELD),
+            field(BUDGET_SERVICE_FUNDING_FIELD),
+        )
+    } else {
+        let (count_field, funding_field) = pe_budget_month_history_fields(month);
+        (field(count_field), field(funding_field))
+    }
+}
+
+fn win95_book_row_values(city: &City, row: usize) -> Vec<u32> {
+    budget_row_misc_offset_for_city(city, row, 0)
+        .map(|offset| city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE))
+        .unwrap_or_default()
+}
+
+/// One row of the Win95 Schools/Colleges list (`0x41bae0`, format `0x4e6e20`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95EducationBookRow {
+    pub(in crate::app) month: usize,
+    pub(in crate::app) school_count: i32,
+    pub(in crate::app) school_funding: i32,
+    pub(in crate::app) school_cost: i32,
+    pub(in crate::app) college_count: i32,
+    pub(in crate::app) college_funding: i32,
+    pub(in crate::app) college_cost: i32,
+    pub(in crate::app) total: i32,
+}
+
+/// PE `0x41bae0` over budget rows 8 (Schools) and 9 (Colleges). With
+/// `S`/`C` the school/college `count*funding` products and `accS`/`accC`
+/// their running sums: school cost `(S + accS % 48) / -48`, college cost
+/// `(C + accC % 12) / -12`, total `accS / -48 - accC / 12`.
+pub(in crate::app) fn win95_education_book_rows(
+    city: &City,
+    current_month: usize,
+) -> [Win95EducationBookRow; 12] {
+    let school = win95_book_row_values(city, 8);
+    let college = win95_book_row_values(city, 9);
+    let (mut acc_school, mut acc_college) = (0_i32, 0_i32);
+    std::array::from_fn(|month| {
+        let (school_count, school_funding) =
+            win95_book_month_pair(city, &school, month, current_month);
+        let (college_count, college_funding) =
+            win95_book_month_pair(city, &college, month, current_month);
+        let school_product = school_funding.wrapping_mul(school_count);
+        let college_product = college_count.wrapping_mul(college_funding);
+        acc_school = acc_school.wrapping_add(school_product);
+        acc_college = acc_college.wrapping_add(college_product);
+        Win95EducationBookRow {
+            month,
+            school_count,
+            school_funding,
+            school_cost: school_product.wrapping_add(acc_school % 48) / -48,
+            college_count,
+            college_funding,
+            college_cost: college_product.wrapping_add(acc_college % 12) / -12,
+            total: (acc_school / -48).wrapping_sub(acc_college / 12),
+        }
+    })
+}
+
+/// One row of the Win95 Roads/Rail list (`0x41ca60`, format `0x4e6e5c`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95TransitBookRow {
+    pub(in crate::app) month: usize,
+    /// Road, Hwy, Brdg., Rail, Sub., Tunnel (budget rows 10..15).
+    pub(in crate::app) costs: [i32; 6],
+    pub(in crate::app) total: i32,
+}
+
+/// PE `0x41ca60`: each item divides by `12 * divisor[i]` (`0x4e6aac`:
+/// -1000, -500, -400, -250, -250, -250); `cost = (product + acc % d) / d`
+/// and the total sums `acc / d` over the items.
+pub(in crate::app) fn win95_transit_book_rows(
+    city: &City,
+    current_month: usize,
+) -> [Win95TransitBookRow; 12] {
+    const DIVISORS: [i32; 6] = [-1000, -500, -400, -250, -250, -250];
+    let rows: Vec<Vec<u32>> = (0..6)
+        .map(|item| win95_book_row_values(city, 10 + item))
+        .collect();
+    let mut acc = [0_i32; 6];
+    std::array::from_fn(|month| {
+        let mut costs = [0_i32; 6];
+        let mut total = 0_i32;
+        for item in 0..6 {
+            let (count, funding) = win95_book_month_pair(city, &rows[item], month, current_month);
+            let product = funding.wrapping_mul(count);
+            let divisor = DIVISORS[item] * 12;
+            costs[item] = product.wrapping_add(acc[item] % divisor) / divisor;
+            acc[item] = acc[item].wrapping_add(product);
+            total = total.wrapping_add(acc[item] / divisor);
+        }
+        Win95TransitBookRow {
+            month,
+            costs,
+            total,
+        }
+    })
+}

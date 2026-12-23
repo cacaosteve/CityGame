@@ -276,6 +276,62 @@ pub(super) fn pe_ordinance_raw_cash_total_for_city(
     })
 }
 
+/// Values the Win95 Ordinances dialog (template 119) shows: refresh `0x4194b0`
+/// and toggle `0x419680` (`[0x4cc4cc]` = the 16-row active budget record).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Win95OrdinanceBook {
+    /// `raw / 75` for each enabled ordinance (`None` leaves the edit blank).
+    pub(super) costs: [Option<i32>; ORDINANCE_COUNT],
+    /// Per group of four (`bit / 4`) sum of the raw costs, `/ 75`.
+    pub(super) groups: [i32; 5],
+    /// Row 3 `+0x1b8` (year to date) `/ 900`.
+    pub(super) year_to_date: i32,
+    /// `+0x1bc` `/ 900`: `12 * total` once the year-end flag is set, otherwise
+    /// `(11 - month) * total + ytd`.
+    pub(super) estimated: i32,
+}
+
+pub(super) fn win95_ordinance_book(city: &City, month_index: usize) -> Win95OrdinanceBook {
+    // Same live R/C/I current fields `0x42bca0` reads (rows 0..2 `+0x60`).
+    let [r, c, i] = std::array::from_fn(|row| {
+        budget_row_misc_offset_for_city(city, row, BUDGET_SERVICE_CURRENT_FIELD)
+            .and_then(|offset| city.budget_misc_u32_at(offset))
+            .unwrap_or(0) as i32
+    });
+    let arco = city.pe_dw_arcology_population() as i32;
+    let city_pop = city.pe_dw_city_population() as i32;
+    let flags = ordinance_flags_for_city(city);
+    let mut costs = [None; ORDINANCE_COUNT];
+    let mut group_raw = [0_i32; 5];
+    let mut total = 0_i32;
+    for index in 0..ORDINANCE_COUNT {
+        if !ordinance_flag_enabled(flags, index) {
+            continue;
+        }
+        let raw = pe_ordinance_raw_cash_amount(index, r, c, i, arco, city_pop);
+        costs[index] = Some(raw.wrapping_div(75));
+        total = total.wrapping_add(raw);
+        group_raw[index / 4] = group_raw[index / 4].wrapping_add(raw);
+    }
+    let ytd = budget_row_misc_offset_for_city(city, 3, 2)
+        .and_then(|offset| city.budget_misc_u32_at(offset))
+        .unwrap_or(0) as i32;
+    let year_end = city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+    let estimate = if year_end {
+        total.wrapping_mul(12)
+    } else {
+        (11 - month_index.min(11) as i32)
+            .wrapping_mul(total)
+            .wrapping_add(ytd)
+    };
+    Win95OrdinanceBook {
+        costs,
+        groups: group_raw.map(|raw| raw.wrapping_div(75)),
+        year_to_date: ytd.wrapping_div(900),
+        estimated: estimate.wrapping_div(900),
+    }
+}
+
 /// Year-end / display ordinance cash: sum of enabled raw amounts each ÷75 (trunc toward 0).
 pub(super) fn pe_ordinance_annual_cash_for_city(city: &City, population: PopulationStats) -> i64 {
     let (r, c, i, arco, city_pop) =

@@ -1567,12 +1567,80 @@ fn ordinances_dialog_hit_tests_rows_only_for_ordinances() {
     let point = Vec2::new(row.x + 14.0, row.y + 14.0);
 
     assert_eq!(
-        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Ordinances),
+        city_info_dialog_hit_test_for_engine(
+            point,
+            window_size,
+            CityInfoDialog::Ordinances,
+            EngineFidelity::Mac68k
+        ),
         Some(CityInfoDialogAction::ToggleOrdinance(3))
     );
     assert_eq!(
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Budget),
         None
+    );
+}
+
+#[test]
+fn win95_budget_ordinances_book_opens_the_dialog_and_returns_to_the_budget() {
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Budget, window_size);
+    let book = crate::app::dialog_layout::budget_row_book_rect(dialog, 1);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(book.x + 4.0, book.y + 4.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
+        Some(CityInfoDialogAction::OpenOrdinancesBook)
+    );
+    let mut state = test_state(City::new_blank("/tmp/citygame-ord-book.sc2", "OrdBook").unwrap());
+    state.open_city_info_dialog(CityInfoDialog::Budget);
+    state.open_city_info_dialog(CityInfoDialog::Ordinances);
+    state.help_return_dialog = Some(CityInfoDialog::Budget);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Ordinances));
+    // The dialog's OK returns to the budget it was run over.
+    state.close_city_info_dialog();
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    state.close_city_info_dialog();
+    assert_eq!(state.city_info_dialog, None);
+}
+
+#[test]
+fn win95_ordinances_dialog_follows_template_119_layout() {
+    use crate::app::dialog_layout::*;
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Ordinances, window_size);
+    assert!((dialog.w / dialog.h - 300.0 / 240.0).abs() < 0.01);
+    for index in 0..ORDINANCE_COUNT {
+        let row = win95_ordinance_row_rect(dialog, index);
+        let point = Vec2::new(row.x + 3.0, row.y + 3.0);
+        assert_eq!(
+            city_info_dialog_hit_test(point, window_size, CityInfoDialog::Ordinances),
+            Some(CityInfoDialogAction::ToggleOrdinance(index)),
+            "ordinance {index}"
+        );
+        // The checkbox itself and the cost edit stay inside (or beside) the dialog.
+        let check = win95_ordinance_checkbox_rect(dialog, index);
+        assert!(check.x + check.w <= dialog.x + dialog.w);
+        let cost = win95_ordinance_cost_rect(dialog, index);
+        assert!(cost.x >= check.x + check.w);
+    }
+    // Template columns: Finance/Education/Other on the left, the rest right.
+    assert!(win95_ordinance_row_rect(dialog, 0).x < win95_ordinance_row_rect(dialog, 4).x);
+    assert_eq!(
+        win95_ordinance_row_rect(dialog, 0).x,
+        win95_ordinance_row_rect(dialog, 8).x
+    );
+    assert!(win95_ordinance_row_rect(dialog, 16).y > win95_ordinance_row_rect(dialog, 8).y);
+    let ok = win95_ordinance_ok_rect(dialog);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(ok.x + 4.0, ok.y + 4.0),
+            window_size,
+            CityInfoDialog::Ordinances
+        ),
+        Some(CityInfoDialogAction::Close)
     );
 }
 

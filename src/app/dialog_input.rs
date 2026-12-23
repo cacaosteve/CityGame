@@ -389,6 +389,14 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::OpenOrdinancesBook => {
+            // Row 1 BOOK (`0x417380`) runs the Ordinances dialog over the budget.
+            if state.budget_book_open.is_none() {
+                state.open_city_info_dialog(CityInfoDialog::Ordinances);
+                state.help_return_dialog = Some(CityInfoDialog::Budget);
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::ToggleBudgetBook(book) => {
             // The row BOOK buttons are hidden while a list replaces the rows.
             if state.budget_book_open.is_none() {
@@ -567,7 +575,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             })
             .map(CityInfoDialogAction::SelectStadiumTeam);
     }
-    let close = if matches!(active_dialog, CityInfoDialog::Newspaper(_)) {
+    let close = if active_dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
+        win95_ordinance_ok_rect(dialog)
+    } else if matches!(active_dialog, CityInfoDialog::Newspaper(_)) {
         newspaper::close_rect(dialog)
     } else if active_dialog == CityInfoDialog::Budget {
         if fidelity.uses_win95() {
@@ -676,6 +686,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             }
             return None;
         }
+        if point_in_float_rect(screen, budget_row_book_rect(dialog, 1)) {
+            return Some(CityInfoDialogAction::OpenOrdinancesBook);
+        }
         for (index, book) in [
             (0, budget_window::Win95BudgetBook::Taxes),
             (3, budget_window::Win95BudgetBook::Police),
@@ -755,7 +768,12 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     }
     if active_dialog == CityInfoDialog::Ordinances {
         for index in 0..ORDINANCE_CHOICES.len() {
-            if point_in_float_rect(screen, ordinance_row_rect(dialog, index)) {
+            let row = if fidelity.uses_win95() {
+                win95_ordinance_row_rect(dialog, index)
+            } else {
+                ordinance_row_rect(dialog, index)
+            };
+            if point_in_float_rect(screen, row) {
                 return Some(CityInfoDialogAction::ToggleOrdinance(index));
             }
         }

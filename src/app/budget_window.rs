@@ -844,7 +844,7 @@ pub(super) fn draw(
                 c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
             }
             c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
-            if index == 0 || (3..=7).contains(&index) {
+            if index <= 1 || (3..=7).contains(&index) {
                 c.button(win95_row_book_rect(page, index), "BOOK", false, true);
             }
             if let Some(setting) = row.setting {

@@ -410,6 +410,9 @@ impl ViewerState {
             let choice = usize::from(self.pe_process_lfsr.random_mod(5));
             self.pending_newspaper_music = Some([10_009, 10_015, 10_014, 10_006, 10_002][choice]);
         }
+        if next_dialog == Some(CityInfoDialog::Ordinances) {
+            self.win95_ordinance_touched = 0;
+        }
         if next_dialog == Some(CityInfoDialog::Budget) {
             self.info_panel_origin = None;
             self.info_panel_scale = 1.0;
@@ -506,8 +509,10 @@ impl ViewerState {
         if closed == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacDisaster)) {
             self.mac_loop_scheduler.mac_disaster_paper_started_at = None;
         }
-        if closed == Some(CityInfoDialog::Help)
-            && let Some(return_dialog) = self.help_return_dialog.take()
+        if matches!(
+            closed,
+            Some(CityInfoDialog::Help | CityInfoDialog::Ordinances)
+        ) && let Some(return_dialog) = self.help_return_dialog.take()
         {
             self.mac_budget_help_selector = None;
             self.city_info_dialog = Some(return_dialog);
@@ -581,6 +586,9 @@ impl ViewerState {
             enabled,
             self.engine_fidelity,
         ) {
+            if !enabled {
+                self.win95_ordinance_touched |= 1 << index;
+            }
             self.refresh_status_line();
         }
     }

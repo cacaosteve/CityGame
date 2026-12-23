@@ -242,6 +242,10 @@ impl ViewerState {
             self.push_highway_water_bridge_choice_panel(rect, solids, depth, candidate);
             return;
         }
+        if dialog == CityInfoDialog::Ordinances && self.engine_fidelity.uses_win95() {
+            self.push_win95_ordinances_panel(rect, solids, depth);
+            return;
+        }
         push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
         push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
         ui::push_pixel_text(
@@ -1312,6 +1316,136 @@ impl ViewerState {
             solids,
             images,
             depth,
+        );
+    }
+
+    /// Win95 DIALOG 119 (`0x4194b0` refresh, `0x419680` toggle).
+    fn push_win95_ordinances_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let scale = 2.0;
+        let book = win95_ordinance_book(&self.city, pe_budget_month_index(self.game_clock.month()));
+        let flags = ordinance_flags_for_city_with_fidelity(&self.city, self.engine_fidelity);
+        push_ui_rect(solids, rect, [0.75, 0.75, 0.75, 1.0], depth);
+        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
+        let edit = |solids: &mut Vec<UiSolid>, field: FloatRect, text: &str, z: f32| {
+            push_ui_rect(solids, field, [1.0, 1.0, 1.0, 1.0], z);
+            push_ui_bevel(solids, field, 2.0, true, z + 0.1);
+            let width = ui::pixel_text_width(text, scale);
+            ui::push_pixel_text(
+                solids,
+                text,
+                field.x + field.w - width - 4.0,
+                field.y + (field.h - 7.0 * scale) * 0.5,
+                scale,
+                black,
+                z + 0.2,
+            );
+        };
+        for (group, title) in [
+            "Finance",
+            "Safety & Health",
+            "Education",
+            "Promotional",
+            "Other",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let frame = win95_ordinance_group_frame(rect, group);
+            push_ui_bevel(solids, frame, 1.0, true, depth + 0.2);
+            ui::push_pixel_text(
+                solids,
+                title,
+                frame.x + 8.0,
+                frame.y - 7.0,
+                scale,
+                black,
+                depth + 0.4,
+            );
+            let (label, field) = win95_ordinance_group_total_rects(rect, group);
+            ui::push_pixel_text(
+                solids,
+                title,
+                label.x,
+                label.y + 2.0,
+                scale,
+                black,
+                depth + 0.4,
+            );
+            edit(solids, field, &book.groups[group].to_string(), depth + 0.3);
+        }
+        ui::push_pixel_text(
+            solids,
+            "Estimated Annual Cost",
+            win95_ordinance_estimated_header_rect(rect).x,
+            win95_ordinance_estimated_header_rect(rect).y,
+            scale,
+            black,
+            depth + 0.4,
+        );
+        for (index, ordinance) in ORDINANCE_CHOICES.iter().enumerate() {
+            let label = win95_ordinance_label_rect(rect, index);
+            ui::push_pixel_text(
+                solids,
+                ordinance.label,
+                label.x,
+                label.y,
+                scale,
+                black,
+                depth + 0.4,
+            );
+            let checkbox = win95_ordinance_checkbox_rect(rect, index);
+            let enabled = (flags & (1 << ordinance.bit)) != 0;
+            push_ui_rect(solids, checkbox, [1.0, 1.0, 1.0, 1.0], depth + 0.2);
+            push_ui_bevel(solids, checkbox, 2.0, true, depth + 0.3);
+            if enabled {
+                push_ui_rect(
+                    solids,
+                    FloatRect {
+                        x: checkbox.x + 3.0,
+                        y: checkbox.y + 3.0,
+                        w: checkbox.w - 6.0,
+                        h: checkbox.h - 6.0,
+                    },
+                    black,
+                    depth + 0.45,
+                );
+            }
+            // Enabled ordinances show `raw / 75`; a toggled-off one shows `0`, and
+            // one that has been off since the dialog opened stays blank.
+            let text = match book.costs[index] {
+                Some(cost) => cost.to_string(),
+                None if self.win95_ordinance_touched & (1 << index) != 0 => "0".to_owned(),
+                None => String::new(),
+            };
+            edit(
+                solids,
+                win95_ordinance_cost_rect(rect, index),
+                &text,
+                depth + 0.3,
+            );
+        }
+        let [ytd_label, ytd, est_label, est] = win95_ordinance_total_rects(rect);
+        for (label, text) in [(ytd_label, "YTD Total $"), (est_label, "Estimated Total $")] {
+            let width = ui::pixel_text_width(text, scale);
+            ui::push_pixel_text(
+                solids,
+                text,
+                label.x + label.w - width,
+                label.y + 2.0,
+                scale,
+                black,
+                depth + 0.4,
+            );
+        }
+        edit(solids, ytd, &book.year_to_date.to_string(), depth + 0.3);
+        edit(solids, est, &book.estimated.to_string(), depth + 0.3);
+        push_dialog_button(
+            solids,
+            win95_ordinance_ok_rect(rect),
+            "OK",
+            false,
+            depth + 0.2,
         );
     }
 

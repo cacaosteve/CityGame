@@ -205,6 +205,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         power_plant_dialog: None,
         arcology_dialog: None,
         budget_book_open: None,
+        win95_ordinance_touched: 0,
         sign_dialog: None,
         win95_new_city_setup: None,
         military_base_dialog: None,

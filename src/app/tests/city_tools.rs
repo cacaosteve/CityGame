@@ -17996,7 +17996,10 @@ fn win95_loan_rating_dialog_follows_the_41e540_paint() {
     // 13 bonds on a near-empty city: ratio >= 6 prints F and `--`, 12 rates per column.
     city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 13);
     for index in 0..13 {
-        city.set_misc_u32_at(BOND_DATA_MISC_OFFSET + index * 4, 0xabcd_0000 + index as u32 + 1);
+        city.set_misc_u32_at(
+            BOND_DATA_MISC_OFFSET + index * 4,
+            0xabcd_0000 + index as u32 + 1,
+        );
     }
     let loan = win95_loan_rating(&city);
     assert_eq!((loan.rating, loan.next_rate), ("F", None));
@@ -18014,6 +18017,50 @@ fn win95_loan_rating_dialog_follows_the_41e540_paint() {
     assert_eq!(loan.total_bonds, 500_000);
     assert_eq!(loan.rate_columns.iter().map(Vec::len).sum::<usize>(), 48);
     assert_eq!(loan.rate_columns[3].last(), Some(&48));
+}
+
+#[test]
+fn win95_ordinance_book_follows_the_4194b0_refresh() {
+    use crate::app::ordinances::win95_ordinance_book;
+    let mut city = City::new_blank("/tmp/citygame-ordinance-book.sc2", "OrdBook").unwrap();
+    for (row, value) in [(0, 7500), (1, 15000), (2, 3000)] {
+        let offset =
+            budget_row_misc_offset_for_city(&city, row, BUDGET_SERVICE_CURRENT_FIELD).unwrap();
+        city.set_budget_misc_u32_values(offset, &[value]);
+    }
+    let ytd = budget_row_misc_offset_for_city(&city, 3, 2).unwrap();
+    city.set_budget_misc_u32_values(ytd, &[9000]);
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 0);
+    assert!(set_city_ordinance_enabled(
+        &mut city,
+        ORDINANCE_SALES_TAX,
+        true
+    ));
+    assert!(set_city_ordinance_enabled(
+        &mut city,
+        ORDINANCE_PARKING_FINES,
+        true
+    ));
+    assert!(set_city_ordinance_enabled(
+        &mut city,
+        ORDINANCE_ANTI_DRUG_CAMPAIGN,
+        true
+    ));
+
+    let book = win95_ordinance_book(&city, 3);
+    // Sales tax = commercial base, parking fines = residential / 2, anti-drug = -(res / 5).
+    assert_eq!(book.costs[ORDINANCE_SALES_TAX], Some(15000 / 75));
+    assert_eq!(book.costs[ORDINANCE_PARKING_FINES], Some(3750 / 75));
+    assert_eq!(book.costs[ORDINANCE_ANTI_DRUG_CAMPAIGN], Some(-1500 / 75));
+    assert_eq!(book.costs[ORDINANCE_INCOME_TAX], None);
+    // Group sums divide the raw sum: Finance = (15000 + 3750) / 75, Education = -1500 / 75.
+    assert_eq!(book.groups, [250, 0, -20, 0, 0]);
+    assert_eq!(book.year_to_date, 9000 / 900);
+    // Total raw 17250: (11 - 3) * 17250 + 9000 = 147000, /900 = 163 (truncated).
+    assert_eq!(book.estimated, 163);
+    // Once the year-end flag is set the estimate is simply twelve times the total.
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+    assert_eq!(win95_ordinance_book(&city, 3).estimated, 17250 * 12 / 900);
 }
 
 #[test]

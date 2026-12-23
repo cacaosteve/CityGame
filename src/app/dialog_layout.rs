@@ -119,7 +119,16 @@ pub(super) fn city_info_dialog_rect_for_engine(
     window_size: (u32, u32),
     fidelity: EngineFidelity,
 ) -> FloatRect {
-    if matches!(dialog, CityInfoDialog::Newspaper(_)) {
+    if dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
+        let w = 620.0_f32.min((window_size.0 as f32 - 24.0).max(310.0));
+        let h = w * 240.0 / 300.0;
+        FloatRect {
+            x: (window_size.0 as f32 - w) * 0.5,
+            y: ((window_size.1 as f32 - h) * 0.5).max(0.0),
+            w,
+            h,
+        }
+    } else if matches!(dialog, CityInfoDialog::Newspaper(_)) {
         newspaper::page_rect(window_size)
     } else if dialog == CityInfoDialog::Budget {
         budget_window::page_rect_for_engine(window_size, fidelity)
@@ -304,6 +313,101 @@ pub(super) fn ordinance_row_rect(dialog: FloatRect, index: usize) -> FloatRect {
         w: 308.0,
         h: 28.0,
     }
+}
+
+/// Win95 Ordinances (DIALOG 119, 300x240 units): scale from the dialog rect.
+fn win95_ordinance_units(dialog: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
+    let (sx, sy) = (dialog.w / 300.0, dialog.h / 240.0);
+    FloatRect {
+        x: dialog.x + x * sx,
+        y: dialog.y + y * sy,
+        w: w * sx,
+        h: h * sy,
+    }
+}
+
+/// `(label x, checkbox x, cost x, y)` in dialog units for ordinance `index`
+/// (ids `0x4e6b68`/`0x4e6af8`: groups of four stack in two columns).
+fn win95_ordinance_slot(index: usize) -> (f32, f32, f32, f32) {
+    let group = index / 4;
+    let row = (index % 4) as f32;
+    let (left, top) = match group {
+        0 => (true, 16.0),
+        1 => (false, 16.0),
+        2 => (true, 84.0),
+        3 => (false, 84.0),
+        _ => (true, 151.0),
+    };
+    let y = top + 13.0 * row;
+    if left {
+        (13.0, 96.0, 113.0, y)
+    } else {
+        (164.0, 236.0, 254.0, y)
+    }
+}
+
+/// Label plus checkbox: the area a click toggles.
+pub(super) fn win95_ordinance_row_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let (label_x, check_x, _, y) = win95_ordinance_slot(index);
+    win95_ordinance_units(dialog, label_x, y, check_x + 8.0 - label_x, 10.0)
+}
+
+pub(super) fn win95_ordinance_checkbox_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let (_, check_x, _, y) = win95_ordinance_slot(index);
+    win95_ordinance_units(dialog, check_x, y, 8.0, 8.0)
+}
+
+pub(super) fn win95_ordinance_cost_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let (_, _, cost_x, y) = win95_ordinance_slot(index);
+    win95_ordinance_units(dialog, cost_x, y - 1.0, 33.0, 12.0)
+}
+
+pub(super) fn win95_ordinance_label_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let (label_x, _, _, y) = win95_ordinance_slot(index);
+    win95_ordinance_units(dialog, label_x, y, 80.0, 10.0)
+}
+
+/// Group frame `(x, y, w, h)` for group `0..5` (Finance, Safety & Health, Education,
+/// Promotional, Other).
+pub(super) fn win95_ordinance_group_frame(dialog: FloatRect, group: usize) -> FloatRect {
+    let (x, y, w, h) = [
+        (8.0, 4.0, 140.0, 65.0),
+        (160.0, 4.0, 132.0, 65.0),
+        (8.0, 72.0, 140.0, 65.0),
+        (160.0, 72.0, 132.0, 68.0),
+        (8.0, 140.0, 140.0, 65.0),
+    ][group.min(4)];
+    win95_ordinance_units(dialog, x, y, w, h)
+}
+
+/// Group subtotal edit (`0x4e6b48`) and its label, rows 156/169/182/195/208.
+pub(super) fn win95_ordinance_group_total_rects(
+    dialog: FloatRect,
+    group: usize,
+) -> (FloatRect, FloatRect) {
+    let y = 156.0 + 13.0 * group.min(4) as f32;
+    (
+        win95_ordinance_units(dialog, 167.0, y, 56.0, 10.0),
+        win95_ordinance_units(dialog, 234.0, y, 48.0, 12.0),
+    )
+}
+
+pub(super) fn win95_ordinance_estimated_header_rect(dialog: FloatRect) -> FloatRect {
+    win95_ordinance_units(dialog, 159.0, 144.0, 89.0, 7.0)
+}
+
+pub(super) fn win95_ordinance_ok_rect(dialog: FloatRect) -> FloatRect {
+    win95_ordinance_units(dialog, 1.0, 226.0, 50.0, 14.0)
+}
+
+/// `(YTD label, YTD edit, Estimated label, Estimated edit)`.
+pub(super) fn win95_ordinance_total_rects(dialog: FloatRect) -> [FloatRect; 4] {
+    [
+        win95_ordinance_units(dialog, 61.0, 226.0, 47.0, 11.0),
+        win95_ordinance_units(dialog, 114.0, 224.0, 48.0, 12.0),
+        win95_ordinance_units(dialog, 173.0, 225.0, 72.0, 11.0),
+        win95_ordinance_units(dialog, 249.0, 224.0, 48.0, 12.0),
+    ]
 }
 
 pub(super) fn ordinance_checkbox_rect(row: FloatRect) -> FloatRect {

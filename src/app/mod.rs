@@ -1148,6 +1148,8 @@ struct ViewerState {
     arcology_dialog: Option<ArcologyDialogState>,
     /// Win95 budget page: the Bond Payments `BOOK` history list is showing.
     budget_book_open: Option<budget_window::Win95BudgetBook>,
+    /// Win95 Ordinances dialog: ordinances toggled off since it opened show `0` (`0x419680`).
+    win95_ordinance_touched: u32,
     sign_dialog: Option<SignDialogState>,
     win95_new_city_setup: Option<win95_new_city_setup::Setup>,
     military_base_dialog: Option<MilitaryBaseDialogState>,

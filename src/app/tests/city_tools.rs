@@ -18228,3 +18228,91 @@ fn win95_advice_messages_follow_the_41a490_decision_tree() {
     // Transit: funding below 600 is the "can't cut back" message.
     assert_eq!(advice(&city, 7), 0x1e);
 }
+
+#[test]
+fn win95_advice_ordinance_bond_health_and_education_branches() {
+    use crate::app::advisor::pe_advice_message;
+    let mut city = City::new_blank("/tmp/citygame-advice2.sc2", "Advice2").unwrap();
+    let advice =
+        |city: &City, advisor: usize, roll: u16| pe_advice_message(city, advisor, 5, || roll);
+    let set_funding = |city: &mut City, row: usize, value: u32| {
+        let offset = budget_row_misc_offset_for_city(city, row, 1).unwrap();
+        city.set_misc_u32_at(offset, value);
+    };
+    city.set_pe_dw_city_population(1000);
+
+    // Ordinances: pollution > 30 first, then power > 98%, then crime.
+    city.set_pe_power_used_percent(0);
+    assert_eq!(advice(&city, 1, 0), 0);
+    city.set_pe_attitude_score_at(1, 0x1f);
+    assert_eq!(advice(&city, 1, 0), 0x0e);
+    city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, 1 << 19);
+    assert_eq!(advice(&city, 1, 0), 0);
+    city.set_pe_power_used_percent(99);
+    assert_eq!(advice(&city, 1, 0), 0x0f);
+    city.set_pe_power_used_percent(98);
+    city.set_pe_attitude_score_at(3, 0x1f);
+    assert_eq!(advice(&city, 1, 0), 0x10);
+    city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, (1 << 19) | 0x800);
+    assert_eq!(advice(&city, 1, 0), 0x11);
+    city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, (1 << 19) | 0x800 | 0x200);
+    assert_eq!(advice(&city, 1, 0), 0);
+    city.set_misc_u32_at(
+        MAC_ORDINANCE_FLAGS_MISC_OFFSET,
+        (1 << 19) | 0x800 | 0x200 | 0x4,
+    );
+    assert_eq!(advice(&city, 1, 0), 0x12);
+
+    // Bonds: debt beyond -1000 floats a bond; any deficit cuts services.
+    city.set_city_funds(-1001);
+    assert_eq!(advice(&city, 2, 0), 1);
+    city.set_city_funds(-1);
+    assert_eq!(advice(&city, 2, 0), 4);
+
+    // Health: capacity (250 * n / 9 * funding) against the population, then the
+    // rand() % 3 ordinance suggestion, falling to "adequate" when already enacted.
+    city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, 0);
+    city.pe_dw_tile_count[209] = 9; // 250 per funding unit
+    set_funding(&mut city, 7, 3); // 750 < 1000
+    assert_eq!(advice(&city, 5, 0), 0x16);
+    set_funding(&mut city, 7, 8); // 2000, two thirds still above 1000
+    assert_eq!(advice(&city, 5, 0), 0x15);
+    set_funding(&mut city, 7, 5); // 1250: 833 < 1000 -> ordinance roll
+    assert_eq!(advice(&city, 5, 0), 0x17);
+    assert_eq!(advice(&city, 5, 1), 0x18);
+    assert_eq!(advice(&city, 5, 2), 0x19);
+    city.set_misc_u32_at(MAC_ORDINANCE_FLAGS_MISC_OFFSET, 0x20 | 0x400 | 0x40);
+    for roll in 0..3 {
+        assert_eq!(advice(&city, 5, roll), 0x1a);
+    }
+
+    // Education: schools first (15 * n / 9 * funding vs the two school cohorts),
+    // then colleges (50 * n / 16 * funding vs cohort 3).
+    city.pe_dw_tile_count[214] = 9; // 15 per unit
+    city.pe_dw_tile_count[217] = 16; // 50 per unit
+    set_funding(&mut city, 8, 10);
+    set_funding(&mut city, 9, 10);
+    city.set_pe_age_cohort_at(1, 100);
+    city.set_pe_age_cohort_at(2, 51);
+    assert_eq!(advice(&city, 6, 0), 0x1c); // 150 < 151
+    city.set_pe_age_cohort_at(2, 50);
+    city.set_pe_age_cohort_at(3, 501);
+    assert_eq!(advice(&city, 6, 0), 0x1d); // 500 < 501
+    city.set_pe_age_cohort_at(3, 500);
+    assert_eq!(advice(&city, 6, 0), 0x1b);
+
+    // Transit: road lanes against population / 100 and / 10.
+    for row in 10..=15 {
+        set_funding(&mut city, row, 100);
+    }
+    let current = |city: &mut City, value: u32| {
+        let offset = budget_row_misc_offset_for_city(city, 10, 0).unwrap();
+        city.set_misc_u32_at(offset, value);
+    };
+    current(&mut city, 5);
+    assert_eq!(advice(&city, 7, 0), 0x1f); // 1000 / 100 = 10 > 5 lanes
+    current(&mut city, 50);
+    assert_eq!(advice(&city, 7, 0), 0);
+    current(&mut city, 150);
+    assert_eq!(advice(&city, 7, 0), 0x20); // 1000 / 10 = 100 < 150 lanes
+}

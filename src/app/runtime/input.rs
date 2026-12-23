@@ -1827,7 +1827,7 @@ fn handle_mouse_event(
             let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
             input.mouse_pos = screen;
             state.handle_arcology_dialog_mouse_up(
-                arcology_dialog_hit_test(screen, renderer.size()),
+                arcology_dialog_hit_test(screen, renderer.size(), state.mac_arcology_cards()),
                 video,
                 window.id(),
             );

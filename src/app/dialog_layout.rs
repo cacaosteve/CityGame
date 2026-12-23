@@ -500,12 +500,24 @@ pub(super) fn power_plant_info_panel_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-pub(super) fn arcology_dialog_rect(window_size: (u32, u32)) -> FloatRect {
-    responsive_picker_rect(window_size, ARCOLOGY_DIALOG_W, ARCOLOGY_DIALOG_H)
+/// Mac CODE 11 `0xb38` sizes the picker from the unlocked count `[d5c2]`;
+/// Win95 DIALOG 151 always shows all four cards.
+pub(super) fn arcology_dialog_rect(window_size: (u32, u32), mac_cards: Option<usize>) -> FloatRect {
+    match mac_cards {
+        Some(cards) => responsive_picker_rect(
+            window_size,
+            mac_arcology_dialog_w(cards),
+            MAC_ARCOLOGY_DIALOG_H * MAC_ARCOLOGY_PX,
+        ),
+        None => responsive_picker_rect(window_size, ARCOLOGY_DIALOG_W, ARCOLOGY_DIALOG_H),
+    }
 }
 
-pub(super) fn arcology_dialog_scale(dialog: FloatRect) -> f32 {
-    dialog.w / ARCOLOGY_DIALOG_W
+pub(super) fn arcology_dialog_scale(dialog: FloatRect, mac_cards: Option<usize>) -> f32 {
+    match mac_cards {
+        Some(cards) => dialog.w / mac_arcology_dialog_w(cards),
+        None => dialog.w / ARCOLOGY_DIALOG_W,
+    }
 }
 
 /// Win95 DIALOG 151 (`Select Arcology`, 300 x 143 DU): four 72 x 109 cards in a
@@ -513,8 +525,39 @@ pub(super) fn arcology_dialog_scale(dialog: FloatRect) -> f32 {
 /// pixels.
 const ARCOLOGY_DU: f32 = 3.0;
 
-pub(super) fn arcology_cancel_rect(dialog: FloatRect) -> FloatRect {
-    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
+/// Mac CODE 11 `0xb38`: a `100 * [d5c2]` x 207 window with 92 x 155 cards at
+/// `(100i + 4, 48)`, INFO at `(100i + 24, 27, 100i + 76, 42)` and Cancel at
+/// `(W - 70, 4, W - 10, 23)`. One Mac pixel is 2 base pixels.
+const MAC_ARCOLOGY_PX: f32 = 2.0;
+const MAC_ARCOLOGY_DIALOG_H: f32 = 207.0;
+
+fn mac_arcology_dialog_w(cards: usize) -> f32 {
+    100.0 * cards.max(1) as f32 * MAC_ARCOLOGY_PX
+}
+
+fn mac_arcology_rect(
+    dialog: FloatRect,
+    cards: usize,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+) -> FloatRect {
+    let u = arcology_dialog_scale(dialog, Some(cards)) * MAC_ARCOLOGY_PX;
+    FloatRect {
+        x: dialog.x + left * u,
+        y: dialog.y + top * u,
+        w: (right - left) * u,
+        h: (bottom - top) * u,
+    }
+}
+
+pub(super) fn arcology_cancel_rect(dialog: FloatRect, mac_cards: Option<usize>) -> FloatRect {
+    if let Some(cards) = mac_cards {
+        let w = 100.0 * cards.max(1) as f32;
+        return mac_arcology_rect(dialog, cards, w - 70.0, 4.0, w - 10.0, 23.0);
+    }
+    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
     FloatRect {
         x: dialog.x + 128.0 * u,
         y: dialog.y + 127.0 * u,
@@ -523,8 +566,16 @@ pub(super) fn arcology_cancel_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-pub(super) fn arcology_card_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
+pub(super) fn arcology_card_rect(
+    dialog: FloatRect,
+    index: usize,
+    mac_cards: Option<usize>,
+) -> FloatRect {
+    if let Some(cards) = mac_cards {
+        let left = 100.0 * index as f32;
+        return mac_arcology_rect(dialog, cards, left + 4.0, 48.0, left + 96.0, 203.0);
+    }
+    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
     FloatRect {
         x: dialog.x + (2.0 + 75.0 * (index % 4) as f32) * u,
         y: dialog.y + 15.0 * u,
@@ -533,8 +584,16 @@ pub(super) fn arcology_card_rect(dialog: FloatRect, index: usize) -> FloatRect {
     }
 }
 
-pub(super) fn arcology_info_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let u = arcology_dialog_scale(dialog) * ARCOLOGY_DU;
+pub(super) fn arcology_info_rect(
+    dialog: FloatRect,
+    index: usize,
+    mac_cards: Option<usize>,
+) -> FloatRect {
+    if let Some(cards) = mac_cards {
+        let left = 100.0 * index as f32;
+        return mac_arcology_rect(dialog, cards, left + 24.0, 27.0, left + 76.0, 42.0);
+    }
+    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
     FloatRect {
         x: dialog.x + (23.0 + 75.0 * (index % 4) as f32) * u,
         y: dialog.y,
@@ -543,13 +602,15 @@ pub(super) fn arcology_info_rect(dialog: FloatRect, index: usize) -> FloatRect {
     }
 }
 
-pub(super) fn arcology_info_panel_rect(dialog: FloatRect) -> FloatRect {
-    let s = arcology_dialog_scale(dialog);
+pub(super) fn arcology_info_panel_rect(dialog: FloatRect, mac_cards: Option<usize>) -> FloatRect {
+    let s = arcology_dialog_scale(dialog, mac_cards);
+    let h = (154.0 * s).min(dialog.h);
+    let inset = (52.0 * s).min(dialog.w * 0.05);
     FloatRect {
-        x: dialog.x + 52.0 * s,
-        y: dialog.y + (dialog.h - 154.0 * s) * 0.5,
-        w: dialog.w - 104.0 * s,
-        h: 154.0 * s,
+        x: dialog.x + inset,
+        y: dialog.y + (dialog.h - h) * 0.5,
+        w: dialog.w - 2.0 * inset,
+        h,
     }
 }
 
@@ -808,25 +869,31 @@ pub(super) fn point_in_power_plant_dialog(screen: Vec2, window_size: (u32, u32))
 pub(super) fn arcology_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
+    mac_cards: Option<usize>,
 ) -> Option<ArcologyDialogAction> {
-    let dialog = arcology_dialog_rect(window_size);
-    if !point_in_arcology_dialog(screen, window_size) {
+    let dialog = arcology_dialog_rect(window_size, mac_cards);
+    if !point_in_arcology_dialog(screen, window_size, mac_cards) {
         return None;
     }
-    if point_in_float_rect(screen, arcology_cancel_rect(dialog)) {
+    if point_in_float_rect(screen, arcology_cancel_rect(dialog, mac_cards)) {
         return Some(ArcologyDialogAction::Cancel);
     }
-    for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate() {
-        if point_in_float_rect(screen, arcology_info_rect(dialog, index)) {
+    let shown = mac_cards.unwrap_or(ARCOLOGY_CHOICES.len());
+    for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(shown) {
+        if point_in_float_rect(screen, arcology_info_rect(dialog, index, mac_cards)) {
             return Some(ArcologyDialogAction::Info(choice.tool));
         }
-        if point_in_float_rect(screen, arcology_card_rect(dialog, index)) {
+        if point_in_float_rect(screen, arcology_card_rect(dialog, index, mac_cards)) {
             return Some(ArcologyDialogAction::Select(choice.tool));
         }
     }
     None
 }
 
-pub(super) fn point_in_arcology_dialog(screen: Vec2, window_size: (u32, u32)) -> bool {
-    point_in_float_rect(screen, arcology_dialog_rect(window_size))
+pub(super) fn point_in_arcology_dialog(
+    screen: Vec2,
+    window_size: (u32, u32),
+    mac_cards: Option<usize>,
+) -> bool {
+    point_in_float_rect(screen, arcology_dialog_rect(window_size, mac_cards))
 }

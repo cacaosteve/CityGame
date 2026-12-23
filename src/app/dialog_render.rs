@@ -451,36 +451,46 @@ impl ViewerState {
         let Some(dialog) = self.arcology_dialog else {
             return;
         };
-        let dialog_rect = arcology_dialog_rect(window_size);
-        let layout_scale = arcology_dialog_scale(dialog_rect);
+        let mac_cards = self.mac_arcology_cards();
+        let dialog_rect = arcology_dialog_rect(window_size, mac_cards);
+        let layout_scale = arcology_dialog_scale(dialog_rect, mac_cards);
         let text_scale = ARCOLOGY_UI_SCALE * layout_scale;
         let depth = ui::UI_DEPTH + 300.0;
         push_ui_rect(solids, dialog_rect, [0.62, 0.62, 0.62, 1.0], depth);
         push_ui_bevel(solids, dialog_rect, 3.0, false, depth + 0.1);
 
-        let title = "Select Arcology";
-        ui::push_pixel_text(
-            solids,
-            title,
-            dialog_rect.x + 10.0 * layout_scale,
-            dialog_rect.y + 391.0 * layout_scale,
-            text_scale,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
-        );
+        // Mac `0xdec` draws STRS 0 `0x3544` at (10, 15) only when more than
+        // one card is shown.
+        let title_origin = match mac_cards {
+            Some(cards) if cards > 1 => Some((20.0, 18.0)),
+            Some(_) => None,
+            None => Some((10.0, 391.0)),
+        };
+        if let Some((title_x, title_y)) = title_origin {
+            ui::push_pixel_text(
+                solids,
+                "Select Arcology",
+                dialog_rect.x + title_x * layout_scale,
+                dialog_rect.y + title_y * layout_scale,
+                text_scale,
+                [0.0, 0.0, 0.0, 1.0],
+                depth + 0.4,
+            );
+        }
         push_dialog_button(
             solids,
-            arcology_cancel_rect(dialog_rect),
+            arcology_cancel_rect(dialog_rect, mac_cards),
             "Cancel",
             false,
             depth + 0.2,
         );
 
-        for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate() {
-            let card = arcology_card_rect(dialog_rect, index);
+        let shown = mac_cards.unwrap_or(ARCOLOGY_CHOICES.len());
+        for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(shown) {
+            let card = arcology_card_rect(dialog_rect, index, mac_cards);
             push_dialog_button(
                 solids,
-                arcology_info_rect(dialog_rect, index),
+                arcology_info_rect(dialog_rect, index, mac_cards),
                 "INFO",
                 false,
                 depth + 0.2,
@@ -571,7 +581,7 @@ impl ViewerState {
         if let Some(tool) = dialog.info_tool
             && let Some(choice) = arcology_choice_for_tool(tool)
         {
-            let info_rect = arcology_info_panel_rect(dialog_rect);
+            let info_rect = arcology_info_panel_rect(dialog_rect, mac_cards);
             push_ui_rect(solids, info_rect, [0.70, 0.70, 0.70, 1.0], depth + 30.0);
             push_ui_bevel(solids, info_rect, 4.0, false, depth + 30.1);
             let mut y = info_rect.y + 22.0 * layout_scale;

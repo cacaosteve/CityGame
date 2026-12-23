@@ -6053,26 +6053,26 @@ fn power_plant_dialog_uses_original_order_and_labels() {
 #[test]
 fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
     let window_size = (1024, 768);
-    let dialog = arcology_dialog_rect(window_size);
-    let cancel = arcology_cancel_rect(dialog);
+    let dialog = arcology_dialog_rect(window_size, None);
+    let cancel = arcology_cancel_rect(dialog, None);
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size),
+        arcology_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size, None),
         Some(ArcologyDialogAction::Cancel)
     );
 
-    let info = arcology_info_rect(dialog, 0);
+    let info = arcology_info_rect(dialog, 0, None);
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size),
+        arcology_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size, None),
         Some(ArcologyDialogAction::Info(EditTool::ArcologyPlymouth))
     );
 
-    let launch = arcology_card_rect(dialog, 3);
+    let launch = arcology_card_rect(dialog, 3, None);
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(launch.x + 4.0, launch.y + 4.0), window_size),
+        arcology_dialog_hit_test(Vec2::new(launch.x + 4.0, launch.y + 4.0), window_size, None),
         Some(ArcologyDialogAction::Select(EditTool::ArcologyLaunch))
     );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size),
+        arcology_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size, None),
         None
     );
     assert_eq!(
@@ -6081,7 +6081,8 @@ fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
                 dialog.x + dialog.w * (75.0 / 300.0),
                 dialog.y + dialog.h * 0.5
             ),
-            window_size
+            window_size,
+            None
         ),
         None
     );
@@ -6090,12 +6091,97 @@ fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
             dialog.x + dialog.w * (75.0 / 300.0),
             dialog.y + dialog.h * 0.5
         ),
-        window_size
+        window_size,
+        None
     ));
     assert!(!point_in_arcology_dialog(
         Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
-        window_size
+        window_size,
+        None
     ));
+}
+
+#[test]
+fn mac_arcology_picker_follows_code11_b38_layout() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(200_000);
+    city.set_rewards_available_mask(1 << 4);
+    city.set_technology_discovery_year(Technology::DarcoArcology, 2050);
+    city.set_technology_discovery_year(Technology::LaunchArcology, 2100);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    assert_eq!(state.mac_arcology_cards(), Some(2));
+
+    let window_size = (1920, 1200);
+    let cards = state.mac_arcology_cards();
+    let dialog = arcology_dialog_rect(window_size, cards);
+    let px = dialog.w / 200.0;
+    assert!((dialog.h / px - 207.0).abs() < 0.01);
+    let rect_px = |rect: FloatRect| {
+        [
+            (rect.x - dialog.x) / px,
+            (rect.y - dialog.y) / px,
+            (rect.x + rect.w - dialog.x) / px,
+            (rect.y + rect.h - dialog.y) / px,
+        ]
+    };
+    let near = |got: [f32; 4], want: [f32; 4]| {
+        got.iter()
+            .zip(want)
+            .all(|(got, want)| (got - want).abs() < 0.01)
+    };
+    assert!(near(
+        rect_px(arcology_card_rect(dialog, 1, cards)),
+        [104.0, 48.0, 196.0, 203.0]
+    ));
+    assert!(near(
+        rect_px(arcology_info_rect(dialog, 1, cards)),
+        [124.0, 27.0, 176.0, 42.0]
+    ));
+    assert!(near(
+        rect_px(arcology_cancel_rect(dialog, cards)),
+        [130.0, 4.0, 190.0, 23.0]
+    ));
+
+    let forest = arcology_card_rect(dialog, 1, cards);
+    assert_eq!(
+        arcology_dialog_hit_test(
+            Vec2::new(forest.x + 4.0, forest.y + 4.0),
+            window_size,
+            cards
+        ),
+        Some(ArcologyDialogAction::Select(EditTool::ArcologyForest))
+    );
+    let info = arcology_info_rect(dialog, 0, cards);
+    assert_eq!(
+        arcology_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size, cards),
+        Some(ArcologyDialogAction::Info(EditTool::ArcologyPlymouth))
+    );
+    assert_eq!(
+        arcology_dialog_hit_test(
+            Vec2::new(dialog.x + dialog.w + 4.0, forest.y + 4.0),
+            window_size,
+            cards
+        ),
+        None
+    );
+
+    state.open_arcology_dialog();
+    assert!(state.arcology_dialog.is_some());
+    state.close_arcology_dialog();
+
+    state
+        .city
+        .set_technology_discovery_year(Technology::PlymouthArcology, 2000);
+    state
+        .city
+        .set_technology_discovery_year(Technology::ForestArcology, 2000);
+    assert_eq!(state.mac_arcology_cards(), Some(0));
+    state.open_arcology_dialog();
+    assert!(state.arcology_dialog.is_none());
+
+    state.engine_fidelity = EngineFidelity::Win95;
+    assert_eq!(state.mac_arcology_cards(), None);
 }
 
 #[test]
@@ -12166,18 +12252,18 @@ fn win95_power_plant_and_arcology_pickers_follow_templates_113_and_151() {
     );
 
     // DIALOG 151: 300 x 143 DU, four 72 x 109 cards in a row, Cancel at the bottom.
-    let arcology = arcology_dialog_rect((1920, 1200));
+    let arcology = arcology_dialog_rect((1920, 1200), None);
     let du = arcology.w / 300.0;
     assert!((arcology.h / du - 143.0).abs() < 0.5);
     for index in 0..4 {
-        let card = arcology_card_rect(arcology, index);
+        let card = arcology_card_rect(arcology, index, None);
         assert!(((card.x - arcology.x) / du - (2.0 + 75.0 * index as f32)).abs() < 0.01);
         assert!(((card.y - arcology.y) / du - 15.0).abs() < 0.01);
         assert!((card.w / du - 72.0).abs() < 0.01 && (card.h / du - 109.0).abs() < 0.01);
-        let info = arcology_info_rect(arcology, index);
+        let info = arcology_info_rect(arcology, index, None);
         assert!(((info.x - arcology.x) / du - (23.0 + 75.0 * index as f32)).abs() < 0.01);
         assert!(info.y + info.h <= card.y + 0.01);
     }
-    let cancel = arcology_cancel_rect(arcology);
+    let cancel = arcology_cancel_rect(arcology, None);
     assert!(((cancel.y - arcology.y) / du - 127.0).abs() < 0.01);
 }

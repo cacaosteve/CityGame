@@ -74,10 +74,12 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if state.arcology_dialog.is_some() {
-        if let Some(action) = arcology_dialog_hit_test(screen, window_size) {
+        if let Some(action) =
+            arcology_dialog_hit_test(screen, window_size, state.mac_arcology_cards())
+        {
             state.handle_arcology_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
-        } else if !point_in_arcology_dialog(screen, window_size) {
+        } else if !point_in_arcology_dialog(screen, window_size, state.mac_arcology_cards()) {
             state.close_arcology_dialog();
         }
         return true;
@@ -596,7 +598,7 @@ pub(super) fn handle_modal_pointer_up(
     }
     if state.arcology_dialog.is_some() {
         state.handle_arcology_dialog_mouse_up(
-            arcology_dialog_hit_test(screen, window_size),
+            arcology_dialog_hit_test(screen, window_size, state.mac_arcology_cards()),
             video,
             window.id(),
         );

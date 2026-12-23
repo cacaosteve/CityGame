@@ -464,6 +464,17 @@ impl ViewerState {
         }
     }
 
+    /// Mac CODE 8 `0x478a` counts cleared arcology timers 12–15 into `[d5c2]`;
+    /// the picker then shows the first that many cards in fixed order.
+    pub(super) fn mac_arcology_cards(&self) -> Option<usize> {
+        (self.engine_fidelity == EngineFidelity::Mac68k).then(|| {
+            super::ARCOLOGY_CHOICES
+                .iter()
+                .filter(|choice| self.tool_technology_available(choice.tool))
+                .count()
+        })
+    }
+
     pub(super) fn tool_technology_available(&self, tool: EditTool) -> bool {
         let Some(technology) = technology_for_tool(tool) else {
             return true;

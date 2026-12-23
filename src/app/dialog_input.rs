@@ -269,7 +269,7 @@ pub(super) fn apply_city_info_dialog_action(
     sound: Option<&crate::audio::SoundPlayer>,
 ) {
     // The Win95 bonds list replaces the budget rows, so their controls are hidden.
-    if state.budget_bond_book_open
+    if state.budget_book_open.is_some()
         && matches!(
             action,
             CityInfoDialogAction::ToggleAutoBudget
@@ -366,8 +366,19 @@ pub(super) fn apply_city_info_dialog_action(
             }
         }
         CityInfoDialogAction::ToggleBondBook => {
-            state.budget_bond_book_open = !state.budget_bond_book_open;
+            // The bottom button opens the bonds list and closes whichever list is up.
+            state.budget_book_open = state
+                .budget_book_open
+                .is_none()
+                .then_some(budget_window::Win95BudgetBook::Bonds);
             state.play_click_sound(sound);
+        }
+        CityInfoDialogAction::ToggleBudgetBook(book) => {
+            // The row BOOK buttons are hidden while a list replaces the rows.
+            if state.budget_book_open.is_none() {
+                state.toggle_budget_book(book);
+                state.play_click_sound(sound);
+            }
         }
         CityInfoDialogAction::IssueBond => {
             let issued = if state.engine_fidelity.uses_win95() {
@@ -648,6 +659,15 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 }
             }
             return None;
+        }
+        for (index, book) in [
+            (3, budget_window::Win95BudgetBook::Police),
+            (4, budget_window::Win95BudgetBook::Fire),
+            (5, budget_window::Win95BudgetBook::Health),
+        ] {
+            if point_in_float_rect(screen, budget_row_book_rect(dialog, index)) {
+                return Some(CityInfoDialogAction::ToggleBudgetBook(book));
+            }
         }
         if point_in_float_rect(screen, budget_bond_book_rect(dialog)) {
             return Some(CityInfoDialogAction::ToggleBondBook);

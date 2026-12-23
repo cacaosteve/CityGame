@@ -261,6 +261,10 @@ pub(super) fn budget_auto_budget_rect(dialog: FloatRect) -> FloatRect {
     budget_window::auto_rect(dialog)
 }
 
+pub(super) fn budget_row_book_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    budget_window::win95_row_book_rect(dialog, index)
+}
+
 pub(super) fn budget_bond_book_rect(dialog: FloatRect) -> FloatRect {
     budget_window::bond_book_rect(dialog)
 }

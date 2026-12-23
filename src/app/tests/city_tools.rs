@@ -17980,3 +17980,45 @@ fn win95_bond_book_rows_follow_the_41b030_arithmetic() {
     let rows = win95_bond_book_rows(&city, 1);
     assert_eq!((rows[2].bond_dollars, rows[2].rate_percent), (0, 0));
 }
+
+#[test]
+fn win95_service_book_rows_follow_the_41ede0_arithmetic() {
+    use crate::app::budget::win95_service_book_rows;
+    let mut city = City::new_blank("/tmp/citygame-service-book.sc2", "ServiceBook").unwrap();
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 0);
+    for service in 0..3usize {
+        let row = BUDGET_SERVICE_ROW_START + service;
+        let offset = budget_row_misc_offset_for_city(&city, row, 0).unwrap();
+        let mut values = city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
+        values[BUDGET_SERVICE_CURRENT_FIELD] = 4;
+        values[BUDGET_SERVICE_FUNDING_FIELD] = 50;
+        let (c0, f0) = pe_budget_month_history_fields(0);
+        values[c0] = 5;
+        values[f0] = 100;
+        city.set_budget_misc_u32_values(offset, &values);
+        let rows = win95_service_book_rows(&city, service, 0);
+        // Month 0: product 500 (Health halves it to 250); acc 500 or 250;
+        // cost = (product + acc % 12) / -12 and total = acc / -12.
+        let product: i32 = if service == 2 { 250 } else { 500 };
+        assert_eq!(
+            (rows[0].count, rows[0].funding),
+            (5, 100),
+            "service {service}"
+        );
+        assert_eq!(rows[0].total, product / -12, "service {service}");
+        assert_eq!(
+            rows[0].cost,
+            (product + product % 12) / -12,
+            "service {service}"
+        );
+        // Later months read the live pair (4 x 50 = 200, Health 100) while the
+        // year-end flag is clear.
+        let live: i32 = if service == 2 { 100 } else { 200 };
+        assert_eq!(
+            (rows[1].count, rows[1].funding),
+            (4, 50),
+            "service {service}"
+        );
+        assert_eq!(rows[1].total, (product + live) / -12, "service {service}");
+    }
+}

@@ -42,7 +42,7 @@ impl ViewerState {
         self.pe_founding_mode_transition_pending = false;
         self.close_other_modal_dialogs();
         self.city_info_dialog = None;
-        self.budget_bond_book_open = false;
+        self.budget_book_open = None;
         self.help_return_dialog = None;
         self.mac_budget_help_selector = None;
         self.mac_newspaper.detail_open = false;
@@ -484,9 +484,18 @@ impl ViewerState {
         }
     }
 
+    /// Win95 budget `BOOK` buttons: the same button closes its own list.
+    pub(super) fn toggle_budget_book(&mut self, book: super::budget_window::Win95BudgetBook) {
+        self.budget_book_open = if self.budget_book_open == Some(book) {
+            None
+        } else {
+            Some(book)
+        };
+    }
+
     pub(super) fn close_city_info_dialog(&mut self) {
         let closed = self.city_info_dialog.take();
-        self.budget_bond_book_open = false;
+        self.budget_book_open = None;
         let resume_mac_annual_story = (closed
             == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow)))
         .then(|| self.mac_loop_scheduler.mac_annual_story_continuation.take())

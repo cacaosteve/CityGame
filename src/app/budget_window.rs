@@ -35,6 +35,15 @@ const LABELS: [&str; BUDGET_TOTAL_COUNT] = [
     "Tunnels",
 ];
 
+/// Win95 budget `BOOK` history lists implemented so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Win95BudgetBook {
+    Bonds,
+    Police,
+    Fire,
+    Health,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Entry {
     label: &'static str,
@@ -60,6 +69,8 @@ pub(super) struct Content<'a> {
     pub mac_layout: bool,
     /// Win95 bonds history list (`0x41b030`) when the BOOK toggle is on.
     pub bond_book: Option<[Win95BondBookRow; 12]>,
+    pub service_book: Option<(Win95BudgetBook, [Win95ServiceBookRow; 12])>,
+    /// Highlighted month (`usize::MAX` for none).
     pub bond_book_month: usize,
 }
 
@@ -350,6 +361,10 @@ pub(super) fn close_rect(page: FloatRect) -> FloatRect {
 }
 fn win95_row_y(index: usize) -> f32 {
     234.0 + index as f32 * 48.0
+}
+/// Win95 per-row `BOOK` button (Police, Fire and Health rows: 3, 4, 5).
+pub(super) fn win95_row_book_rect(page: FloatRect, index: usize) -> FloatRect {
+    area(page, 330.0, win95_row_y(index) - 1.0, 70.0, 22.0)
 }
 fn adjust_rect_at(page: FloatRect, y: f32, increase: bool) -> FloatRect {
     area(
@@ -660,6 +675,60 @@ pub(super) fn draw(
             c.text(&row.cost.to_string(), 590.0, y, 150.0, 19.0, INK, true);
             c.text(&row.total.to_string(), 790.0, y, 150.0, 19.0, INK, true);
         }
+    } else if let Some((kind, rows)) = content.service_book {
+        // PE service list (`0x41ede0`): Month / count / Fund% / Cost / Total.
+        let heading = match kind {
+            Win95BudgetBook::Police => "POLICE",
+            Win95BudgetBook::Fire => "FIRE",
+            _ => "HEALTH",
+        };
+        c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
+        for (x, label, right) in [
+            (42.0, "MONTH", false),
+            (250.0, heading, true),
+            (420.0, "FUND%", true),
+            (590.0, "COST", true),
+            (790.0, "TOTAL", true),
+        ] {
+            c.text(label, x, 199.0, 150.0, 14.0, INK, right);
+        }
+        for (index, row) in rows.iter().enumerate() {
+            let y = 234.0 + index as f32 * 33.0;
+            c.rect(
+                28.0,
+                y - 7.0,
+                944.0,
+                33.0,
+                if index == content.bond_book_month {
+                    [0.70, 0.84, 0.88, 1.0]
+                } else if index % 2 == 0 {
+                    WHITE
+                } else {
+                    [0.86, 0.88, 0.86, 1.0]
+                },
+            );
+            c.text(
+                BOND_BOOK_MONTHS[row.month.min(11)],
+                42.0,
+                y,
+                150.0,
+                19.0,
+                INK,
+                false,
+            );
+            c.text(&row.count.to_string(), 250.0, y, 150.0, 19.0, INK, true);
+            c.text(
+                &format!("{}%", row.funding),
+                420.0,
+                y,
+                150.0,
+                19.0,
+                INK,
+                true,
+            );
+            c.text(&row.cost.to_string(), 590.0, y, 150.0, 19.0, INK, true);
+            c.text(&row.total.to_string(), 790.0, y, 150.0, 19.0, INK, true);
+        }
     } else {
         c.rect(28.0, 190.0, 944.0, 31.0, [0.78, 0.82, 0.82, 1.0]);
         c.text("CATEGORY", 42.0, 199.0, 350.0, 14.0, INK, false);
@@ -684,6 +753,9 @@ pub(super) fn draw(
                 c.rect(28.0, y - 7.0, 944.0, 1.0, LINE);
             }
             c.text(row.label, 42.0, y, 360.0, 21.0, INK, false);
+            if (3..=5).contains(&index) {
+                c.button(win95_row_book_rect(page, index), "BOOK", false, true);
+            }
             if let Some(setting) = row.setting {
                 // PE group handlers gate each underlying rate independently, so
                 // the displayed average cannot determine whether the whole group
@@ -743,12 +815,12 @@ pub(super) fn draw(
     );
     c.button(
         bond_book_rect(page),
-        if content.bond_book.is_some() {
-            "Close Bond Book"
+        if content.bond_book.is_some() || content.service_book.is_some() {
+            "Close Book"
         } else {
             "Bond Book"
         },
-        content.bond_book.is_some(),
+        content.bond_book.is_some() || content.service_book.is_some(),
         true,
     );
     c.text(
@@ -1977,6 +2049,7 @@ mod tests {
                 dark_appearance: false,
                 mac_layout: false,
                 bond_book: None,
+                service_book: None,
                 bond_book_month: 0,
             };
             let (mut solids, mut images) = (Vec::new(), Vec::new());

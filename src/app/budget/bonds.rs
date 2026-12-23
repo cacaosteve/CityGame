@@ -190,3 +190,59 @@ pub(in crate::app) fn win95_bond_book_rows(
         }
     })
 }
+
+/// One row of the Win95 Police/Fire/Health history list (`0x41ede0`, format
+/// `0x4e6ee8`: `"\t%3s\t%6ld\t%-3.1ld%%\t%-5ld\t%-4ld"`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95ServiceBookRow {
+    pub(in crate::app) month: usize,
+    /// Row `current` (count) for the month.
+    pub(in crate::app) count: i32,
+    /// Row funding percent for the month.
+    pub(in crate::app) funding: i32,
+    /// `(product + acc % 12) / -12`.
+    pub(in crate::app) cost: i32,
+    /// `acc / -12`.
+    pub(in crate::app) total: i32,
+}
+
+/// PE `0x41ede0` for service index `service` (0 Police, 1 Fire, 2 Health &
+/// Welfare = budget rows 5..7). Rows after the current month read the live
+/// `+0x60/+0x64` pair while the year-end flag is clear; Health halves each
+/// `count * funding` product (`sar`).
+pub(in crate::app) fn win95_service_book_rows(
+    city: &City,
+    service: usize,
+    current_month: usize,
+) -> [Win95ServiceBookRow; 12] {
+    let row = BUDGET_SERVICE_ROW_START + service.min(2);
+    let values = budget_row_misc_offset_for_city(city, row, 0)
+        .map(|offset| city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE))
+        .unwrap_or_default();
+    let field = |index: usize| values.get(index).copied().unwrap_or(0) as i32;
+    let year_end = city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+    let mut acc = 0_i32;
+    std::array::from_fn(|month| {
+        let (count, funding) = if !year_end && month > current_month {
+            (
+                field(BUDGET_SERVICE_CURRENT_FIELD),
+                field(BUDGET_SERVICE_FUNDING_FIELD),
+            )
+        } else {
+            let (count_field, funding_field) = pe_budget_month_history_fields(month);
+            (field(count_field), field(funding_field))
+        };
+        let mut product = funding.wrapping_mul(count);
+        if service == 2 {
+            product /= 2;
+        }
+        acc = acc.wrapping_add(product);
+        Win95ServiceBookRow {
+            month,
+            count,
+            funding,
+            cost: product.wrapping_add(acc % 12) / -12,
+            total: acc / -12,
+        }
+    })
+}

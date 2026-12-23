@@ -11835,6 +11835,23 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
         Some(CityInfoDialogAction::ToggleBondBook)
     );
 
+    // Police, Fire and Health rows carry their own BOOK buttons.
+    for (index, expected) in [
+        (3, budget_window::Win95BudgetBook::Police),
+        (4, budget_window::Win95BudgetBook::Fire),
+        (5, budget_window::Win95BudgetBook::Health),
+    ] {
+        let rect = crate::app::dialog_layout::budget_row_book_rect(dialog, index);
+        assert_eq!(
+            city_info_dialog_hit_test(
+                Vec2::new(rect.x + 4.0, rect.y + 4.0),
+                window_size,
+                CityInfoDialog::Budget
+            ),
+            Some(CityInfoDialogAction::ToggleBudgetBook(expected))
+        );
+    }
+
     // Drawing with the list on replaces the row area and adds twelve month rows.
     let mut city = City::new_blank("/tmp/citygame-bond-book-ui.sc2", "BookUi").unwrap();
     city.set_city_funds(50_000);
@@ -11860,6 +11877,7 @@ fn win95_budget_bond_book_button_toggles_the_history_list() {
                 dark_appearance: false,
                 mac_layout: false,
                 bond_book,
+                service_book: None,
                 bond_book_month: 2,
             },
             &mut solids,

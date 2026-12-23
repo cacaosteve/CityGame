@@ -1207,15 +1207,43 @@ impl ViewerState {
                     .and_then(|r| r.atlas_for_sprite(crate::newspaper_font::ATLAS_ID)),
                 dark_appearance: renderer.is_some_and(|r| r.dark_appearance()),
                 mac_layout: !self.engine_fidelity.uses_win95(),
-                bond_book: (self.engine_fidelity.uses_win95() && self.budget_bond_book_open).then(
-                    || {
-                        win95_bond_book_rows(
-                            &self.city,
-                            pe_budget_month_index(self.game_clock.month()),
-                        )
-                    },
-                ),
-                bond_book_month: pe_budget_month_index(self.game_clock.month()),
+                bond_book: (self.engine_fidelity.uses_win95()
+                    && self.budget_book_open == Some(budget_window::Win95BudgetBook::Bonds))
+                .then(|| {
+                    win95_bond_book_rows(&self.city, pe_budget_month_index(self.game_clock.month()))
+                }),
+                service_book: self
+                    .budget_book_open
+                    .filter(|_| self.engine_fidelity.uses_win95())
+                    .and_then(|book| {
+                        let service = match book {
+                            budget_window::Win95BudgetBook::Police => 0,
+                            budget_window::Win95BudgetBook::Fire => 1,
+                            budget_window::Win95BudgetBook::Health => 2,
+                            budget_window::Win95BudgetBook::Bonds => return None,
+                        };
+                        Some((
+                            book,
+                            win95_service_book_rows(
+                                &self.city,
+                                service,
+                                pe_budget_month_index(self.game_clock.month()),
+                            ),
+                        ))
+                    }),
+                bond_book_month: {
+                    let month = pe_budget_month_index(self.game_clock.month());
+                    // `0x41ef5c` highlights only while the year-end flag is clear;
+                    // the bonds list (`0x41b18d`) highlights unconditionally.
+                    let year_end = self.city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+                    if year_end
+                        && self.budget_book_open != Some(budget_window::Win95BudgetBook::Bonds)
+                    {
+                        usize::MAX
+                    } else {
+                        month
+                    }
+                },
             },
             solids,
             images,

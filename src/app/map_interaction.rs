@@ -453,24 +453,8 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
         if state.sign_dialog.is_some() {
             feedback(state, MapInteractionFeedback::StartSignInput);
         }
-        if state.engine_fidelity.uses_win95() {
-            if let Some(effect) = one_click_placement_sound(state.tool) {
-                if placed {
-                    feedback(state, MapInteractionFeedback::PlaySound(effect));
-                } else if state.hover_tile.is_some() {
-                    // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
-                    feedback(
-                        state,
-                        MapInteractionFeedback::PlaySound(PlacementSound::PlaceFailed),
-                    );
-                }
-            }
-        } else if let Some(effects) = mac_one_click_sounds(state.tool, placed) {
-            if state.hover_tile.is_some() {
-                for effect in effects {
-                    feedback(state, MapInteractionFeedback::PlaySound(effect));
-                }
-            }
+        for effect in one_click_sounds(state, placed).unwrap_or_default() {
+            feedback(state, MapInteractionFeedback::PlaySound(effect));
         }
     }
     if !*painting || state.tool == EditTool::Query {
@@ -554,21 +538,17 @@ pub(super) fn move_map_pointer_interaction(
         }
     } else if state.mode == AppMode::CityView {
         if let Some(tile) = state.hover_tile {
-            // Mac `FUN_00002cb2` reruns the slot handler only when the held
-            // pointer enters a new tile (`0x2d58`), and each run requests the
-            // slot's success or Error sound.
-            let mac_slot_sounds = !state.engine_fidelity.uses_win95()
-                && mac_one_click_sounds(state.tool, true).is_some();
-            if mac_slot_sounds && *paint_tile == Some(tile) {
+            // Mac `FUN_00002cb2` (`0x2d58`) and PE `0x410640` rerun the
+            // command only when the held pointer enters a new tile, and each
+            // run requests the command's success or Error sound.
+            let has_sounds = one_click_sounds(state, true).is_some();
+            if has_sounds && *paint_tile == Some(tile) {
                 return;
             }
             let (applied, next_tile) = state.paint_city_tool_drag_to(*paint_tile, tile);
             *paint_tile = next_tile;
-            if mac_slot_sounds && let Some(effects) = mac_one_click_sounds(state.tool, applied > 0)
-            {
-                for effect in effects {
-                    feedback(state, MapInteractionFeedback::PlaySound(effect));
-                }
+            for effect in one_click_sounds(state, applied > 0).unwrap_or_default() {
+                feedback(state, MapInteractionFeedback::PlaySound(effect));
             }
         }
     }
@@ -586,6 +566,22 @@ fn finish_map_left_pointer_up(
     *paint_tile = None;
     state.release_palette_button();
     state.update_window_title(video, window.id());
+}
+
+/// Sounds for one run of a one-click command at the pointer tile.
+fn one_click_sounds(state: &ViewerState, placed: bool) -> Option<Vec<PlacementSound>> {
+    let on_map = state.hover_tile.is_some();
+    if state.engine_fidelity.uses_win95() {
+        let effect = one_click_placement_sound(state.tool)?;
+        // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
+        return Some(match (placed, on_map) {
+            (true, _) => vec![effect],
+            (false, true) => vec![PlacementSound::PlaceFailed],
+            (false, false) => Vec::new(),
+        });
+    }
+    mac_one_click_sounds(state.tool, placed)
+        .map(|effects| if on_map { effects } else { Vec::new() })
 }
 
 /// Mac `FUN_00002cb2` sounds for one-click placements. Every failing slot

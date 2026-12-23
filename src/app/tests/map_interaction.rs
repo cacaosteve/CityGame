@@ -922,7 +922,7 @@ fn mac_one_click_sounds_follow_the_dispatcher_slots() {
 }
 
 #[test]
-fn mac_held_one_click_tool_requests_its_sound_per_entered_tile_like_2cb2() {
+fn held_one_click_tool_requests_its_sound_per_entered_tile_like_2cb2_and_410640() {
     for fidelity in [EngineFidelity::Mac68k, EngineFidelity::Win95] {
         let mut state = fixture(EditTool::SmallPark, AppMode::CityView, fidelity);
         state.city.set_city_funds(1_000_000);
@@ -954,26 +954,24 @@ fn mac_held_one_click_tool_requests_its_sound_per_entered_tile_like_2cb2() {
             );
             effects
         };
-        // Same tile: `0x2d58` skips the handler.
+        // Same tile: Mac `0x2d58` and PE `0x4105c7` skip the command.
         let same = move_to(&mut state, (20, 20));
-        // A fresh tile runs the slot again; then back onto the placed park.
+        // A fresh tile runs the command again; then back onto the placed park.
         let fresh = move_to(&mut state, (23, 23));
         let refused = move_to(&mut state, (20, 20));
-        if fidelity == EngineFidelity::Mac68k {
-            assert_eq!(same, Vec::new());
-            assert_eq!(
-                fresh,
-                vec![MapInteractionFeedback::PlaySound(PlacementSound::Cheers)]
-            );
-            assert_eq!(
-                refused,
-                vec![MapInteractionFeedback::PlaySound(
-                    PlacementSound::PlaceFailed
-                )]
-            );
-        } else {
-            assert!(same.is_empty() && fresh.is_empty() && refused.is_empty());
-        }
+        assert_eq!(same, Vec::new(), "{fidelity:?}");
+        assert_eq!(
+            fresh,
+            vec![MapInteractionFeedback::PlaySound(PlacementSound::Cheers)],
+            "{fidelity:?}"
+        );
+        assert_eq!(
+            refused,
+            vec![MapInteractionFeedback::PlaySound(
+                PlacementSound::PlaceFailed
+            )],
+            "{fidelity:?}"
+        );
         assert_eq!(
             state.city.building_at(23, 23),
             SMALL_PARK_BUILDING_ID,

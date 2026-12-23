@@ -18316,3 +18316,29 @@ fn win95_advice_ordinance_bond_health_and_education_branches() {
     current(&mut city, 150);
     assert_eq!(advice(&city, 7, 0), 0x20); // 1000 / 10 = 100 < 150 lanes
 }
+
+#[test]
+fn win95_advice_bond_rating_and_projection_branches() {
+    use crate::app::advisor::pe_advice_message;
+    let mut city = City::new_blank("/tmp/citygame-advice3.sc2", "Advice3").unwrap();
+    let advice = |city: &City| pe_advice_message(city, 2, 5, || 0);
+    city.set_city_funds(100);
+    city.set_misc_u32_at(BUDGET_BONDS_MISC_OFFSET, 0);
+    // Score = 25000 * bonds / (value + 1) + bank rate + 1 below 4 floats a bond.
+    city.pe_w_national_tax = 2;
+    assert_eq!(advice(&city), 2);
+    city.pe_w_national_tax = 3;
+    // Year-end projection is 12 * current * funding per row; payments > taxes -> raise taxes.
+    city.set_misc_u32_at(MISC_YEAR_END_OFFSET, 1);
+    let bond_current = budget_row_misc_offset_for_city(&city, 4, 0).unwrap();
+    let bond_funding = budget_row_misc_offset_for_city(&city, 4, 1).unwrap();
+    city.set_misc_u32_at(bond_current, 10);
+    city.set_misc_u32_at(bond_funding, 1);
+    assert_eq!(advice(&city), 3);
+    // Taxes covering the bond payment stop the advice.
+    let tax_current = budget_row_misc_offset_for_city(&city, 0, 0).unwrap();
+    let tax_funding = budget_row_misc_offset_for_city(&city, 0, 1).unwrap();
+    city.set_misc_u32_at(tax_current, 10);
+    city.set_misc_u32_at(tax_funding, 1);
+    assert_eq!(advice(&city), 0);
+}

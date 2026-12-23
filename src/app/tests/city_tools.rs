@@ -17059,7 +17059,7 @@ fn win95_bulldozer_clears_lowclass_tile_without_destroy_building_rubble() {
 }
 
 #[test]
-fn bulldoze_drag_fills_path_between_mouse_samples() {
+fn bulldoze_drag_clears_only_sampled_tiles_like_8546_and_442db0() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(20_000);
     for x in 10..=13 {
@@ -17070,17 +17070,22 @@ fn bulldoze_drag_fills_path_between_mouse_samples() {
 
     let (placed, previous) = state.paint_city_tool_drag_to(None, (10, 10));
     assert_eq!(placed, 1);
+    let (placed, previous) = state.paint_city_tool_drag_to(previous, (10, 10));
+    assert_eq!(placed, 0);
     let (placed, previous) = state.paint_city_tool_drag_to(previous, (13, 10));
-    assert_eq!(placed, 3);
+    assert_eq!(placed, 1);
     assert_eq!(previous, Some((13, 10)));
 
-    for x in 10..=13 {
+    for x in [10, 13] {
         assert!(
             matches!(state.city.building_at(x, 10), 1..=4),
             "building at {x},10"
         );
     }
-    assert_eq!(state.city.city_funds(), 19_996);
+    for x in [11, 12] {
+        assert_eq!(state.city.building_at(x, 10), 112, "building at {x},10");
+    }
+    assert_eq!(state.city.city_funds(), 19_998);
 }
 
 #[test]

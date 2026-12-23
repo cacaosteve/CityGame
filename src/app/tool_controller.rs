@@ -883,22 +883,13 @@ impl ViewerState {
         if self.mode != AppMode::CityView {
             return (0, previous_tile);
         }
-        let fill_path = self.tool == EditTool::Bulldoze;
-        let path = if fill_path {
-            previous_tile.map_or_else(|| vec![tile], |previous| network_drag_path(previous, tile))
-        } else {
-            vec![tile]
-        };
-
-        let mut applied = 0;
-        for (index, (x, y)) in path.into_iter().enumerate() {
-            if fill_path && previous_tile.is_some() && index == 0 {
-                continue;
-            }
-            if self.apply_tool_at_tile(x, y) {
-                applied += 1;
-            }
+        // Mac `0x8546` and PE `0x442db0` bulldoze only each newly sampled
+        // tile; their step helpers (`0xa118`, `0x445da0`) return a direction,
+        // not the skipped tiles.
+        if self.tool == EditTool::Bulldoze && previous_tile == Some(tile) {
+            return (0, previous_tile);
         }
+        let applied = usize::from(self.apply_tool_at_tile(tile.0, tile.1));
         (applied, Some(tile))
     }
 

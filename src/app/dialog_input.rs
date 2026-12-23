@@ -68,14 +68,15 @@ pub(super) fn handle_modal_pointer_down(
         if let Some(action) = power_plant_dialog_hit_test(
             screen,
             window_size,
-            state.mac_power_plant_slots().as_deref(),
+            state.power_plant_picker_slots().as_slice(),
+            state.engine_fidelity == EngineFidelity::Mac68k,
         ) {
             state.handle_power_plant_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
         } else if !point_in_power_plant_dialog(
             screen,
             window_size,
-            state.mac_power_plant_slots().map(|slots| slots.len()),
+            state.power_plant_picker_cards(),
         ) {
             state.close_power_plant_dialog();
         }
@@ -83,11 +84,11 @@ pub(super) fn handle_modal_pointer_down(
     }
     if state.arcology_dialog.is_some() {
         if let Some(action) =
-            arcology_dialog_hit_test(screen, window_size, state.mac_arcology_cards())
+            arcology_dialog_hit_test(screen, window_size, state.arcology_picker_cards())
         {
             state.handle_arcology_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
-        } else if !point_in_arcology_dialog(screen, window_size, state.mac_arcology_cards()) {
+        } else if !point_in_arcology_dialog(screen, window_size, state.arcology_picker_cards()) {
             state.close_arcology_dialog();
         }
         return true;
@@ -600,7 +601,8 @@ pub(super) fn handle_modal_pointer_up(
             power_plant_dialog_hit_test(
                 screen,
                 window_size,
-                state.mac_power_plant_slots().as_deref(),
+                state.power_plant_picker_slots().as_slice(),
+                state.engine_fidelity == EngineFidelity::Mac68k,
             ),
             video,
             window.id(),
@@ -610,7 +612,7 @@ pub(super) fn handle_modal_pointer_up(
     }
     if state.arcology_dialog.is_some() {
         state.handle_arcology_dialog_mouse_up(
-            arcology_dialog_hit_test(screen, window_size, state.mac_arcology_cards()),
+            arcology_dialog_hit_test(screen, window_size, state.arcology_picker_cards()),
             video,
             window.id(),
         );

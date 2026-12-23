@@ -1,5 +1,5 @@
 use super::*;
-use crate::app::dialogs::city_info_dialog_hit_test_for_engine;
+use crate::app::dialogs::{PickerCards, city_info_dialog_hit_test_for_engine};
 
 #[test]
 fn mac_saved_view_uses_native_picker_and_restores_native_zoom() {
@@ -5805,45 +5805,98 @@ fn highway_xter_0x06_stamps_class2_underlay_not_dialog_0x74() {
 #[test]
 fn power_plant_dialog_hit_tests_cancel_info_and_choice_cards() {
     let window_size = (1024, 768);
-    let dialog = power_plant_dialog_rect(window_size, None);
-    let cancel = power_plant_cancel_rect(dialog, None);
+    let dialog = power_plant_dialog_rect(
+        window_size,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
+    let cancel = power_plant_cancel_rect(
+        dialog,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size, None),
+        power_plant_dialog_hit_test(
+            Vec2::new(cancel.x + 4.0, cancel.y + 4.0),
+            window_size,
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            false
+        ),
         Some(PowerPlantDialogAction::Cancel)
     );
 
-    let info = power_plant_info_rect(dialog, 0, None);
+    let info = power_plant_info_rect(
+        dialog,
+        0,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size, None),
+        power_plant_dialog_hit_test(
+            Vec2::new(info.x + 4.0, info.y + 4.0),
+            window_size,
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            false
+        ),
         Some(PowerPlantDialogAction::Info(EditTool::PowerPlantCoal))
     );
 
-    let hydro = power_plant_card_rect(dialog, 1, None);
+    let hydro = power_plant_card_rect(
+        dialog,
+        1,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(hydro.x + 4.0, hydro.y + 4.0), window_size, None),
+        power_plant_dialog_hit_test(
+            Vec2::new(hydro.x + 4.0, hydro.y + 4.0),
+            window_size,
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            false
+        ),
         Some(PowerPlantDialogAction::Select(EditTool::PowerPlantHydro))
     );
     assert_eq!(
-        power_plant_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size, None),
+        power_plant_dialog_hit_test(
+            Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
+            window_size,
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            false
+        ),
         None
     );
     assert_eq!(
         power_plant_dialog_hit_test(
             Vec2::new(dialog.x + 12.0, dialog.y + 52.0),
             window_size,
-            None
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            false
         ),
         None
     );
     assert!(point_in_power_plant_dialog(
         Vec2::new(dialog.x + 12.0, dialog.y + 52.0),
         window_size,
-        None
+        PickerCards {
+            mac: false,
+            count: 9
+        }
     ));
     assert!(!point_in_power_plant_dialog(
         Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
         window_size,
-        None
+        PickerCards {
+            mac: false,
+            count: 9
+        }
     ));
 }
 
@@ -5865,11 +5918,18 @@ fn mac_power_plant_picker_packs_enabled_plants_like_code11_4f4() {
     }
     let mut state = test_state(city);
     state.engine_fidelity = EngineFidelity::Mac68k;
-    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3]));
+    assert_eq!(state.power_plant_picker_slots(), vec![0, 1, 2, 3]);
 
     let window_size = (1920, 1200);
-    let slots = state.mac_power_plant_slots().expect("mac slots");
-    let cards = Some(slots.len());
+    let slots = state.power_plant_picker_slots();
+    let cards = state.power_plant_picker_cards();
+    assert_eq!(
+        cards,
+        PickerCards {
+            mac: true,
+            count: 4
+        }
+    );
     let dialog = power_plant_dialog_rect(window_size, cards);
     let px = dialog.w / 360.0;
     assert!((dialog.h / px - 220.0).abs() < 0.01);
@@ -5904,7 +5964,8 @@ fn mac_power_plant_picker_packs_enabled_plants_like_code11_4f4() {
         power_plant_dialog_hit_test(
             Vec2::new(gas.x + 4.0, gas.y + 4.0),
             window_size,
-            Some(&slots)
+            &slots,
+            true
         ),
         Some(PowerPlantDialogAction::Select(EditTool::PowerPlantGas))
     );
@@ -5913,7 +5974,8 @@ fn mac_power_plant_picker_packs_enabled_plants_like_code11_4f4() {
         power_plant_dialog_hit_test(
             Vec2::new(empty.x + 4.0, empty.y + 4.0),
             window_size,
-            Some(&slots)
+            &slots,
+            true
         ),
         None
     );
@@ -5921,17 +5983,96 @@ fn mac_power_plant_picker_packs_enabled_plants_like_code11_4f4() {
     state
         .city
         .set_technology_discovery_year(Technology::NuclearPower, 0);
-    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3, 4]));
+    assert_eq!(state.power_plant_picker_slots(), vec![0, 1, 2, 3, 4]);
     set_city_ordinance_enabled_with_fidelity(
         &mut state.city,
         ORDINANCE_NUCLEAR_FREE_ZONE,
         true,
         EngineFidelity::Mac68k,
     );
-    assert_eq!(state.mac_power_plant_slots(), Some(vec![0, 1, 2, 3]));
+    assert_eq!(state.power_plant_picker_slots(), vec![0, 1, 2, 3]);
+}
 
+#[test]
+fn win95_pickers_show_only_enabled_cards_like_41d0b5_and_47bcbb() {
+    use crate::app::ordinances::{
+        ORDINANCE_NUCLEAR_FREE_ZONE, set_city_ordinance_enabled_with_fidelity,
+    };
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(200_000);
+    city.set_rewards_available_mask(1 << 4);
+    for technology in [
+        Technology::SolarPower,
+        Technology::WindPower,
+        Technology::MicrowavePower,
+        Technology::FusionPower,
+        Technology::DarcoArcology,
+        Technology::LaunchArcology,
+    ] {
+        city.set_technology_discovery_year(technology, 2100);
+    }
+    let mut state = test_state(city);
     state.engine_fidelity = EngineFidelity::Win95;
-    assert_eq!(state.mac_power_plant_slots(), None);
+    assert_eq!(state.power_plant_picker_slots(), vec![0, 1, 2, 3, 4]);
+    set_city_ordinance_enabled_with_fidelity(
+        &mut state.city,
+        ORDINANCE_NUCLEAR_FREE_ZONE,
+        true,
+        EngineFidelity::Win95,
+    );
+    let slots = state.power_plant_picker_slots();
+    assert_eq!(slots, vec![0, 1, 2, 3]);
+
+    // 0x41d173: two rows of 79 DU group boxes plus the 12 DU Cancel height.
+    let window_size = (1920, 1200);
+    let cards = state.power_plant_picker_cards();
+    let power = power_plant_dialog_rect(window_size, cards);
+    let du = power.w / 200.0;
+    assert!((power.h / du - (2.0 * 79.0 + 12.0)).abs() < 0.01);
+    let gas = power_plant_card_rect(power, 3, cards);
+    assert_eq!(
+        power_plant_dialog_hit_test(
+            Vec2::new(gas.x + 4.0, gas.y + 4.0),
+            window_size,
+            &slots,
+            false
+        ),
+        Some(PowerPlantDialogAction::Select(EditTool::PowerPlantGas))
+    );
+    let hidden = power_plant_card_rect(power, 4, cards);
+    assert_eq!(
+        power_plant_dialog_hit_test(
+            Vec2::new(hidden.x + 4.0, hidden.y + 4.0),
+            window_size,
+            &slots,
+            false
+        ),
+        None
+    );
+
+    // 0x47bd41 narrows DIALOG 151 to two of four quarters; 0x47bf34 centers Cancel.
+    let cards = state.arcology_picker_cards();
+    assert_eq!(
+        cards,
+        PickerCards {
+            mac: false,
+            count: 2
+        }
+    );
+    let arcology = arcology_dialog_rect(window_size, cards);
+    let du = arcology.w / 150.0;
+    assert!((arcology.h / du - 143.0).abs() < 0.01);
+    let cancel = arcology_cancel_rect(arcology, cards);
+    assert!(((cancel.x - arcology.x) / du - 50.0).abs() < 0.01);
+    let forest = arcology_card_rect(arcology, 1, cards);
+    assert_eq!(
+        arcology_dialog_hit_test(
+            Vec2::new(forest.x + 4.0, forest.y + 4.0),
+            window_size,
+            cards
+        ),
+        Some(ArcologyDialogAction::Select(EditTool::ArcologyForest))
+    );
 }
 
 #[test]
@@ -6146,26 +6287,80 @@ fn power_plant_dialog_uses_original_order_and_labels() {
 #[test]
 fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
     let window_size = (1024, 768);
-    let dialog = arcology_dialog_rect(window_size, None);
-    let cancel = arcology_cancel_rect(dialog, None);
+    let dialog = arcology_dialog_rect(
+        window_size,
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
+    let cancel = arcology_cancel_rect(
+        dialog,
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(cancel.x + 4.0, cancel.y + 4.0), window_size, None),
+        arcology_dialog_hit_test(
+            Vec2::new(cancel.x + 4.0, cancel.y + 4.0),
+            window_size,
+            PickerCards {
+                mac: false,
+                count: 4
+            }
+        ),
         Some(ArcologyDialogAction::Cancel)
     );
 
-    let info = arcology_info_rect(dialog, 0, None);
+    let info = arcology_info_rect(
+        dialog,
+        0,
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(info.x + 4.0, info.y + 4.0), window_size, None),
+        arcology_dialog_hit_test(
+            Vec2::new(info.x + 4.0, info.y + 4.0),
+            window_size,
+            PickerCards {
+                mac: false,
+                count: 4
+            }
+        ),
         Some(ArcologyDialogAction::Info(EditTool::ArcologyPlymouth))
     );
 
-    let launch = arcology_card_rect(dialog, 3, None);
+    let launch = arcology_card_rect(
+        dialog,
+        3,
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(launch.x + 4.0, launch.y + 4.0), window_size, None),
+        arcology_dialog_hit_test(
+            Vec2::new(launch.x + 4.0, launch.y + 4.0),
+            window_size,
+            PickerCards {
+                mac: false,
+                count: 4
+            }
+        ),
         Some(ArcologyDialogAction::Select(EditTool::ArcologyLaunch))
     );
     assert_eq!(
-        arcology_dialog_hit_test(Vec2::new(dialog.x - 1.0, dialog.y - 1.0), window_size, None),
+        arcology_dialog_hit_test(
+            Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
+            window_size,
+            PickerCards {
+                mac: false,
+                count: 4
+            }
+        ),
         None
     );
     assert_eq!(
@@ -6175,7 +6370,10 @@ fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
                 dialog.y + dialog.h * 0.5
             ),
             window_size,
-            None
+            PickerCards {
+                mac: false,
+                count: 4
+            }
         ),
         None
     );
@@ -6185,12 +6383,18 @@ fn arcology_dialog_hit_tests_cancel_info_and_choice_cards() {
             dialog.y + dialog.h * 0.5
         ),
         window_size,
-        None
+        PickerCards {
+            mac: false,
+            count: 4
+        }
     ));
     assert!(!point_in_arcology_dialog(
         Vec2::new(dialog.x - 1.0, dialog.y - 1.0),
         window_size,
-        None
+        PickerCards {
+            mac: false,
+            count: 4
+        }
     ));
 }
 
@@ -6203,10 +6407,16 @@ fn mac_arcology_picker_follows_code11_b38_layout() {
     city.set_technology_discovery_year(Technology::LaunchArcology, 2100);
     let mut state = test_state(city);
     state.engine_fidelity = EngineFidelity::Mac68k;
-    assert_eq!(state.mac_arcology_cards(), Some(2));
+    assert_eq!(
+        state.arcology_picker_cards(),
+        PickerCards {
+            mac: true,
+            count: 2
+        }
+    );
 
     let window_size = (1920, 1200);
-    let cards = state.mac_arcology_cards();
+    let cards = state.arcology_picker_cards();
     let dialog = arcology_dialog_rect(window_size, cards);
     let px = dialog.w / 200.0;
     assert!((dialog.h / px - 207.0).abs() < 0.01);
@@ -6269,12 +6479,9 @@ fn mac_arcology_picker_follows_code11_b38_layout() {
     state
         .city
         .set_technology_discovery_year(Technology::ForestArcology, 2000);
-    assert_eq!(state.mac_arcology_cards(), Some(0));
+    assert_eq!(state.arcology_picker_cards().count, 0);
     state.open_arcology_dialog();
     assert!(state.arcology_dialog.is_none());
-
-    state.engine_fidelity = EngineFidelity::Win95;
-    assert_eq!(state.mac_arcology_cards(), None);
 }
 
 #[test]
@@ -12329,34 +12536,86 @@ fn win95_property_tax_list_has_res_com_ind_rate_editors() {
 #[test]
 fn win95_power_plant_and_arcology_pickers_follow_templates_113_and_151() {
     // DIALOG 113: 200 x 245 DU, 3 x 3 cards of 59 x 54, INFO above each card.
-    let power = power_plant_dialog_rect((1920, 1200), None);
+    let power = power_plant_dialog_rect(
+        (1920, 1200),
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     let du = power.w / 200.0;
     assert!((power.h / du - 245.0).abs() < 0.5);
-    let card = power_plant_card_rect(power, 4, None);
+    let card = power_plant_card_rect(
+        power,
+        4,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert!(((card.x - power.x) / du - 69.0).abs() < 0.01);
     assert!(((card.y - power.y) / du - 111.0).abs() < 0.01);
     assert!((card.w / du - 59.0).abs() < 0.01 && (card.h / du - 54.0).abs() < 0.01);
-    let info = power_plant_info_rect(power, 8, None);
+    let info = power_plant_info_rect(
+        power,
+        8,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert!(((info.x - power.x) / du - 149.0).abs() < 0.01);
     assert!(((info.y - power.y) / du - 172.0).abs() < 0.01);
-    let cancel = power_plant_cancel_rect(power, None);
+    let cancel = power_plant_cancel_rect(
+        power,
+        PickerCards {
+            mac: false,
+            count: 9,
+        },
+    );
     assert!(
         ((cancel.x - power.x) / du - 166.0).abs() < 0.01 && (cancel.w / du - 31.0).abs() < 0.01
     );
 
     // DIALOG 151: 300 x 143 DU, four 72 x 109 cards in a row, Cancel at the bottom.
-    let arcology = arcology_dialog_rect((1920, 1200), None);
+    let arcology = arcology_dialog_rect(
+        (1920, 1200),
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
     let du = arcology.w / 300.0;
     assert!((arcology.h / du - 143.0).abs() < 0.5);
     for index in 0..4 {
-        let card = arcology_card_rect(arcology, index, None);
+        let card = arcology_card_rect(
+            arcology,
+            index,
+            PickerCards {
+                mac: false,
+                count: 4,
+            },
+        );
         assert!(((card.x - arcology.x) / du - (2.0 + 75.0 * index as f32)).abs() < 0.01);
         assert!(((card.y - arcology.y) / du - 15.0).abs() < 0.01);
         assert!((card.w / du - 72.0).abs() < 0.01 && (card.h / du - 109.0).abs() < 0.01);
-        let info = arcology_info_rect(arcology, index, None);
+        let info = arcology_info_rect(
+            arcology,
+            index,
+            PickerCards {
+                mac: false,
+                count: 4,
+            },
+        );
         assert!(((info.x - arcology.x) / du - (23.0 + 75.0 * index as f32)).abs() < 0.01);
         assert!(info.y + info.h <= card.y + 0.01);
     }
-    let cancel = arcology_cancel_rect(arcology, None);
+    let cancel = arcology_cancel_rect(
+        arcology,
+        PickerCards {
+            mac: false,
+            count: 4,
+        },
+    );
     assert!(((cancel.y - arcology.y) / du - 127.0).abs() < 0.01);
 }

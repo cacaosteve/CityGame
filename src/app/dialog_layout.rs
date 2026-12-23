@@ -426,19 +426,26 @@ pub(super) fn ordinance_checkbox_rect(row: FloatRect) -> FloatRect {
     }
 }
 
-/// Mac CODE 11 `0x4f4` packs the plants enabled in `[d404]` into `[d5c0]`
-/// slots on a three-column grid; Win95 DIALOG 113 always shows all nine.
-pub(super) fn power_plant_dialog_rect(
-    window_size: (u32, u32),
-    mac_cards: Option<usize>,
-) -> FloatRect {
-    match mac_cards {
-        Some(cards) => {
-            let (w, h) = mac_power_plant_dialog_size(cards);
-            responsive_picker_rect(window_size, w * MAC_PICKER_PX, h * MAC_PICKER_PX)
-        }
-        None => responsive_picker_rect(window_size, POWER_PLANT_DIALOG_W, POWER_PLANT_DIALOG_H),
+/// How many picker cards are shown, and whether the Mac or Win95 layout applies.
+/// Both editions hide locked choices and pack the rest into the first cards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PickerCards {
+    pub(super) mac: bool,
+    pub(super) count: usize,
+}
+
+impl PickerCards {
+    fn count(self) -> usize {
+        self.count.max(1)
     }
+}
+
+/// Mac CODE 11 `0x4f4` lists the plants enabled in `[d404]`; Win95 `0x41d0b5`
+/// shows the plants enabled in `[0x4e9e88]` and shrinks DIALOG 113 to
+/// `ceil(N / 3)` rows.
+pub(super) fn power_plant_dialog_rect(window_size: (u32, u32), cards: PickerCards) -> FloatRect {
+    let (w, h) = power_plant_base_size(cards);
+    responsive_picker_rect(window_size, w, h)
 }
 
 fn responsive_picker_rect(window_size: (u32, u32), base_w: f32, base_h: f32) -> FloatRect {
@@ -457,31 +464,36 @@ fn responsive_picker_rect(window_size: (u32, u32), base_w: f32, base_h: f32) -> 
     }
 }
 
-pub(super) fn power_plant_dialog_scale(dialog: FloatRect, mac_cards: Option<usize>) -> f32 {
-    match mac_cards {
-        Some(cards) => dialog.w / (mac_power_plant_dialog_size(cards).0 * MAC_PICKER_PX),
-        None => dialog.w / POWER_PLANT_DIALOG_W,
-    }
+pub(super) fn power_plant_dialog_scale(dialog: FloatRect, cards: PickerCards) -> f32 {
+    dialog.w / power_plant_base_size(cards).0
 }
 
 /// Mac `0x4f4`: `SetRect(0, 0, 120 * min(N, 3), 100 * ceil(N / 3) + 20)`.
-fn mac_power_plant_dialog_size(cards: usize) -> (f32, f32) {
-    let cards = cards.max(1);
-    (
-        120.0 * cards.min(3) as f32,
-        100.0 * cards.div_ceil(3) as f32 + 20.0,
-    )
+/// Win95 `0x41d173`: the client keeps its width and becomes `ceil(N / 3)`
+/// group-box heights (79 DU) plus the Cancel height (12 DU) tall.
+fn power_plant_base_size(cards: PickerCards) -> (f32, f32) {
+    let rows = cards.count().div_ceil(3) as f32;
+    if cards.mac {
+        (
+            120.0 * cards.count().min(3) as f32 * MAC_PICKER_PX,
+            (100.0 * rows + 20.0) * MAC_PICKER_PX,
+        )
+    } else {
+        (
+            POWER_PLANT_DIALOG_W,
+            ((79.0 * rows + 12.0) * POWER_PLANT_DU).min(POWER_PLANT_DIALOG_H),
+        )
+    }
 }
 
-fn mac_power_plant_rect(
+fn mac_picker_rect(
+    u: f32,
     dialog: FloatRect,
-    cards: usize,
     left: f32,
     top: f32,
     right: f32,
     bottom: f32,
 ) -> FloatRect {
-    let u = power_plant_dialog_scale(dialog, Some(cards)) * MAC_PICKER_PX;
     FloatRect {
         x: dialog.x + left * u,
         y: dialog.y + top * u,
@@ -499,12 +511,13 @@ const POWER_PLANT_CARD_ROWS_DU: [f32; 3] = [34.0, 111.0, 188.0];
 const POWER_PLANT_INFO_COLUMNS_DU: [f32; 3] = [19.0, 85.0, 149.0];
 const POWER_PLANT_INFO_ROWS_DU: [f32; 3] = [18.0, 95.0, 172.0];
 
-pub(super) fn power_plant_cancel_rect(dialog: FloatRect, mac_cards: Option<usize>) -> FloatRect {
-    if let Some(cards) = mac_cards {
-        let w = mac_power_plant_dialog_size(cards).0;
-        return mac_power_plant_rect(dialog, cards, w - 70.0, 4.0, w - 10.0, 19.0);
+pub(super) fn power_plant_cancel_rect(dialog: FloatRect, cards: PickerCards) -> FloatRect {
+    if cards.mac {
+        let u = power_plant_dialog_scale(dialog, cards) * MAC_PICKER_PX;
+        let w = 120.0 * cards.count().min(3) as f32;
+        return mac_picker_rect(u, dialog, w - 70.0, 4.0, w - 10.0, 19.0);
     }
-    let u = power_plant_dialog_scale(dialog, None) * POWER_PLANT_DU;
+    let u = power_plant_dialog_scale(dialog, cards) * POWER_PLANT_DU;
     FloatRect {
         x: dialog.x + 166.0 * u,
         y: dialog.y + 1.0 * u,
@@ -517,20 +530,14 @@ pub(super) fn power_plant_cancel_rect(dialog: FloatRect, mac_cards: Option<usize
 pub(super) fn power_plant_card_rect(
     dialog: FloatRect,
     index: usize,
-    mac_cards: Option<usize>,
+    cards: PickerCards,
 ) -> FloatRect {
-    if let Some(cards) = mac_cards {
+    if cards.mac {
+        let u = power_plant_dialog_scale(dialog, cards) * MAC_PICKER_PX;
         let (left, top) = (120.0 * (index % 3) as f32, 100.0 * (index / 3) as f32);
-        return mac_power_plant_rect(
-            dialog,
-            cards,
-            left + 4.0,
-            top + 39.0,
-            left + 116.0,
-            top + 116.0,
-        );
+        return mac_picker_rect(u, dialog, left + 4.0, top + 39.0, left + 116.0, top + 116.0);
     }
-    let u = power_plant_dialog_scale(dialog, None) * POWER_PLANT_DU;
+    let u = power_plant_dialog_scale(dialog, cards) * POWER_PLANT_DU;
     FloatRect {
         x: dialog.x + POWER_PLANT_COLUMNS_DU[index % 3] * u,
         y: dialog.y + POWER_PLANT_CARD_ROWS_DU[(index / 3).min(2)] * u,
@@ -543,20 +550,14 @@ pub(super) fn power_plant_card_rect(
 pub(super) fn power_plant_info_rect(
     dialog: FloatRect,
     index: usize,
-    mac_cards: Option<usize>,
+    cards: PickerCards,
 ) -> FloatRect {
-    if let Some(cards) = mac_cards {
+    if cards.mac {
+        let u = power_plant_dialog_scale(dialog, cards) * MAC_PICKER_PX;
         let (left, top) = (120.0 * (index % 3) as f32, 100.0 * (index / 3) as f32);
-        return mac_power_plant_rect(
-            dialog,
-            cards,
-            left + 40.0,
-            top + 22.0,
-            left + 80.0,
-            top + 37.0,
-        );
+        return mac_picker_rect(u, dialog, left + 40.0, top + 22.0, left + 80.0, top + 37.0);
     }
-    let u = power_plant_dialog_scale(dialog, None) * POWER_PLANT_DU;
+    let u = power_plant_dialog_scale(dialog, cards) * POWER_PLANT_DU;
     FloatRect {
         x: dialog.x + POWER_PLANT_INFO_COLUMNS_DU[index % 3] * u,
         y: dialog.y + POWER_PLANT_INFO_ROWS_DU[(index / 3).min(2)] * u,
@@ -566,11 +567,8 @@ pub(super) fn power_plant_info_rect(
 }
 
 /// Info text (WinHelp in the original) is shown centered over the dialog.
-pub(super) fn power_plant_info_panel_rect(
-    dialog: FloatRect,
-    mac_cards: Option<usize>,
-) -> FloatRect {
-    let s = power_plant_dialog_scale(dialog, mac_cards);
+pub(super) fn power_plant_info_panel_rect(dialog: FloatRect, cards: PickerCards) -> FloatRect {
+    let s = power_plant_dialog_scale(dialog, cards);
     let h = (132.0 * s).min(dialog.h);
     let inset = (68.0 * s).min(dialog.w * 0.05);
     FloatRect {
@@ -581,23 +579,30 @@ pub(super) fn power_plant_info_panel_rect(
     }
 }
 
-/// Mac CODE 11 `0xb38` sizes the picker from the unlocked count `[d5c2]`;
-/// Win95 DIALOG 151 always shows all four cards.
-pub(super) fn arcology_dialog_rect(window_size: (u32, u32), mac_cards: Option<usize>) -> FloatRect {
-    match mac_cards {
-        Some(cards) => responsive_picker_rect(
-            window_size,
-            mac_arcology_dialog_w(cards),
-            MAC_ARCOLOGY_DIALOG_H * MAC_PICKER_PX,
-        ),
-        None => responsive_picker_rect(window_size, ARCOLOGY_DIALOG_W, ARCOLOGY_DIALOG_H),
-    }
+/// Mac CODE 11 `0xb38` and Win95 `0x47bcbb` both show only the first
+/// `N` = unlocked-arcology cards and narrow the window to fit them.
+pub(super) fn arcology_dialog_rect(window_size: (u32, u32), cards: PickerCards) -> FloatRect {
+    let (w, h) = arcology_base_size(cards);
+    responsive_picker_rect(window_size, w, h)
 }
 
-pub(super) fn arcology_dialog_scale(dialog: FloatRect, mac_cards: Option<usize>) -> f32 {
-    match mac_cards {
-        Some(cards) => dialog.w / mac_arcology_dialog_w(cards),
-        None => dialog.w / ARCOLOGY_DIALOG_W,
+pub(super) fn arcology_dialog_scale(dialog: FloatRect, cards: PickerCards) -> f32 {
+    dialog.w / arcology_base_size(cards).0
+}
+
+/// Mac: `100 * N` x 207. Win95 `0x47bd41`: the frame plus `N` quarters of the
+/// 300 DU client.
+fn arcology_base_size(cards: PickerCards) -> (f32, f32) {
+    if cards.mac {
+        (
+            100.0 * cards.count() as f32 * MAC_PICKER_PX,
+            MAC_ARCOLOGY_DIALOG_H * MAC_PICKER_PX,
+        )
+    } else {
+        (
+            ARCOLOGY_DIALOG_W * cards.count().min(4) as f32 / 4.0,
+            ARCOLOGY_DIALOG_H,
+        )
     }
 }
 
@@ -612,51 +617,29 @@ const ARCOLOGY_DU: f32 = 3.0;
 const MAC_PICKER_PX: f32 = 2.0;
 const MAC_ARCOLOGY_DIALOG_H: f32 = 207.0;
 
-fn mac_arcology_dialog_w(cards: usize) -> f32 {
-    100.0 * cards.max(1) as f32 * MAC_PICKER_PX
-}
-
-fn mac_arcology_rect(
-    dialog: FloatRect,
-    cards: usize,
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-) -> FloatRect {
-    let u = arcology_dialog_scale(dialog, Some(cards)) * MAC_PICKER_PX;
-    FloatRect {
-        x: dialog.x + left * u,
-        y: dialog.y + top * u,
-        w: (right - left) * u,
-        h: (bottom - top) * u,
+/// Win95 `0x47bf34` re-centers Cancel horizontally in the narrowed window.
+pub(super) fn arcology_cancel_rect(dialog: FloatRect, cards: PickerCards) -> FloatRect {
+    if cards.mac {
+        let u = arcology_dialog_scale(dialog, cards) * MAC_PICKER_PX;
+        let w = 100.0 * cards.count() as f32;
+        return mac_picker_rect(u, dialog, w - 70.0, 4.0, w - 10.0, 23.0);
     }
-}
-
-pub(super) fn arcology_cancel_rect(dialog: FloatRect, mac_cards: Option<usize>) -> FloatRect {
-    if let Some(cards) = mac_cards {
-        let w = 100.0 * cards.max(1) as f32;
-        return mac_arcology_rect(dialog, cards, w - 70.0, 4.0, w - 10.0, 23.0);
-    }
-    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
+    let u = arcology_dialog_scale(dialog, cards) * ARCOLOGY_DU;
     FloatRect {
-        x: dialog.x + 128.0 * u,
+        x: dialog.x + (dialog.w - 50.0 * u) * 0.5,
         y: dialog.y + 127.0 * u,
         w: 50.0 * u,
         h: 14.0 * u,
     }
 }
 
-pub(super) fn arcology_card_rect(
-    dialog: FloatRect,
-    index: usize,
-    mac_cards: Option<usize>,
-) -> FloatRect {
-    if let Some(cards) = mac_cards {
+pub(super) fn arcology_card_rect(dialog: FloatRect, index: usize, cards: PickerCards) -> FloatRect {
+    if cards.mac {
+        let u = arcology_dialog_scale(dialog, cards) * MAC_PICKER_PX;
         let left = 100.0 * index as f32;
-        return mac_arcology_rect(dialog, cards, left + 4.0, 48.0, left + 96.0, 203.0);
+        return mac_picker_rect(u, dialog, left + 4.0, 48.0, left + 96.0, 203.0);
     }
-    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
+    let u = arcology_dialog_scale(dialog, cards) * ARCOLOGY_DU;
     FloatRect {
         x: dialog.x + (2.0 + 75.0 * (index % 4) as f32) * u,
         y: dialog.y + 15.0 * u,
@@ -665,16 +648,13 @@ pub(super) fn arcology_card_rect(
     }
 }
 
-pub(super) fn arcology_info_rect(
-    dialog: FloatRect,
-    index: usize,
-    mac_cards: Option<usize>,
-) -> FloatRect {
-    if let Some(cards) = mac_cards {
+pub(super) fn arcology_info_rect(dialog: FloatRect, index: usize, cards: PickerCards) -> FloatRect {
+    if cards.mac {
+        let u = arcology_dialog_scale(dialog, cards) * MAC_PICKER_PX;
         let left = 100.0 * index as f32;
-        return mac_arcology_rect(dialog, cards, left + 24.0, 27.0, left + 76.0, 42.0);
+        return mac_picker_rect(u, dialog, left + 24.0, 27.0, left + 76.0, 42.0);
     }
-    let u = arcology_dialog_scale(dialog, None) * ARCOLOGY_DU;
+    let u = arcology_dialog_scale(dialog, cards) * ARCOLOGY_DU;
     FloatRect {
         x: dialog.x + (23.0 + 75.0 * (index % 4) as f32) * u,
         y: dialog.y,
@@ -683,8 +663,8 @@ pub(super) fn arcology_info_rect(
     }
 }
 
-pub(super) fn arcology_info_panel_rect(dialog: FloatRect, mac_cards: Option<usize>) -> FloatRect {
-    let s = arcology_dialog_scale(dialog, mac_cards);
+pub(super) fn arcology_info_panel_rect(dialog: FloatRect, cards: PickerCards) -> FloatRect {
+    let s = arcology_dialog_scale(dialog, cards);
     let h = (154.0 * s).min(dialog.h);
     let inset = (52.0 * s).min(dialog.w * 0.05);
     FloatRect {
@@ -921,25 +901,29 @@ pub(super) fn sign_dialog_hit_test(
     }
 }
 
-/// `mac_slots` lists the `POWER_PLANT_CHOICES` index shown in each Mac slot.
+/// `slots` lists the `POWER_PLANT_CHOICES` index shown in each card.
 pub(super) fn power_plant_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
-    mac_slots: Option<&[usize]>,
+    slots: &[usize],
+    mac: bool,
 ) -> Option<PowerPlantDialogAction> {
-    let mac_cards = mac_slots.map(<[usize]>::len);
-    let dialog = power_plant_dialog_rect(window_size, mac_cards);
-    if !point_in_power_plant_dialog(screen, window_size, mac_cards) {
+    let cards = PickerCards {
+        mac,
+        count: slots.len(),
+    };
+    let dialog = power_plant_dialog_rect(window_size, cards);
+    if !point_in_power_plant_dialog(screen, window_size, cards) {
         return None;
     }
-    if point_in_float_rect(screen, power_plant_cancel_rect(dialog, mac_cards)) {
+    if point_in_float_rect(screen, power_plant_cancel_rect(dialog, cards)) {
         return Some(PowerPlantDialogAction::Cancel);
     }
-    for (slot, choice) in power_plant_slot_choices(mac_slots) {
-        if point_in_float_rect(screen, power_plant_info_rect(dialog, slot, mac_cards)) {
+    for (slot, choice) in power_plant_slot_choices(slots) {
+        if point_in_float_rect(screen, power_plant_info_rect(dialog, slot, cards)) {
             return Some(PowerPlantDialogAction::Info(choice.tool));
         }
-        if point_in_float_rect(screen, power_plant_card_rect(dialog, slot, mac_cards)) {
+        if point_in_float_rect(screen, power_plant_card_rect(dialog, slot, cards)) {
             return Some(PowerPlantDialogAction::Select(choice.tool));
         }
     }
@@ -947,44 +931,39 @@ pub(super) fn power_plant_dialog_hit_test(
 }
 
 pub(super) fn power_plant_slot_choices(
-    mac_slots: Option<&[usize]>,
-) -> Vec<(usize, &'static PowerPlantChoice)> {
-    match mac_slots {
-        Some(slots) => slots
-            .iter()
-            .enumerate()
-            .filter_map(|(slot, &choice)| POWER_PLANT_CHOICES.get(choice).map(|c| (slot, c)))
-            .collect(),
-        None => POWER_PLANT_CHOICES.iter().enumerate().collect(),
-    }
+    slots: &[usize],
+) -> impl Iterator<Item = (usize, &'static PowerPlantChoice)> + '_ {
+    slots
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, &choice)| POWER_PLANT_CHOICES.get(choice).map(|c| (slot, c)))
 }
 
 pub(super) fn point_in_power_plant_dialog(
     screen: Vec2,
     window_size: (u32, u32),
-    mac_cards: Option<usize>,
+    cards: PickerCards,
 ) -> bool {
-    point_in_float_rect(screen, power_plant_dialog_rect(window_size, mac_cards))
+    point_in_float_rect(screen, power_plant_dialog_rect(window_size, cards))
 }
 
 pub(super) fn arcology_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
-    mac_cards: Option<usize>,
+    cards: PickerCards,
 ) -> Option<ArcologyDialogAction> {
-    let dialog = arcology_dialog_rect(window_size, mac_cards);
-    if !point_in_arcology_dialog(screen, window_size, mac_cards) {
+    let dialog = arcology_dialog_rect(window_size, cards);
+    if !point_in_arcology_dialog(screen, window_size, cards) {
         return None;
     }
-    if point_in_float_rect(screen, arcology_cancel_rect(dialog, mac_cards)) {
+    if point_in_float_rect(screen, arcology_cancel_rect(dialog, cards)) {
         return Some(ArcologyDialogAction::Cancel);
     }
-    let shown = mac_cards.unwrap_or(ARCOLOGY_CHOICES.len());
-    for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(shown) {
-        if point_in_float_rect(screen, arcology_info_rect(dialog, index, mac_cards)) {
+    for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(cards.count) {
+        if point_in_float_rect(screen, arcology_info_rect(dialog, index, cards)) {
             return Some(ArcologyDialogAction::Info(choice.tool));
         }
-        if point_in_float_rect(screen, arcology_card_rect(dialog, index, mac_cards)) {
+        if point_in_float_rect(screen, arcology_card_rect(dialog, index, cards)) {
             return Some(ArcologyDialogAction::Select(choice.tool));
         }
     }
@@ -994,7 +973,7 @@ pub(super) fn arcology_dialog_hit_test(
 pub(super) fn point_in_arcology_dialog(
     screen: Vec2,
     window_size: (u32, u32),
-    mac_cards: Option<usize>,
+    cards: PickerCards,
 ) -> bool {
-    point_in_float_rect(screen, arcology_dialog_rect(window_size, mac_cards))
+    point_in_float_rect(screen, arcology_dialog_rect(window_size, cards))
 }

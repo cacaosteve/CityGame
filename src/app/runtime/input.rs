@@ -1811,7 +1811,8 @@ fn handle_mouse_event(
                 power_plant_dialog_hit_test(
                     screen,
                     renderer.size(),
-                    state.mac_power_plant_slots().as_deref(),
+                    state.power_plant_picker_slots().as_slice(),
+                    state.engine_fidelity == EngineFidelity::Mac68k,
                 ),
                 video,
                 window.id(),
@@ -1831,7 +1832,7 @@ fn handle_mouse_event(
             let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
             input.mouse_pos = screen;
             state.handle_arcology_dialog_mouse_up(
-                arcology_dialog_hit_test(screen, renderer.size(), state.mac_arcology_cards()),
+                arcology_dialog_hit_test(screen, renderer.size(), state.arcology_picker_cards()),
                 video,
                 window.id(),
             );

@@ -93,7 +93,7 @@ impl ViewerState {
         self.cancel_edit_map_height_hold();
         self.cancel_edit_map_spread_hold();
         self.cancel_nature_drag();
-        if self.mac_arcology_cards() == Some(0) {
+        if self.arcology_picker_cards().count == 0 {
             return;
         }
         self.arcology_dialog = Some(ArcologyDialogState {

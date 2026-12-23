@@ -312,10 +312,10 @@ impl ViewerState {
         let Some(dialog) = self.power_plant_dialog else {
             return;
         };
-        let mac_slots = self.mac_power_plant_slots();
-        let mac_cards = mac_slots.as_ref().map(Vec::len);
-        let dialog_rect = power_plant_dialog_rect(window_size, mac_cards);
-        let layout_scale = power_plant_dialog_scale(dialog_rect, mac_cards);
+        let slots = self.power_plant_picker_slots();
+        let cards = self.power_plant_picker_cards();
+        let dialog_rect = power_plant_dialog_rect(window_size, cards);
+        let layout_scale = power_plant_dialog_scale(dialog_rect, cards);
         let text_scale = POWER_PLANT_UI_SCALE * layout_scale;
         let depth = ui::UI_DEPTH + 300.0;
         push_ui_rect(solids, dialog_rect, [0.62, 0.62, 0.62, 1.0], depth);
@@ -323,7 +323,7 @@ impl ViewerState {
 
         let title = "Select Power Plant";
         // Mac `0x84c` centers the title at baseline 15.
-        let title_x = if mac_cards.is_some() {
+        let title_x = if cards.mac {
             (dialog_rect.w - ui::pixel_text_width(title, text_scale)) * 0.5
         } else {
             10.0 * layout_scale
@@ -332,17 +332,17 @@ impl ViewerState {
             solids,
             title,
             dialog_rect.x + title_x,
-            dialog_rect.y + if mac_cards.is_some() { 18.0 } else { 10.0 } * layout_scale,
+            dialog_rect.y + if cards.mac { 18.0 } else { 10.0 } * layout_scale,
             text_scale,
             [0.0, 0.0, 0.0, 1.0],
             depth + 0.4,
         );
-        let cancel_rect = power_plant_cancel_rect(dialog_rect, mac_cards);
+        let cancel_rect = power_plant_cancel_rect(dialog_rect, cards);
         push_dialog_button(solids, cancel_rect, "Cancel", false, depth + 0.2);
 
-        for (index, choice) in power_plant_slot_choices(mac_slots.as_deref()) {
-            let card = power_plant_card_rect(dialog_rect, index, mac_cards);
-            let info = power_plant_info_rect(dialog_rect, index, mac_cards);
+        for (index, choice) in power_plant_slot_choices(&slots) {
+            let card = power_plant_card_rect(dialog_rect, index, cards);
+            let info = power_plant_info_rect(dialog_rect, index, cards);
             push_dialog_button(solids, info, "INFO", false, depth + 0.2);
             let enabled = self.chooser_tool_enabled(choice.tool);
             let pressed = enabled && dialog.pressed_tool == Some(choice.tool);
@@ -430,7 +430,7 @@ impl ViewerState {
         if let Some(tool) = dialog.info_tool
             && let Some(choice) = power_plant_choice_for_tool(tool)
         {
-            let info_rect = power_plant_info_panel_rect(dialog_rect, mac_cards);
+            let info_rect = power_plant_info_panel_rect(dialog_rect, cards);
             push_ui_rect(solids, info_rect, [0.70, 0.70, 0.70, 1.0], depth + 30.0);
             push_ui_bevel(solids, info_rect, 4.0, false, depth + 30.1);
             let mut y = info_rect.y + 24.0 * layout_scale;
@@ -459,9 +459,9 @@ impl ViewerState {
         let Some(dialog) = self.arcology_dialog else {
             return;
         };
-        let mac_cards = self.mac_arcology_cards();
-        let dialog_rect = arcology_dialog_rect(window_size, mac_cards);
-        let layout_scale = arcology_dialog_scale(dialog_rect, mac_cards);
+        let cards = self.arcology_picker_cards();
+        let dialog_rect = arcology_dialog_rect(window_size, cards);
+        let layout_scale = arcology_dialog_scale(dialog_rect, cards);
         let text_scale = ARCOLOGY_UI_SCALE * layout_scale;
         let depth = ui::UI_DEPTH + 300.0;
         push_ui_rect(solids, dialog_rect, [0.62, 0.62, 0.62, 1.0], depth);
@@ -469,10 +469,10 @@ impl ViewerState {
 
         // Mac `0xdec` draws STRS 0 `0x3544` at (10, 15) only when more than
         // one card is shown.
-        let title_origin = match mac_cards {
-            Some(cards) if cards > 1 => Some((20.0, 18.0)),
-            Some(_) => None,
-            None => Some((10.0, 391.0)),
+        let title_origin = match (cards.mac, cards.count) {
+            (true, count) if count > 1 => Some((20.0, 18.0)),
+            (true, _) => None,
+            (false, _) => Some((10.0, 391.0)),
         };
         if let Some((title_x, title_y)) = title_origin {
             ui::push_pixel_text(
@@ -487,18 +487,17 @@ impl ViewerState {
         }
         push_dialog_button(
             solids,
-            arcology_cancel_rect(dialog_rect, mac_cards),
+            arcology_cancel_rect(dialog_rect, cards),
             "Cancel",
             false,
             depth + 0.2,
         );
 
-        let shown = mac_cards.unwrap_or(ARCOLOGY_CHOICES.len());
-        for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(shown) {
-            let card = arcology_card_rect(dialog_rect, index, mac_cards);
+        for (index, choice) in ARCOLOGY_CHOICES.iter().enumerate().take(cards.count) {
+            let card = arcology_card_rect(dialog_rect, index, cards);
             push_dialog_button(
                 solids,
-                arcology_info_rect(dialog_rect, index, mac_cards),
+                arcology_info_rect(dialog_rect, index, cards),
                 "INFO",
                 false,
                 depth + 0.2,
@@ -589,7 +588,7 @@ impl ViewerState {
         if let Some(tool) = dialog.info_tool
             && let Some(choice) = arcology_choice_for_tool(tool)
         {
-            let info_rect = arcology_info_panel_rect(dialog_rect, mac_cards);
+            let info_rect = arcology_info_panel_rect(dialog_rect, cards);
             push_ui_rect(solids, info_rect, [0.70, 0.70, 0.70, 1.0], depth + 30.0);
             push_ui_bevel(solids, info_rect, 4.0, false, depth + 30.1);
             let mut y = info_rect.y + 22.0 * layout_scale;

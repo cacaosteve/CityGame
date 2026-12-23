@@ -554,8 +554,22 @@ pub(super) fn move_map_pointer_interaction(
         }
     } else if state.mode == AppMode::CityView {
         if let Some(tile) = state.hover_tile {
-            let (_, next_tile) = state.paint_city_tool_drag_to(*paint_tile, tile);
+            // Mac `FUN_00002cb2` reruns the slot handler only when the held
+            // pointer enters a new tile (`0x2d58`), and each run requests the
+            // slot's success or Error sound.
+            let mac_slot_sounds = !state.engine_fidelity.uses_win95()
+                && mac_one_click_sounds(state.tool, true).is_some();
+            if mac_slot_sounds && *paint_tile == Some(tile) {
+                return;
+            }
+            let (applied, next_tile) = state.paint_city_tool_drag_to(*paint_tile, tile);
             *paint_tile = next_tile;
+            if mac_slot_sounds && let Some(effects) = mac_one_click_sounds(state.tool, applied > 0)
+            {
+                for effect in effects {
+                    feedback(state, MapInteractionFeedback::PlaySound(effect));
+                }
+            }
         }
     }
 }

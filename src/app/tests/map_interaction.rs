@@ -922,6 +922,67 @@ fn mac_one_click_sounds_follow_the_dispatcher_slots() {
 }
 
 #[test]
+fn mac_held_one_click_tool_requests_its_sound_per_entered_tile_like_2cb2() {
+    for fidelity in [EngineFidelity::Mac68k, EngineFidelity::Win95] {
+        let mut state = fixture(EditTool::SmallPark, AppMode::CityView, fidelity);
+        state.city.set_city_funds(1_000_000);
+        let mut painting = false;
+        let mut paint_tile = None;
+        let press = tile_screen(&state, (20, 20));
+        begin_map_pointer_interaction(
+            &mut state,
+            press,
+            WINDOW,
+            SCALE,
+            &mut painting,
+            &mut paint_tile,
+            false,
+            |_, _| {},
+        );
+        let mut move_to = |state: &mut ViewerState, tile| {
+            let mut effects = Vec::new();
+            let screen = tile_screen(state, tile);
+            move_map_pointer_interaction(
+                state,
+                screen,
+                WINDOW,
+                SCALE,
+                painting,
+                &mut paint_tile,
+                false,
+                |_, effect| effects.push(effect),
+            );
+            effects
+        };
+        // Same tile: `0x2d58` skips the handler.
+        let same = move_to(&mut state, (20, 20));
+        // A fresh tile runs the slot again; then back onto the placed park.
+        let fresh = move_to(&mut state, (23, 23));
+        let refused = move_to(&mut state, (20, 20));
+        if fidelity == EngineFidelity::Mac68k {
+            assert_eq!(same, Vec::new());
+            assert_eq!(
+                fresh,
+                vec![MapInteractionFeedback::PlaySound(PlacementSound::Cheers)]
+            );
+            assert_eq!(
+                refused,
+                vec![MapInteractionFeedback::PlaySound(
+                    PlacementSound::PlaceFailed
+                )]
+            );
+        } else {
+            assert!(same.is_empty() && fresh.is_empty() && refused.is_empty());
+        }
+        assert_eq!(
+            state.city.building_at(23, 23),
+            SMALL_PARK_BUILDING_ID,
+            "{fidelity:?}"
+        );
+    }
+}
+
+#[test]
 fn mac_landscape_counts_a_funds_refusal_per_entered_tile_like_2e22() {
     for (fidelity, tool, expected) in [
         (EngineFidelity::Mac68k, EditTool::Trees, 3),

@@ -5602,7 +5602,11 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
             panic!("native Flint save does not need classic CTY conversion");
         };
         let mut music_ticks = music_callback_ticks.into_iter();
-        let mut music_active = false;
+        // A city opened before the title track ends finds its channel still
+        // active: the callback draws, starts nothing and sets no deadline.
+        let title_track_playing = std::env::var_os("CITYGAME_MAC_R20_TITLE_TRACK_PLAYING_AT_OPEN")
+            .is_some_and(|value| value == "1");
+        let mut music_active = title_track_playing;
         let mut music_results = Vec::with_capacity(2);
         crate::app::runtime::open_city_document_for_command(
             &mut state,
@@ -5628,10 +5632,17 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         )
         .expect("production title command opens the selected Flint city");
         assert_eq!(music_ticks.next(), None, "city open consumes two callbacks");
-        assert!(
-            matches!(music_results[..], [Some(_), None]),
-            "first captured callback starts the title track; the second is deadline-gated: {music_results:?}"
-        );
+        if title_track_playing {
+            assert!(
+                matches!(music_results[..], [None, None]),
+                "both callbacks find the title track still playing: {music_results:?}"
+            );
+        } else {
+            assert!(
+                matches!(music_results[..], [Some(_), None]),
+                "first captured callback starts the title track; the second is deadline-gated: {music_results:?}"
+            );
+        }
         assert_eq!(
             (
                 state.mac_process_rng.seed(),
@@ -5719,6 +5730,14 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
         if matches!(what, 1 | 2) && (replay_start_tick..=replay_end_tick).contains(&when) {
             input_events.push((when, what, h, v));
         }
+    }
+    // Observers without the GetNextEvent probe record the review's Done
+    // release at the CODE 4 selector call instead of as an EventRecord.
+    if let Some(tick) = std::env::var("CITYGAME_MAC_R20_BUDGET_DONE_RELEASE_TICK")
+        .ok()
+        .map(|value| value.parse::<u32>().expect("Done release TickCount"))
+    {
+        input_events.push((tick, 2, 0, 0));
     }
     input_events.sort_by_key(|event| event.0);
     let poll_return_file = std::fs::File::open(trace_root.join("toolbox-event-records-v2.csv"))
@@ -5905,6 +5924,35 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 "native route trace has no route entries"
             );
             sequence
+        });
+    // Captured SP-0x612 residue for every route pass, keyed like the fit seeds.
+    let route_root_cost_by_age = std::env::var_os("CITYGAME_MAC_R20_ROUTE_ROOT_COST_BY_AGE")
+        .map(PathBuf::from)
+        .map(|path| {
+            let contents = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("read native route root bytes {path:?}: {error}"));
+            let mut lines = contents.lines();
+            let header: Vec<_> = lines.next().expect("route header").split(',').collect();
+            let column = |name: &str| {
+                header
+                    .iter()
+                    .position(|field| *field == name)
+                    .unwrap_or_else(|| panic!("route trace has no {name} column"))
+            };
+            let (age_column, root_column) = (column("age"), column("root_cost_byte"));
+            let mut by_age = std::collections::HashMap::<u32, Vec<u8>>::new();
+            for line in lines {
+                let fields: Vec<_> = line.split(',').collect();
+                if fields.first().copied() != Some("route-entry") {
+                    continue;
+                }
+                let age: u32 = fields[age_column].parse().expect("route entry age");
+                by_age
+                    .entry(age - 1)
+                    .or_default()
+                    .push(u8::from_str_radix(fields[root_column], 16).expect("root byte"));
+            }
+            by_age
         });
     // Native route rows carry the post-increment age; key them by the
     // dispatch's pre-increment age to match CityGame's calendar phase.
@@ -6664,6 +6712,23 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 seeds.len(),
                 matches.iter().filter(|roots| roots.len() < 256).count(),
             );
+            (advance, Vec::new(), None)
+        } else if let Some(roots) = route_root_cost_by_age
+            .as_ref()
+            .and_then(|by_age| by_age.get(&age_before))
+        {
+            let (advance, consumed) =
+                super::super::budget::with_mac_transit_test_root_cost_sequence(
+                    roots.iter().copied(),
+                    0,
+                    finish_calendar_phase,
+                );
+            if consumed != roots.len() {
+                eprintln!(
+                    "R39 route root bytes age={age_before} tick={tick} native_calls={} consumed={consumed}",
+                    roots.len()
+                );
+            }
             (advance, Vec::new(), None)
         } else {
             (finish_calendar_phase(), Vec::new(), None)

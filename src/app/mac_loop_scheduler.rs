@@ -737,6 +737,26 @@ impl ViewerState {
             && self.mac_loop_scheduler.january_budget_review_open_pending
             && self.city_info_dialog.is_none()
         {
+            // The review runs inside the next admitted CODE 14 dispatch
+            // (R39: December return 16741, actor pass 16748, review dispatch
+            // 16754), so outer frames before that deadline only run actors.
+            let (run_state, speed) = self.mac_scheduler_inputs();
+            let elapsed_at_frame_start = self.mac_loop_scheduler.elapsed;
+            let live_clock = self.mac_loop_scheduler.live_clock;
+            let clock_origin = self.mac_loop_scheduler.clock_origin;
+            let admitted =
+                self.mac_loop_scheduler
+                    .admit_at_with_refresh(run_state, speed, now, || {
+                        MacLoopScheduler::sample_tick(
+                            live_clock,
+                            clock_origin,
+                            elapsed_at_frame_start.saturating_add(since_frame_start()),
+                        )
+                        .wrapping_add(actor_wait_ticks)
+                    });
+            if admitted.is_none() {
+                return GameClockAdvance::default();
+            }
             self.city.set_saved_date_and_day(
                 crate::city::CityDate {
                     year: self.game_clock.year(),

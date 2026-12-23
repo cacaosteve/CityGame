@@ -11843,6 +11843,21 @@ fn mac_january_budget_review_opens_at_the_year_rollover_boundary() {
         "the native actor timer pass between December and the annual review runs"
     );
 
+    // R39: the review runs inside the next admitted CODE 14 dispatch, so an
+    // outer frame before the calendar deadline leaves it pending.
+    state.mac_loop_scheduler.deadline = 1_000_000;
+    let before_deadline = state
+        .finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
+            Duration::ZERO,
+            0,
+            false,
+            || Duration::ZERO,
+        );
+    assert_eq!(before_deadline, GameClockAdvance::default());
+    assert_eq!(state.city_info_dialog, None);
+    assert!(state.mac_loop_scheduler.january_budget_review_open_pending);
+    assert_eq!(state.mac_app_lfsr.state(), app_before);
+
     state.mac_loop_scheduler.deadline = 0;
     let review_open = state.finish_mac_frame_calendar_phase_with_tick_refresh_and_budget_pointer(
         Duration::ZERO,

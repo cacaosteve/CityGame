@@ -73,12 +73,6 @@ pub(super) fn handle_modal_pointer_down(
         ) {
             state.handle_power_plant_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
-        } else if !point_in_power_plant_dialog(
-            screen,
-            window_size,
-            state.power_plant_picker_cards(),
-        ) {
-            state.close_power_plant_dialog();
         }
         return true;
     }
@@ -88,8 +82,6 @@ pub(super) fn handle_modal_pointer_down(
         {
             state.handle_arcology_dialog_mouse_down(action, video, window.id());
             state.play_click_sound(sound);
-        } else if !point_in_arcology_dialog(screen, window_size, state.arcology_picker_cards()) {
-            state.close_arcology_dialog();
         }
         return true;
     }

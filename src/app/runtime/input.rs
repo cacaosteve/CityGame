@@ -1074,10 +1074,7 @@ fn handle_keyboard_event(
                 } else {
                     state.accept_military_base_offer();
                 }
-            } else if state.power_plant_dialog.is_some() {
-                state.close_power_plant_dialog();
-            } else if state.arcology_dialog.is_some() {
-                state.close_arcology_dialog();
+            } else if state.cancel_picker_from_key(true) {
             } else if state.mac_newspaper.detail_open {
                 state.close_mac_paper_detail();
             } else if state.city_info_dialog.is_some() {
@@ -1092,6 +1089,10 @@ fn handle_keyboard_event(
         {
             state.close_city_info_dialog();
         }
+        Event::KeyDown {
+            keycode: Some(Keycode::Return | Keycode::KpEnter),
+            ..
+        } if state.cancel_picker_from_key(false) => {}
         Event::KeyDown {
             keycode: Some(Keycode::Return),
             ..
@@ -1701,14 +1702,7 @@ fn handle_mouse_event(
                 input.dragging = false;
                 return Ok(());
             }
-            if state.power_plant_dialog.is_some() {
-                state.close_power_plant_dialog();
-                input.painting = false;
-                input.dragging = false;
-                return Ok(());
-            }
-            if state.arcology_dialog.is_some() {
-                state.close_arcology_dialog();
+            if state.power_plant_dialog.is_some() || state.arcology_dialog.is_some() {
                 input.painting = false;
                 input.dragging = false;
                 return Ok(());

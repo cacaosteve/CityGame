@@ -816,6 +816,25 @@ impl ViewerState {
         None
     }
 
+    /// Win95 runs DIALOG 113/151 modally with Cancel as the default button, so
+    /// Return and Escape both cancel. The Mac `0x4f4`/`0xb38` loops cancel only
+    /// on Return/Enter (`0x0d`/`0x03`) and ignore other keys.
+    pub(super) fn cancel_picker_from_key(&mut self, escape: bool) -> bool {
+        if self.power_plant_dialog.is_none() && self.arcology_dialog.is_none() {
+            return false;
+        }
+        if escape && !self.engine_fidelity.uses_win95() {
+            return true;
+        }
+        if self.power_plant_dialog.is_some() {
+            self.close_power_plant_dialog();
+        }
+        if self.arcology_dialog.is_some() {
+            self.close_arcology_dialog();
+        }
+        true
+    }
+
     pub(super) fn handle_arcology_dialog_mouse_down(
         &mut self,
         action: ArcologyDialogAction,

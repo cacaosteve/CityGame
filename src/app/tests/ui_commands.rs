@@ -6076,6 +6076,28 @@ fn win95_pickers_show_only_enabled_cards_like_41d0b5_and_47bcbb() {
 }
 
 #[test]
+fn picker_keys_cancel_like_win95_default_cancel_and_mac_return_only() {
+    let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    let mut state = test_state(city);
+    assert!(!state.cancel_picker_from_key(false));
+
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_power_plant_dialog();
+    assert!(state.cancel_picker_from_key(true));
+    assert!(state.power_plant_dialog.is_some());
+    assert!(state.cancel_picker_from_key(false));
+    assert!(state.power_plant_dialog.is_none());
+
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.open_power_plant_dialog();
+    assert!(state.cancel_picker_from_key(true));
+    assert!(state.power_plant_dialog.is_none());
+    state.open_power_plant_dialog();
+    assert!(state.cancel_picker_from_key(false));
+    assert!(state.power_plant_dialog.is_none());
+}
+
+#[test]
 fn pickers_select_unaffordable_plants_like_41de80_and_mac_4f4() {
     for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
         let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");

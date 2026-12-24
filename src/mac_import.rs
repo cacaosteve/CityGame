@@ -47,6 +47,7 @@ pub fn import(source: &Path, output: &Path) -> Result<()> {
     convert_icons(source, output, &palette, &system16)?;
     convert_cursors(source, output)?;
     import_newspaper_data(source, output)?;
+    import_picker_help_texts(source, output)?;
     import_newspaper_strings(source, output)?;
     import_newspaper_picture_index(source, output)?;
     import_newspaper_font(source, output)?;
@@ -243,13 +244,29 @@ fn import_system_chicago_font(source: &Path, output: &Path) -> Result<()> {
 
 /// Preserve the optional newspaper resources in the user's local imported pack.
 fn import_newspaper_data(source: &Path, output: &Path) -> Result<()> {
-    let Some(dir) = find_dir(source, "DATA") else {
+    import_numbered_resources(source, output, "DATA", 1000..=1005, "mac-newspaper")
+}
+
+/// Power plant and arcology INFO texts: CODE 11 shows `TEXT` `1000 + plant`
+/// and `1009 + arcology`.
+fn import_picker_help_texts(source: &Path, output: &Path) -> Result<()> {
+    import_numbered_resources(source, output, "TEXT", 1000..=1012, "mac-text")
+}
+
+fn import_numbered_resources(
+    source: &Path,
+    output: &Path,
+    kind: &str,
+    ids: std::ops::RangeInclusive<u16>,
+    catalog: &str,
+) -> Result<()> {
+    let Some(dir) = find_dir(source, kind) else {
         return Ok(());
     };
     let paths = files_with_extension(&dir, "bin");
-    let selected: Vec<_> = (1000..=1005)
+    let selected: Vec<_> = ids
         .filter_map(|id| {
-            let prefix = format!("DATA_{id:05}");
+            let prefix = format!("{kind}_{id:05}");
             paths
                 .iter()
                 .find(|path| {
@@ -267,11 +284,11 @@ fn import_newspaper_data(source: &Path, output: &Path) -> Result<()> {
     if selected.is_empty() {
         return Ok(());
     }
-    let dest = output.join("catalog/mac-newspaper");
+    let dest = output.join("catalog").join(catalog);
     fs::create_dir_all(&dest)?;
     for (id, path) in selected {
         fs::copy(path, dest.join(format!("{id}.bin")))
-            .with_context(|| format!("importing Macintosh DATA {id} from {}", path.display()))?;
+            .with_context(|| format!("importing Macintosh {kind} {id} from {}", path.display()))?;
     }
     Ok(())
 }
@@ -921,6 +938,22 @@ mod tests {
         assert_eq!(shapes.building_dimensions(12, 0), Some((5, 7)));
         assert_eq!(shapes.terrain_dimensions(128, 0), None);
         assert_eq!(shapes.terrain_dimensions(0, 3), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn imports_picker_help_text_resources() {
+        let root = std::env::temp_dir().join(format!("citygame-mac-text-{}", std::process::id()));
+        let source = root.join("source");
+        let output = root.join("output");
+        fs::create_dir_all(source.join("TEXT")).unwrap();
+        fs::write(source.join("TEXT/TEXT_01000_Coal.bin"), b"COAL").unwrap();
+        fs::write(source.join("TEXT/TEXT_01012_Launch Arco.bin"), b"LAUNCH").unwrap();
+        fs::write(source.join("TEXT/TEXT_01013_Other.bin"), b"other").unwrap();
+        import_picker_help_texts(&source, &output).unwrap();
+        assert_eq!(fs::read(output.join("catalog/mac-text/1000.bin")).unwrap(), b"COAL");
+        assert_eq!(fs::read(output.join("catalog/mac-text/1012.bin")).unwrap(), b"LAUNCH");
+        assert!(!output.join("catalog/mac-text/1013.bin").exists());
         fs::remove_dir_all(root).unwrap();
     }
 

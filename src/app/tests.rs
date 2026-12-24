@@ -108,6 +108,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         pe_app_active: false,
         pe_modifier_tool_restore: None,
         pe_palette_shows_center: false,
+        picker_help: Default::default(),
         map_shortcut_menu: None,
         pe_skip_next_view_click: false,
         pe_scrollbar_press: None,

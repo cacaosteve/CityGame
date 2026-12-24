@@ -1045,6 +1045,8 @@ struct ViewerState {
     pe_newspaper_article: Option<newspaper_state::PePaperArticle>,
     pe_joke_dialog: Option<joke_dialog::PeJokeDialog>,
     pe_about: about_dialog::PeAboutState,
+    /// Original power plant and arcology INFO texts (`TEXT` 1000..=1012).
+    picker_help: dialogs::PickerHelpTexts,
     mac_newspaper: newspaper_state::MacPaperRuntime,
     mac_system_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
     /// QuickDraw process `_Random` stream. Starts at InitGraf's seed; each

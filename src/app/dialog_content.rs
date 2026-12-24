@@ -411,6 +411,37 @@ pub(super) enum PowerPlantDialogAction {
     Info(EditTool),
 }
 
+/// INFO texts in `TEXT` record order: nine plants, then four arcologies.
+#[derive(Clone, Debug, Default)]
+pub(super) struct PickerHelpTexts {
+    pub(super) mac: Option<std::sync::Arc<Vec<String>>>,
+    pub(super) pe: Option<std::sync::Arc<Vec<String>>>,
+}
+
+impl PickerHelpTexts {
+    /// The original record for `tool`, else the built-in fallback.
+    pub(super) fn text(&self, mac: bool, tool: EditTool) -> Option<&str> {
+        let (record, fallback) = if let Some(index) = POWER_PLANT_CHOICES
+            .iter()
+            .position(|choice| choice.tool == tool)
+        {
+            (index, POWER_PLANT_CHOICES[index].info)
+        } else {
+            let index = ARCOLOGY_CHOICES
+                .iter()
+                .position(|choice| choice.tool == tool)?;
+            (POWER_PLANT_CHOICES.len() + index, ARCOLOGY_CHOICES[index].info)
+        };
+        let texts = if mac { &self.mac } else { &self.pe };
+        Some(
+            texts
+                .as_deref()
+                .and_then(|texts| texts.get(record))
+                .map_or(fallback, String::as_str),
+        )
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct PowerPlantChoice {
     pub(super) tool: EditTool,
@@ -1131,6 +1162,13 @@ pub(super) fn push_dialog_button_disabled(
         },
         depth + 0.2,
     );
+}
+
+/// Wraps each `\n`-separated paragraph of an original `TEXT` record.
+pub(super) fn wrap_dialog_paragraphs(text: &str, max_chars: usize) -> Vec<String> {
+    text.split('\n')
+        .flat_map(|paragraph| wrap_dialog_text(paragraph, max_chars))
+        .collect()
 }
 
 pub(super) fn wrap_dialog_text(text: &str, max_chars: usize) -> Vec<String> {

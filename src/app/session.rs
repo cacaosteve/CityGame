@@ -1005,6 +1005,7 @@ impl ViewerState {
             pe_about: Default::default(),
             mac_newspaper: super::newspaper_state::MacPaperRuntime::default(),
             mac_system_font: None,
+            picker_help: Default::default(),
             mac_process_rng: MacToolboxRng::new(MacToolboxRng::QUICKDRAW_INIT_GRAF_SEED),
             mac_app_lfsr: crate::mac_random::MacAppLfsrRng::new(
                 crate::mac_random::MacAppLfsrRng::startup_seed(

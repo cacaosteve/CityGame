@@ -63,6 +63,30 @@ impl ViewerState {
                 }
             }
         });
+        self.picker_help.pe = profile.win95_text_data_paths().and_then(|(data, index)| {
+            match crate::win95_text::load_pe_picker_help(&data, &index) {
+                Ok(texts) => Some(std::sync::Arc::new(texts)),
+                Err(error) => {
+                    log::warn!("could not load Win95 picker help: {error:#}");
+                    None
+                }
+            }
+        });
+        self.picker_help.mac = profile.mac_picker_help_paths().and_then(|paths| {
+            let texts: std::io::Result<Vec<String>> = paths
+                .iter()
+                .map(|path| {
+                    std::fs::read(path).map(|bytes| {
+                        let text = crate::city::mac_roman::decode(&bytes).replace('\r', "\n");
+                        text.strip_suffix('\n').map(str::to_owned).unwrap_or(text)
+                    })
+                })
+                .collect();
+            texts
+                .map_err(|error| log::warn!("could not load Macintosh picker help: {error}"))
+                .ok()
+                .map(std::sync::Arc::new)
+        });
         self.pe_new_city_reserved_labels = profile.win95_new_city_labels_path().and_then(|path| {
             let labels = std::fs::read(&path)
                 .map_err(anyhow::Error::from)

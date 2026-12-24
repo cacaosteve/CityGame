@@ -428,13 +428,13 @@ impl ViewerState {
         }
 
         if let Some(tool) = dialog.info_tool
-            && let Some(choice) = power_plant_choice_for_tool(tool)
+            && let Some(info) = self.picker_help.text(cards.mac, tool)
         {
             let info_rect = power_plant_info_panel_rect(dialog_rect, cards);
             push_ui_rect(solids, info_rect, [0.70, 0.70, 0.70, 1.0], depth + 30.0);
             push_ui_bevel(solids, info_rect, 4.0, false, depth + 30.1);
             let mut y = info_rect.y + 24.0 * layout_scale;
-            for line in wrap_dialog_text(choice.info, 58) {
+            for line in wrap_dialog_paragraphs(info, 58) {
                 ui::push_pixel_text(
                     solids,
                     &line,
@@ -586,13 +586,13 @@ impl ViewerState {
         }
 
         if let Some(tool) = dialog.info_tool
-            && let Some(choice) = arcology_choice_for_tool(tool)
+            && let Some(info) = self.picker_help.text(cards.mac, tool)
         {
             let info_rect = arcology_info_panel_rect(dialog_rect, cards);
             push_ui_rect(solids, info_rect, [0.70, 0.70, 0.70, 1.0], depth + 30.0);
             push_ui_bevel(solids, info_rect, 4.0, false, depth + 30.1);
             let mut y = info_rect.y + 22.0 * layout_scale;
-            for line in wrap_dialog_text(choice.info, 52) {
+            for line in wrap_dialog_paragraphs(info, 52) {
                 ui::push_pixel_text(
                     solids,
                     &line,

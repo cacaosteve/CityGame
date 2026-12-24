@@ -6098,6 +6098,37 @@ fn picker_keys_cancel_like_win95_default_cancel_and_mac_return_only() {
 }
 
 #[test]
+fn picker_info_uses_the_original_text_records_per_engine() {
+    use crate::app::dialogs::PickerHelpTexts;
+    let records = |prefix: &str| {
+        Some(std::sync::Arc::new(
+            (1000..=1012).map(|id| format!("{prefix}{id}")).collect::<Vec<_>>(),
+        ))
+    };
+    let help = PickerHelpTexts {
+        mac: records("mac"),
+        pe: records("pe"),
+    };
+    assert_eq!(help.text(true, EditTool::PowerPlantCoal), Some("mac1000"));
+    assert_eq!(help.text(false, EditTool::PowerPlantFusion), Some("pe1008"));
+    assert_eq!(help.text(true, EditTool::ArcologyPlymouth), Some("mac1009"));
+    assert_eq!(help.text(false, EditTool::ArcologyLaunch), Some("pe1012"));
+    assert_eq!(help.text(true, EditTool::Road), None);
+
+    let fallback = PickerHelpTexts::default();
+    assert!(
+        fallback
+            .text(false, EditTool::PowerPlantCoal)
+            .unwrap()
+            .starts_with("COAL POWER")
+    );
+    assert_eq!(
+        crate::app::dialogs::wrap_dialog_paragraphs("one two\nthree", 40),
+        ["one two", "three"]
+    );
+}
+
+#[test]
 fn mac_pickers_play_zzap_and_arco2_on_open_like_code11() {
     for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
         let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");

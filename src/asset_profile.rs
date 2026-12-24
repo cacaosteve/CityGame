@@ -746,6 +746,19 @@ impl AssetProfile {
             })
     }
 
+    /// `TEXT` 1000..=1012 from one imported Macintosh pack.
+    pub(crate) fn mac_picker_help_paths(&self) -> Option<Vec<PathBuf>> {
+        self.ordered_sources(OriginalMedia::Graphics)
+            .into_iter()
+            .find_map(|root| {
+                let dir = root.join("catalog/mac-text");
+                let paths: Vec<_> = (1000..=1012)
+                    .map(|id| dir.join(format!("{id}.bin")))
+                    .collect();
+                paths.iter().all(|path| path.is_file()).then_some(paths)
+            })
+    }
+
     pub(crate) fn mac_newspaper_font_path(&self) -> Option<PathBuf> {
         self.ordered_sources(OriginalMedia::Graphics)
             .into_iter()

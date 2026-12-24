@@ -9,6 +9,10 @@ use std::path::Path;
 /// `About SimCity 2000` credits (`0x4076e0` loads `TEXT` record `0x80`).
 pub(crate) const PE_ABOUT_CREDITS_RECORD: u32 = 0x80;
 
+/// Power plant INFO `0x41dd60` shows `TEXT` `1000 + plant`; the arcology INFO
+/// handlers (`0x47c814`...) show `0x3f1..=0x3f4`.
+pub(crate) const PICKER_HELP_RECORDS: std::ops::RangeInclusive<u32> = 1000..=1012;
+
 pub(crate) fn pe_text_record<'a>(data: &'a [u8], index: &[u8], id: u32) -> Result<&'a [u8]> {
     ensure!(
         !index.is_empty() && index.len().is_multiple_of(8),
@@ -45,6 +49,15 @@ pub(crate) fn pe_text_lines(record: &[u8]) -> Vec<String> {
     text.split("\r\n").map(str::to_owned).collect()
 }
 
+/// Picker help paragraphs, with CR/LF breaks as `\n` and no trailing break.
+pub(crate) fn load_pe_picker_help(data: &Path, index: &Path) -> Result<Vec<String>> {
+    let bytes = std::fs::read(data).with_context(|| format!("reading {}", data.display()))?;
+    let rows = std::fs::read(index).with_context(|| format!("reading {}", index.display()))?;
+    PICKER_HELP_RECORDS
+        .map(|id| Ok(pe_text_lines(pe_text_record(&bytes, &rows, id)?).join("\n")))
+        .collect()
+}
+
 pub(crate) fn load_pe_about_credits(data: &Path, index: &Path) -> Result<Vec<String>> {
     let bytes = std::fs::read(data).with_context(|| format!("reading {}", data.display()))?;
     let rows = std::fs::read(index).with_context(|| format!("reading {}", index.display()))?;
@@ -73,6 +86,36 @@ mod tests {
         assert_eq!(pe_text_record(data, &index, 0x1f4).unwrap(), b"last");
         assert!(pe_text_record(data, &index, 0x81).is_err());
         assert!(pe_text_record(data, &index[..7], 0x80).is_err());
+    }
+
+    #[test]
+    fn picker_help_reads_records_1000_through_1012() {
+        let mut data = Vec::new();
+        let mut index = Vec::new();
+        for id in PICKER_HELP_RECORDS {
+            index.extend_from_slice(&id.to_le_bytes());
+            index.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            data.extend_from_slice(format!("T{id}.\r\nP2\r\n").as_bytes());
+        }
+        let dir = std::env::temp_dir().join(format!("citygame-pe-help-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("d"), &data).unwrap();
+        std::fs::write(dir.join("i"), &index).unwrap();
+        let texts = load_pe_picker_help(&dir.join("d"), &dir.join("i")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(texts.len(), 13);
+        assert_eq!(texts[0], "T1000.\nP2");
+        assert_eq!(texts[12], "T1012.\nP2");
+    }
+
+    #[test]
+    #[ignore = "requires user-supplied Win95 TEXT_USA archive"]
+    fn original_picker_help_matches_the_mac_text_records() {
+        let dir = std::path::PathBuf::from(std::env::var_os("CITYGAME_WIN95_DATA_DIR").unwrap());
+        let texts =
+            load_pe_picker_help(&dir.join("TEXT_USA.DAT"), &dir.join("TEXT_USA.IDX")).unwrap();
+        assert!(texts[5].starts_with("WIND POWER - very clean and relatively reliable"));
+        assert!(texts[9].contains("pollution.Plymouth Arcos cost $100,000"));
     }
 
     #[test]

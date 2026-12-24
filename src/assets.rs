@@ -367,12 +367,21 @@ pub fn load_mac_power_menu_picture(asset_root: impl AsRef<Path>) -> Result<Optio
 }
 
 /// Mac PICTs 128 (key), 403 (failure) and 406 (bankruptcy), drawn by CODE 2
-/// `0x1412` ("PictureDialog") for the CODE 14 `0x2050` outcomes. Frame ids
-/// are the PICT ids; pixels stay at native size.
-pub fn load_mac_outcome_pictures(asset_root: impl AsRef<Path>) -> Result<Option<AtlasSource>> {
+/// `0x1412` ("PictureDialog") for the CODE 14 `0x2050` outcomes, or the
+/// Win95 `Bitmaps\<id>.bmp` files that PE DIALOG 163 loads for the same
+/// outcomes. Frame ids are the picture ids; pixels stay at native size.
+pub fn load_outcome_pictures(
+    asset_root: impl AsRef<Path>,
+    mac: bool,
+) -> Result<Option<AtlasSource>> {
     let mut images = Vec::new();
     for id in MAC_OUTCOME_PICTS {
-        let path = asset_root.as_ref().join(format!("pict/PICT_{id:05}.png"));
+        let root = asset_root.as_ref();
+        let path = if mac {
+            root.join(format!("pict/PICT_{id:05}.png"))
+        } else {
+            root.join(format!("bitmaps_png/{id}.png"))
+        };
         if !path.is_file() {
             return Ok(None);
         }
@@ -404,7 +413,11 @@ pub fn load_mac_outcome_pictures(asset_root: impl AsRef<Path>) -> Result<Option<
         y += image.height();
     }
     Ok(Some(AtlasSource::from_rgba(
-        "mac_outcome_pictures",
+        if mac {
+            "mac_outcome_pictures"
+        } else {
+            "win95_outcome_pictures"
+        },
         sheet,
         frames,
     )))

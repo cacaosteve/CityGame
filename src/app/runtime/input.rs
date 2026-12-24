@@ -593,6 +593,14 @@ pub(super) fn handle_event(
         }
         Event::KeyDown { .. }
             if super::super::dialog_input::dismiss_mac_picture_dialog_from_input(state) => {}
+        Event::KeyDown { keycode, .. } if state.win95_game_over_dialog_open() => {
+            if matches!(
+                keycode,
+                Some(Keycode::Return | Keycode::KpEnter | Keycode::Escape)
+            ) {
+                state.close_game_over_dialog();
+            }
+        }
         Event::KeyDown { keycode, .. } if state.mac_yes_no_dialog_open() => {
             if let (Some(Keycode::Return | Keycode::KpEnter), Some(dialog)) =
                 (keycode, state.city_info_dialog)

@@ -6711,19 +6711,17 @@ fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
     use crate::app::dialog_layout::*;
     use crate::app::dialogs::mac_picture_dialog;
     let window = (1000, 700);
-    let (pict, picture, lines) = mac_picture_dialog(CityInfoDialog::MacScenarioFailure).unwrap();
+    let (pict, picture, lines) = mac_picture_dialog(CityInfoDialog::ScenarioFailed).unwrap();
     assert_eq!((pict, picture), (403, (155.0, 100.0)));
     assert_eq!(
         lines[1],
         "within the alloted span of time. It is with regret"
     );
     assert_eq!(
-        mac_picture_dialog(CityInfoDialog::MacScenarioWon)
-            .unwrap()
-            .0,
+        mac_picture_dialog(CityInfoDialog::ScenarioWon).unwrap().0,
         128
     );
-    let (pict, _, bankrupt) = mac_picture_dialog(CityInfoDialog::MacBankruptcy).unwrap();
+    let (pict, _, bankrupt) = mac_picture_dialog(CityInfoDialog::Bankruptcy).unwrap();
     assert_eq!((pict, bankrupt.len()), (406, 3));
 
     // Width is the widest line + 20 (wider than the picture); height is
@@ -6736,7 +6734,7 @@ fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
     let (w, h) = mac_picture_dialog_base_size(lines, picture);
     assert_eq!((w, h), (widest + 20.0, 15.0 * 4.0 + 20.0 + 100.0));
     let rect = city_info_dialog_rect_for_engine(
-        CityInfoDialog::MacScenarioFailure,
+        CityInfoDialog::ScenarioFailed,
         window,
         EngineFidelity::Mac68k,
     );
@@ -6760,15 +6758,103 @@ fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
 
     let mut state = test_state(blank_city_layout_fixture("picture.sc2", "Picture"));
     state.engine_fidelity = EngineFidelity::Mac68k;
-    state.open_city_info_dialog(CityInfoDialog::MacScenarioFailure);
-    assert!(CityInfoDialog::MacScenarioWon.holds_mac_simulation());
+    state.open_city_info_dialog(CityInfoDialog::ScenarioFailed);
+    assert!(CityInfoDialog::ScenarioWon.holds_mac_simulation());
     assert!(state.dismiss_mac_picture_dialog());
     assert_eq!(state.city_info_dialog, None);
     assert!(!state.dismiss_mac_picture_dialog());
     // Cases 0 and 2 leave the city for the start-up chooser; case 1 resumes.
-    assert!(CityInfoDialog::MacScenarioFailure.mac_game_over_ends_city());
-    assert!(CityInfoDialog::MacBankruptcy.mac_game_over_ends_city());
-    assert!(!CityInfoDialog::MacScenarioWon.mac_game_over_ends_city());
+    assert!(CityInfoDialog::ScenarioFailed.mac_game_over_ends_city());
+    assert!(CityInfoDialog::Bankruptcy.mac_game_over_ends_city());
+    assert!(!CityInfoDialog::ScenarioWon.mac_game_over_ends_city());
+}
+
+#[test]
+fn win95_game_over_outcomes_use_dialog_163() {
+    use crate::app::dialog_input::city_info_dialog_hit_test_for_engine;
+    use crate::app::dialog_layout::*;
+    use crate::app::dialogs::win95_game_over_dialog;
+    let (id, bitmap, text) = win95_game_over_dialog(CityInfoDialog::ScenarioFailed).unwrap();
+    assert_eq!((id, bitmap), (403, (155.0, 100.0)));
+    assert!(text.starts_with("You have failed to complete scenario objectives\r\nwithin"));
+    assert_eq!(
+        win95_game_over_dialog(CityInfoDialog::ScenarioWon)
+            .unwrap()
+            .1,
+        (106.0, 53.0)
+    );
+    assert!(
+        win95_game_over_dialog(CityInfoDialog::Bankruptcy)
+            .unwrap()
+            .2
+            .ends_with("escort you from your office\n")
+    );
+
+    // A short text is shorter than the picture: the text frame is centred
+    // on the picture height and OK sits one margin below the picture.
+    let short = win95_game_over_layout("A", (155.0, 100.0));
+    assert_eq!(short.picture, (8, 8, 163, 108));
+    assert_eq!(short.text_frame, (171, 45, 187, 71));
+    assert_eq!(short.text, (176, 50, 182, 66));
+    assert_eq!(short.ok, (73, 116, 97, 139));
+    assert_eq!(short.client, (195, 147));
+    // A tall text moves the picture down by the truncated half difference.
+    let tall = win95_game_over_layout("A\r\nA\r\nA\r\nA\r\nA\r\nA\n", (106.0, 53.0));
+    assert_eq!(tall.lines.len(), 6);
+    assert_eq!(tall.picture, (8, 34, 114, 87));
+    assert_eq!(tall.text_frame, (122, 8, 138, 114));
+    assert_eq!(tall.ok, (49, 121, 73, 144));
+    assert_eq!(tall.client, (146, 152));
+    // Hard breaks are kept and long lines wrap at the 145 px template.
+    let failed = win95_game_over_layout(text, bitmap);
+    assert!(failed.lines.len() > 4);
+    assert!(
+        failed
+            .lines
+            .iter()
+            .all(|line| win95_system_font_width(line) <= 145)
+    );
+    assert_eq!(failed.lines.last().unwrap(), "of fresh management.");
+
+    let window = (1000, 700);
+    let mut state = test_state(blank_city_layout_fixture("gameover.sc2", "GameOver"));
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.open_city_info_dialog(CityInfoDialog::ScenarioFailed);
+    assert!(state.win95_game_over_dialog_open());
+    assert!(state.pe_dialog_owns_input());
+    // Unlike the Mac PictureDialog, only OK (or the timer) ends DIALOG 163.
+    assert!(!state.dismiss_mac_picture_dialog());
+    let rect = city_info_dialog_rect_for_engine(
+        CityInfoDialog::ScenarioFailed,
+        window,
+        EngineFidelity::Win95,
+    );
+    assert!((rect.w / rect.h - failed.client.0 as f32 / failed.client.1 as f32).abs() < 1e-4);
+    let ok = win95_game_over_rect(rect, failed.client, failed.ok);
+    let hit = |x: f32, y: f32| {
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(x, y),
+            window,
+            CityInfoDialog::ScenarioFailed,
+            EngineFidelity::Win95,
+        )
+    };
+    assert_eq!(hit(rect.x + rect.w - 4.0, rect.y + 4.0), None);
+    assert_eq!(
+        hit(ok.x + ok.w * 0.5, ok.y + ok.h * 0.5),
+        Some(CityInfoDialogAction::DismissGameOver)
+    );
+
+    // Timer 0x8096 ends the dialog after 30 s and runs a queued bankruptcy.
+    state.bankruptcy_dialog_pending = true;
+    state.tick_win95_game_over_timer(std::time::Duration::from_secs(29));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::ScenarioFailed));
+    state.tick_win95_game_over_timer(std::time::Duration::from_secs(1));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Bankruptcy));
+    assert_eq!(state.win95_game_over_elapsed, std::time::Duration::ZERO);
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, None);
+    assert!(!state.pe_dialog_owns_input());
 }
 
 #[test]

@@ -137,6 +137,7 @@ impl ViewerState {
             return false;
         }
         self.set_sim_status_announcement("Mayor Impeached - City Bankrupt");
+        self.open_bankruptcy_dialog();
         true
     }
 
@@ -152,9 +153,9 @@ impl ViewerState {
             self.announced_scenario_outcome = Some(outcome);
             self.set_sim_status_announcement(scenario_outcome_message(outcome));
             self.open_city_info_dialog(if outcome == ScenarioOutcome::Failed {
-                CityInfoDialog::MacScenarioFailure
+                CityInfoDialog::ScenarioFailed
             } else {
-                CityInfoDialog::MacScenarioWon
+                CityInfoDialog::ScenarioWon
             });
             announced = true;
         }
@@ -173,12 +174,16 @@ impl ViewerState {
         self.announced_bankruptcy = true;
         self.city.set_mac_scenario_active(false);
         self.queue_disaster_extra_sounds(PlacementSound::Riot, 1);
-        // GameOver(1) and GameOver(2) run in turn when one tick both wins
-        // and goes bankrupt.
+        self.open_bankruptcy_dialog();
+    }
+
+    /// GameOver(1) and GameOver(2) run in turn when one tick both wins and
+    /// goes bankrupt (Mac CODE 14 `0x2050`, PE `0x4149b0`).
+    fn open_bankruptcy_dialog(&mut self) {
         if self.city_info_dialog.is_some() {
-            self.mac_bankruptcy_dialog_pending = true;
+            self.bankruptcy_dialog_pending = true;
         } else {
-            self.open_city_info_dialog(CityInfoDialog::MacBankruptcy);
+            self.open_city_info_dialog(CityInfoDialog::Bankruptcy);
         }
     }
 
@@ -310,6 +315,11 @@ impl ViewerState {
 
         self.announced_scenario_outcome = Some(outcome);
         self.set_sim_status_announcement(scenario_outcome_message(outcome));
+        self.open_city_info_dialog(if outcome == ScenarioOutcome::Failed {
+            CityInfoDialog::ScenarioFailed
+        } else {
+            CityInfoDialog::ScenarioWon
+        });
         true
     }
 }

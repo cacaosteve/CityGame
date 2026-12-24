@@ -250,6 +250,15 @@ impl ViewerState {
             self.push_win95_ordinances_panel(rect, solids, depth);
             return;
         }
+        if let Some((picture_id, bitmap, text)) =
+            win95_game_over_dialog(dialog).filter(|_| self.engine_fidelity.uses_win95())
+        {
+            let layout = win95_game_over_layout(text, bitmap);
+            self.push_win95_game_over_dialog(
+                renderer, rect, solids, images, depth, picture_id, &layout,
+            );
+            return;
+        }
         if let Some((pict, picture, lines)) = mac_picture_dialog(dialog) {
             self.push_mac_picture_dialog(
                 renderer, rect, solids, images, depth, pict, picture, lines,
@@ -309,9 +318,9 @@ impl ViewerState {
                     y += 18.0 * body_scale;
                 }
             }
-            CityInfoDialog::MacScenarioFailure
-            | CityInfoDialog::MacScenarioWon
-            | CityInfoDialog::MacBankruptcy => unreachable!("picture dialog drawn above"),
+            CityInfoDialog::ScenarioFailed
+            | CityInfoDialog::ScenarioWon
+            | CityInfoDialog::Bankruptcy => unreachable!("picture dialog drawn above"),
             CityInfoDialog::Ordinances => self.push_ordinances_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Newspaper(edition) => {
                 unreachable!("newspaper edition {edition:?} drawn above")

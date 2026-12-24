@@ -154,6 +154,10 @@ pub(super) fn city_info_dialog_rect_for_engine(
             w,
             h,
         }
+    } else if let Some((_, bitmap, text)) =
+        super::dialogs::win95_game_over_dialog(dialog).filter(|_| fidelity.uses_win95())
+    {
+        win95_game_over_dialog_rect(window_size, win95_game_over_layout(text, bitmap).client)
     } else if let Some((_, picture, lines)) = super::dialogs::mac_picture_dialog(dialog) {
         let (w, h) = mac_picture_dialog_base_size(lines, picture);
         responsive_picker_rect(window_size, w * MAC_PICKER_PX, h * MAC_PICKER_PX)
@@ -1062,6 +1066,123 @@ pub(super) fn mac_picture_dialog_line_origin(
     Vec2::new(
         dialog.x + x * u,
         dialog.y + (15.0 * (index + 1) as f32 + 7.0) * u,
+    )
+}
+
+/// PE DIALOG 163 after `0x429b90` lays it out, in native client pixels
+/// (`(left, top, right, bottom)`).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Win95GameOverLayout {
+    pub(super) client: (i32, i32),
+    pub(super) picture: (i32, i32, i32, i32),
+    pub(super) text_frame: (i32, i32, i32, i32),
+    pub(super) text: (i32, i32, i32, i32),
+    pub(super) ok: (i32, i32, i32, i32),
+    pub(super) lines: Vec<String>,
+}
+
+/// The DC's default System font: 16 px lines; widths approximated by the
+/// pixel font.
+const WIN95_SYSTEM_FONT_LINE: i32 = 16;
+
+pub(super) fn win95_system_font_width(text: &str) -> i32 {
+    ui::pixel_text_width(text, 1.75).ceil() as i32
+}
+
+/// `DrawText(.., DT_CALCRECT | DT_WORDBREAK | DT_CENTER)`: explicit breaks,
+/// then greedy word wrapping at `width`.
+pub(super) fn win95_word_break(text: &str, width: i32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.trim_end_matches(['\r', '\n']).split("\r\n") {
+        let mut current = String::new();
+        for word in paragraph.split(' ') {
+            let candidate = if current.is_empty() {
+                word.to_owned()
+            } else {
+                format!("{current} {word}")
+            };
+            if !current.is_empty() && win95_system_font_width(&candidate) > width {
+                lines.push(std::mem::replace(&mut current, word.to_owned()));
+            } else {
+                current = candidate;
+            }
+        }
+        lines.push(current);
+    }
+    lines
+}
+
+/// `0x429b90` with MS Sans Serif 8 dialog units (6 x 13 base): the picture
+/// frame (control 328, origin (8, 8)) takes the bitmap size; the text frame
+/// (control 152, template width 145) is re-measured, placed one left margin
+/// right of the picture with 5 px padding, and the shorter block is centred
+/// on the other's height; OK (24 x 23) is centred one top margin below the
+/// picture; the client is `picture left + frame right` by `max(OK bottom,
+/// frame bottom) + min(picture top, frame top)`.
+pub(super) fn win95_game_over_layout(text: &str, bitmap: (f32, f32)) -> Win95GameOverLayout {
+    const TEXT_TEMPLATE_W: i32 = 312 - 167;
+    const OK: (i32, i32) = (24, 23);
+    let (bw, bh) = (bitmap.0 as i32, bitmap.1 as i32);
+    let lines = win95_word_break(text, TEXT_TEMPLATE_W);
+    let tw = lines
+        .iter()
+        .map(|line| win95_system_font_width(line))
+        .max()
+        .unwrap_or(0);
+    let th = WIN95_SYSTEM_FONT_LINE * lines.len() as i32;
+    let mut picture = (8, 8, 8 + bw, 8 + bh);
+    let left = picture.0 + picture.2;
+    let mut text = (left, 8, left + tw, 8 + th);
+    let mut frame = (text.0, text.1, text.2 + 10, text.3 + 10);
+    text = (text.0 + 5, text.1 + 5, text.2 + 5, text.3 + 5);
+    let d = (picture.3 - picture.1 - (frame.3 - frame.1)) / 2;
+    if d > 0 {
+        frame.1 += d;
+        frame.3 += d;
+        text.1 += d;
+        text.3 += d;
+    } else {
+        picture.1 -= d;
+        picture.3 -= d;
+    }
+    let ok_left = picture.0 + ((picture.2 - picture.0) / 2 - OK.0 / 2);
+    let ok_top = picture.1 + picture.3;
+    let ok = (ok_left, ok_top, ok_left + OK.0, ok_top + OK.1);
+    let client = (
+        picture.0 + frame.2,
+        ok.3.max(frame.3) + picture.1.min(frame.1),
+    );
+    Win95GameOverLayout {
+        client,
+        picture,
+        text_frame: frame,
+        text,
+        ok,
+        lines,
+    }
+}
+
+/// CityGame draws Win95 dialogs at twice their native pixels.
+pub(super) fn win95_game_over_dialog_rect(
+    window_size: (u32, u32),
+    client: (i32, i32),
+) -> FloatRect {
+    responsive_picker_rect(window_size, client.0 as f32 * 2.0, client.1 as f32 * 2.0)
+}
+
+pub(super) fn win95_game_over_rect(
+    dialog: FloatRect,
+    client: (i32, i32),
+    (left, top, right, bottom): (i32, i32, i32, i32),
+) -> FloatRect {
+    let u = dialog.w / client.0 as f32;
+    mac_picker_rect(
+        u,
+        dialog,
+        left as f32,
+        top as f32,
+        right as f32,
+        bottom as f32,
     )
 }
 

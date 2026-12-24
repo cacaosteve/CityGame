@@ -1069,7 +1069,8 @@ impl ViewerState {
             scenario_start_clock: scenario_start_clock_for_city(&city, game_clock),
             announced_scenario_outcome: None,
             announced_bankruptcy: false,
-            mac_bankruptcy_dialog_pending: false,
+            bankruptcy_dialog_pending: false,
+            win95_game_over_elapsed: std::time::Duration::ZERO,
             edit_map_generation_seed: MacToolboxRng::DEFAULT_SEED,
             edit_map_sliders: ui::EditMapSliderValues::default(),
             edit_map_slider_drag: None,
@@ -2478,7 +2479,7 @@ impl ViewerState {
         self.scenario_start_clock = scenario_start_clock_for_city(&city, self.game_clock);
         self.announced_scenario_outcome = None;
         self.announced_bankruptcy = false;
-        self.mac_bankruptcy_dialog_pending = false;
+        self.bankruptcy_dialog_pending = false;
         self.query_is_inspect = false;
         self.mode = if map_editor {
             AppMode::EditNewMap

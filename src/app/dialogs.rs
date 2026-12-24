@@ -856,14 +856,42 @@ impl ViewerState {
 
     /// CODE 2 `0xe86(0)` holds a PictureDialog until any mouseDown or keyDown.
     pub(super) fn dismiss_mac_picture_dialog(&mut self) -> bool {
-        if self.city_info_dialog.and_then(mac_picture_dialog).is_none() {
+        if self.engine_fidelity.uses_win95()
+            || self.city_info_dialog.and_then(mac_picture_dialog).is_none()
+        {
             return false;
         }
-        self.close_city_info_dialog();
-        if std::mem::take(&mut self.mac_bankruptcy_dialog_pending) {
-            self.open_city_info_dialog(CityInfoDialog::MacBankruptcy);
-        }
+        self.close_game_over_dialog();
         true
+    }
+
+    pub(super) fn win95_game_over_dialog_open(&self) -> bool {
+        self.engine_fidelity.uses_win95()
+            && self
+                .city_info_dialog
+                .and_then(super::dialog_content::win95_game_over_dialog)
+                .is_some()
+    }
+
+    pub(super) fn close_game_over_dialog(&mut self) {
+        self.close_city_info_dialog();
+        if std::mem::take(&mut self.bankruptcy_dialog_pending) {
+            self.open_city_info_dialog(CityInfoDialog::Bankruptcy);
+        }
+    }
+
+    /// PE `0x429a95` arms timer `0x8096` for 30 s; `0x429b20` kills it and
+    /// ends the dialog as OK would.
+    pub(super) fn tick_win95_game_over_timer(&mut self, elapsed: std::time::Duration) {
+        if !self.win95_game_over_dialog_open() {
+            self.win95_game_over_elapsed = std::time::Duration::ZERO;
+            return;
+        }
+        self.win95_game_over_elapsed += elapsed;
+        if self.win95_game_over_elapsed >= std::time::Duration::from_secs(30) {
+            self.win95_game_over_elapsed = std::time::Duration::ZERO;
+            self.close_game_over_dialog();
+        }
     }
 
     /// The Mac `YesNoDialog` tracker (CODE 2 `0x1a4a`) answers Yes on Return

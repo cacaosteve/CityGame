@@ -269,6 +269,9 @@ fn day22_impeaches_mayor_when_funds_below_negative_100000() {
     let _ = state.sim_calendar_day22_scenario(population);
     assert!(state.announced_bankruptcy);
     assert_eq!(state.query_line, "Mayor Impeached - City Bankrupt");
+    // PE 0x4149b0 case 2: DIALOG 163 with bitmap 406, holding the sim.
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Bankruptcy));
+    assert!(state.pe_dialog_owns_input());
 
     state.query_line.clear();
     let population = live_population_stats_for_city(&state.city);

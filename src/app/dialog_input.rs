@@ -134,6 +134,7 @@ pub(super) fn handle_modal_pointer_down(
         }
         if state.mac_loop_scheduler.january_budget_review_pending
             || (!state.engine_fidelity.uses_win95() && dialog.holds_mac_simulation())
+            || state.win95_game_over_dialog_open()
             || point_in_float_rect(
                 screen,
                 city_info_dialog_rect_for_engine(dialog, window_size, state.engine_fidelity),
@@ -304,6 +305,7 @@ pub(super) fn apply_city_info_dialog_action(
     }
     match action {
         CityInfoDialogAction::Close => close_city_info_dialog_from_input(state, window),
+        CityInfoDialogAction::DismissGameOver => state.close_game_over_dialog(),
         CityInfoDialogAction::OpenHelp => {
             state.mac_budget_help_selector = None;
             state.open_city_info_dialog(CityInfoDialog::Help);
@@ -714,6 +716,16 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 _ => CityInfoDialogAction::SelectRoadBridge(bridge_type),
             }),
         };
+    }
+    if let Some((_, bitmap, text)) =
+        win95_game_over_dialog(active_dialog).filter(|_| fidelity.uses_win95())
+    {
+        let layout = win95_game_over_layout(text, bitmap);
+        return point_in_float_rect(
+            screen,
+            win95_game_over_rect(dialog, layout.client, layout.ok),
+        )
+        .then_some(CityInfoDialogAction::DismissGameOver);
     }
     if let Some(lines) = mac_yes_no_dialog_lines(active_dialog) {
         let answer = [true, false].into_iter().find(|&yes| {

@@ -980,6 +980,88 @@ impl ViewerState {
         });
     }
 
+    /// PE DIALOG 163: SS_BLACKFRAME controls 328 (picture) and 152 (text),
+    /// the bitmap at native size from `0x40180c`, the text in the System font
+    /// with `DT_CENTER | DT_WORDBREAK` from `0x429fb0`, and OK.
+    pub(super) fn push_win95_game_over_dialog(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+        picture_id: u16,
+        layout: &Win95GameOverLayout,
+    ) {
+        let u = rect.w / layout.client.0 as f32;
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.75, 0.75, 0.75, 1.0], depth);
+        push_ui_bevel(solids, rect, 3.0 * u, false, depth + 0.1);
+        for frame in [layout.picture, layout.text_frame] {
+            let r = win95_game_over_rect(rect, layout.client, frame);
+            for edge in [
+                FloatRect { h: u, ..r },
+                FloatRect {
+                    y: r.y + r.h - u,
+                    h: u,
+                    ..r
+                },
+                FloatRect { w: u, ..r },
+                FloatRect {
+                    x: r.x + r.w - u,
+                    w: u,
+                    ..r
+                },
+            ] {
+                push_ui_rect(solids, edge, black, depth + 0.2);
+            }
+        }
+        let text = win95_game_over_rect(rect, layout.client, layout.text);
+        let scale = 1.75 * u;
+        for (index, line) in layout.lines.iter().enumerate() {
+            let width = ui::pixel_text_width(line, scale);
+            ui::push_pixel_text_preserving_case(
+                solids,
+                line,
+                text.x + (text.w - width) * 0.5,
+                text.y + (index as f32 * 16.0 + 4.0) * u,
+                scale,
+                black,
+                depth + 0.3,
+            );
+        }
+        push_win95_bridge_button(
+            solids,
+            win95_game_over_rect(rect, layout.client, layout.ok),
+            "OK",
+            u,
+            depth + 0.3,
+        );
+        let Some((atlas, [src_x, src_y, src_w, src_h])) = renderer.and_then(|renderer| {
+            let atlas = renderer.win95_outcome_picture_atlas()?;
+            Some((
+                atlas,
+                renderer.sprite_frame_rect(atlas, u32::from(picture_id))?,
+            ))
+        }) else {
+            return;
+        };
+        let target = win95_game_over_rect(rect, layout.client, layout.picture);
+        images.push(UiImage {
+            atlas,
+            src_x,
+            src_y,
+            src_w,
+            src_h,
+            x: target.x,
+            y: target.y,
+            w: target.w,
+            h: target.h,
+            depth: depth + 0.4,
+            tint: [1.0, 1.0, 1.0, 1.0],
+        });
+    }
+
     /// Mac CODE 2 `0xf10`: the `0x40a` frame, Yes (default, `0x422` flag
     /// `0xff`) and No buttons, then each line centred in Chicago 12.
     pub(super) fn push_mac_yes_no_dialog(

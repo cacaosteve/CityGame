@@ -192,6 +192,7 @@ impl ViewerState {
             || self.pe_about.dialog.is_some()
             || (self.engine_fidelity.uses_win95()
                 && self.city_info_dialog == Some(CityInfoDialog::FiscalCrisis))
+            || self.win95_game_over_dialog_open()
     }
 
     pub(super) fn pe_modal_active(&self) -> bool {
@@ -452,6 +453,7 @@ impl ViewerState {
         if self.mode != AppMode::CityView {
             self.cancel_pe_suspended_city_work();
         }
+        self.tick_win95_game_over_timer(elapsed);
         if self.pe_dialog_owns_input() {
             return GameClockAdvance::default();
         }

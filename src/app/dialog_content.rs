@@ -210,11 +210,11 @@ pub(super) enum CityInfoDialog {
     /// PE January MessageBox: holds its caller without a temporary speed pause.
     FiscalCrisis,
     /// Mac saved-scenario deadline failure alert.
-    MacScenarioFailure,
+    ScenarioFailed,
     /// Mac scenario victory (CODE 14 `0x2050` case 1).
-    MacScenarioWon,
+    ScenarioWon,
     /// Mac cash below -100,000 (CODE 14 `0x2050` case 2).
-    MacBankruptcy,
+    Bankruptcy,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -293,9 +293,9 @@ impl CityInfoDialog {
                 | Self::HighwayWaterBridge { .. }
                 | Self::StadiumTeam { .. }
                 | Self::Help
-                | Self::MacScenarioFailure
-                | Self::MacScenarioWon
-                | Self::MacBankruptcy
+                | Self::ScenarioFailed
+                | Self::ScenarioWon
+                | Self::Bankruptcy
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -305,7 +305,7 @@ impl CityInfoDialog {
     }
 
     pub(super) fn mac_game_over_ends_city(self) -> bool {
-        matches!(self, Self::MacScenarioFailure | Self::MacBankruptcy)
+        matches!(self, Self::ScenarioFailed | Self::Bankruptcy)
     }
 
     pub(super) fn title(self) -> &'static str {
@@ -317,9 +317,9 @@ impl CityInfoDialog {
             Self::Industry => "Industry",
             Self::Budget => "Budget",
             Self::FiscalCrisis => "Fiscal Crisis",
-            Self::MacScenarioFailure => "Scenario Failed",
-            Self::MacScenarioWon => "Scenario Won",
-            Self::MacBankruptcy => "Bankrupt",
+            Self::ScenarioFailed => "Scenario Failed",
+            Self::ScenarioWon => "Scenario Won",
+            Self::Bankruptcy => "Bankrupt",
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -344,7 +344,7 @@ impl CityInfoDialog {
             Self::Industry => Some(UiAction::OpenCityIndustry),
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
-            Self::MacScenarioFailure | Self::MacScenarioWon | Self::MacBankruptcy => None,
+            Self::ScenarioFailed | Self::ScenarioWon | Self::Bankruptcy => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -367,7 +367,7 @@ pub(super) fn mac_picture_dialog(
     dialog: CityInfoDialog,
 ) -> Option<(u16, (f32, f32), &'static [&'static str])> {
     match dialog {
-        CityInfoDialog::MacScenarioFailure => Some((
+        CityInfoDialog::ScenarioFailed => Some((
             403,
             (155.0, 100.0),
             &[
@@ -377,7 +377,7 @@ pub(super) fn mac_picture_dialog(
                 "of fresh management.",
             ],
         )),
-        CityInfoDialog::MacScenarioWon => Some((
+        CityInfoDialog::ScenarioWon => Some((
             128,
             (106.0, 54.0),
             &[
@@ -387,7 +387,7 @@ pub(super) fn mac_picture_dialog(
                 "community leader.",
             ],
         )),
-        CityInfoDialog::MacBankruptcy => Some((
+        CityInfoDialog::Bankruptcy => Some((
             406,
             (155.0, 100.0),
             &[
@@ -400,9 +400,37 @@ pub(super) fn mac_picture_dialog(
     }
 }
 
+/// PE `0x4149b0` passes `Bitmaps\<id>.bmp` and an RT_STRING to the DIALOG
+/// 163 class (`0x42b870`): case 0 bitmap 403 with string `0x11e`, case 1
+/// bitmap 128 with `0x11d`, case 2 bitmap 406 with `0x11f`. Bitmap sizes are
+/// the install's BMP headers.
+pub(super) fn win95_game_over_dialog(
+    dialog: CityInfoDialog,
+) -> Option<(u16, (f32, f32), &'static str)> {
+    match dialog {
+        CityInfoDialog::ScenarioFailed => Some((
+            403,
+            (155.0, 100.0),
+            "You have failed to complete scenario objectives\r\nwithin the alloted span of time. It is with regret\r\nthat your citizens vote you out of office in favor\r\nof fresh management.\n",
+        )),
+        CityInfoDialog::ScenarioWon => Some((
+            128,
+            (106.0, 53.0),
+            "JOY! RAPTURE! DIVINITY! You have completed all necessary\r\nobjectives for this scenario. You are awarded the key to\r\nthe city and are asked to continue in your role as\r\ncommunity leader.\n",
+        )),
+        CityInfoDialog::Bankruptcy => Some((
+            406,
+            (155.0, 100.0),
+            "Due to your bungling management, your city has\r\ndropped into irretrievable debt. A delegation\r\nof citizens gently escort you from your office\n",
+        )),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CityInfoDialogAction {
     Close,
+    DismissGameOver,
     OpenHelp,
     OpenMacBudgetHelp(u16),
     CenterMapOn {

@@ -194,6 +194,7 @@ pub struct Renderer<'window> {
     ui_classic_edit_atlas: usize,
     mac_power_menu_atlas: Option<usize>,
     mac_outcome_picture_atlas: Option<usize>,
+    win95_outcome_picture_atlas: Option<usize>,
     citygame_toolbar_palette: bool,
     dark_appearance: bool,
     asset_root: PathBuf,
@@ -597,6 +598,7 @@ impl<'window> Renderer<'window> {
             ui_classic_edit_atlas: 0,
             mac_power_menu_atlas: None,
             mac_outcome_picture_atlas: None,
+            win95_outcome_picture_atlas: None,
             citygame_toolbar_palette: true,
             dark_appearance: false,
             asset_root: asset_root.to_path_buf(),
@@ -757,9 +759,17 @@ impl<'window> Renderer<'window> {
             atlases.push(self.upload_ui_atlas(&menu)?);
         }
         self.mac_outcome_picture_atlas = None;
-        if let Some(pictures) = crate::assets::load_mac_outcome_pictures(toolbar_root)? {
+        if let Some(pictures) = crate::assets::load_outcome_pictures(toolbar_root, true)? {
             self.mac_outcome_picture_atlas = Some(atlases.len());
             atlases.push(self.upload_ui_atlas(&pictures)?);
+        }
+        self.win95_outcome_picture_atlas = None;
+        for root in graphics_roots {
+            if let Some(pictures) = crate::assets::load_outcome_pictures(root, false)? {
+                self.win95_outcome_picture_atlas = Some(atlases.len());
+                atlases.push(self.upload_ui_atlas(&pictures)?);
+                break;
+            }
         }
         if self.citygame_toolbar_palette {
             self.select_citygame_toolbar_palette();
@@ -917,6 +927,10 @@ impl<'window> Renderer<'window> {
 
     pub fn mac_outcome_picture_atlas(&self) -> Option<usize> {
         self.mac_outcome_picture_atlas
+    }
+
+    pub fn win95_outcome_picture_atlas(&self) -> Option<usize> {
+        self.win95_outcome_picture_atlas
     }
 
     pub fn has_sprite(&self, atlas: usize, sprite_id: u32) -> bool {

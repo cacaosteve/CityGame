@@ -439,10 +439,10 @@ fn mac_phase22_scenario_countdown_resumes_after_military_offer_and_save() {
     ));
     assert_eq!(
         state.city_info_dialog,
-        Some(CityInfoDialog::MacScenarioFailure),
+        Some(CityInfoDialog::ScenarioFailed),
         "a native Mac scenario timeout opens its blocking result alert"
     );
-    assert!(CityInfoDialog::MacScenarioFailure.holds_mac_simulation());
+    assert!(CityInfoDialog::ScenarioFailed.holds_mac_simulation());
     assert!(!tick_day22(&mut state).scenario_outcome_announced);
     assert_eq!(
         state.take_pending_disaster_extra_sounds(),
@@ -491,9 +491,9 @@ fn mac_phase22_scenario_success_precedes_independent_bankruptcy() {
     assert!(!state.city.mac_scenario_active());
     assert_eq!(state.city.misc_u32_at(0x106c), Some(1));
     // CODE 14 `0x2050`: GameOver(1)'s key picture, then GameOver(2)'s.
-    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::MacScenarioWon));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::ScenarioWon));
     assert!(state.dismiss_mac_picture_dialog());
-    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::MacBankruptcy));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Bankruptcy));
     assert!(state.dismiss_mac_picture_dialog());
     assert_eq!(state.city_info_dialog, None);
     assert_eq!(

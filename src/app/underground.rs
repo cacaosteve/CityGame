@@ -1864,13 +1864,19 @@ impl ViewerState {
     }
 
     pub(super) fn tunnel_plan_at(&self, x: usize, y: usize) -> Option<TunnelPlan> {
+        self.tunnel_walk(x, y).ok()
+    }
+
+    /// Mac CODE 13 export 187 and PE `0x44bea0`; the error names the refusal
+    /// both show (Mac: "Engineers Report:" box, PE: strings `0x6f..0x74`).
+    fn tunnel_walk(&self, x: usize, y: usize) -> Result<TunnelPlan, Option<TunnelRefusal>> {
         if x >= CITY_WIDTH || y >= CITY_HEIGHT {
-            return None;
+            return Err(None);
         }
         let mac = !self.engine_fidelity.uses_win95();
         let start_building = self.city.building_at(x, y);
         if start_building >= 14 || start_building == 5 || self.city.underground_at(x, y) != 0 {
-            return None;
+            return Err(None);
         }
 
         let start_slope = self.city.terrain_at(x, y);
@@ -1879,7 +1885,7 @@ impl ViewerState {
             2 => (0, -1),
             3 => (1, 0),
             4 => (0, 1),
-            _ => return None,
+            _ => return Err(Some(TunnelRefusal::NotHillside)),
         };
         let base_altitude = self.city.altitude_at(x, y);
         let mut current = (x, y);
@@ -1888,16 +1894,16 @@ impl ViewerState {
         loop {
             // Win95 reserves the last map row and column for a possible tunnel exit.
             if !mac && (current.0 >= CITY_WIDTH - 1 || current.1 >= CITY_HEIGHT - 1) {
-                return None;
+                return Err(Some(TunnelRefusal::ExceedsCityLimits));
             }
             if self.city.tunnel_levels_at(current.0, current.1) != 0 {
-                return None;
+                return Err(Some(TunnelRefusal::CrossesTunnel));
             }
 
             let depth =
                 i16::from(self.city.altitude_at(current.0, current.1)) - i16::from(base_altitude);
             if depth > 30 {
-                return None;
+                return Err(Some(TunnelRefusal::TooDeep));
             }
             if depth == 1 {
                 let xund = self.city.underground_at(current.0, current.1);
@@ -1907,7 +1913,7 @@ impl ViewerState {
                     !matches!(xund, 0 | UNDER_TILE_BUILDING_PIPES)
                 };
                 if conflict {
-                    return None;
+                    return Err(Some(TunnelRefusal::UndergroundBlocks));
                 }
             }
 
@@ -1916,7 +1922,14 @@ impl ViewerState {
             if !(0..CITY_WIDTH as isize).contains(&next_x)
                 || !(0..CITY_HEIGHT as isize).contains(&next_y)
             {
-                return None;
+                // PE 0x44c078/0x44c0b1 sends an off-map step to the exit test
+                // (0x72). The Mac reads past its row table here; its next
+                // loop-top bounds test would name the city limits.
+                return Err(Some(if mac {
+                    TunnelRefusal::ExceedsCityLimits
+                } else {
+                    TunnelRefusal::UnstableExit
+                }));
             }
             current = (next_x as usize, next_y as usize);
             tiles.push(current);
@@ -1926,7 +1939,10 @@ impl ViewerState {
         }
 
         let exit_slope = ((start_slope + 1) & 3) + 1;
-        (self.city.terrain_at(current.0, current.1) == exit_slope).then_some(TunnelPlan {
+        if self.city.terrain_at(current.0, current.1) != exit_slope {
+            return Err(Some(TunnelRefusal::UnstableExit));
+        }
+        Ok(TunnelPlan {
             tiles,
             entrance_building: 62 + start_slope,
             exit_building: 62 + exit_slope,
@@ -1941,8 +1957,19 @@ impl ViewerState {
         {
             return 0;
         }
-        let Some(plan) = self.tunnel_plan_at(x, y) else {
-            return 0;
+        let plan = match self.tunnel_walk(x, y) {
+            Ok(plan) => plan,
+            Err(refusal) => {
+                if let Some(refusal) = refusal {
+                    if self.engine_fidelity.uses_win95() {
+                        // 0x408930: AfxMessageBox(string id) with no prefix.
+                        self.pending_win95_message = Some(refusal.win95_text().to_owned());
+                    } else {
+                        self.open_mac_engineers_notice(refusal.mac_text());
+                    }
+                }
+                return 0;
+            }
         };
         let exit = *plan.tiles.last().expect("tunnel has an exit");
         let cost = Self::tool_build_total_cost(EditTool::Tunnel, plan.tiles.len() as u32)
@@ -2254,5 +2281,37 @@ impl Win95TunnelQuote {
             "Engineer's Report:\nConstruction Costs Will Be ${}\nShould We Build the Tunnel?",
             super::ui_format::format_number(self.cost)
         )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TunnelRefusal {
+    CrossesTunnel,
+    ExceedsCityLimits,
+    TooDeep,
+    UnstableExit,
+    UndergroundBlocks,
+    NotHillside,
+}
+
+impl TunnelRefusal {
+    /// PE strings `0x6f..0x74`.
+    fn win95_text(self) -> &'static str {
+        match self {
+            Self::CrossesTunnel => "We Cannot Cross Tunnels",
+            Self::ExceedsCityLimits => "Tunnel Exceeds City Limits",
+            Self::TooDeep => "Tunnel is too Deep to Build",
+            Self::UnstableExit => "Unstable Terrain at Exit Point",
+            Self::UndergroundBlocks => "Subway or Sewer Block Construction",
+            Self::NotHillside => "Tunnel must start on hillside",
+        }
+    }
+
+    /// Mac STRS 0 `0x1916..0x19aa`; only the hillside text differs.
+    fn mac_text(self) -> &'static str {
+        match self {
+            Self::NotHillside => "Tunnel must start on hillside!",
+            other => other.win95_text(),
+        }
     }
 }

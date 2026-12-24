@@ -13830,6 +13830,48 @@ fn recovered_xund_special_tiles_keep_distinct_network_roles() {
 }
 
 #[test]
+fn tunnel_refusals_name_the_original_engineer_messages() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    let cases: [(fn(&mut City), &str, &str); 3] = [
+        (
+            |city| city.set_terrain(20, 20, 0),
+            "Tunnel must start on hillside",
+            "Tunnel must start on hillside!",
+        ),
+        (
+            |city| city.set_tunnel_levels(19, 20, 2),
+            "We Cannot Cross Tunnels",
+            "We Cannot Cross Tunnels",
+        ),
+        (
+            |city| city.set_terrain(17, 20, 0),
+            "Unstable Terrain at Exit Point",
+            "Unstable Terrain at Exit Point",
+        ),
+    ];
+    for (edit, win95, mac) in cases {
+        let mut city = tunnel_test_city();
+        edit(&mut city);
+        let mut state = test_state(city.clone());
+        state.tool = EditTool::Tunnel;
+        assert_eq!(state.place_tunnel_at(20, 20), 0);
+        assert_eq!(state.pending_win95_tunnel_quote, None);
+        // PE 0x408930 shows the bare string, without the Engineers prefix.
+        assert_eq!(state.pending_win95_message.as_deref(), Some(win95));
+
+        let mut state = test_state(city);
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.tool = EditTool::Tunnel;
+        assert_eq!(state.place_tunnel_at(20, 20), 0);
+        assert_eq!(state.city_info_dialog, None);
+        assert_eq!(
+            state.mac_loop_scheduler.notice.map(|notice| notice.text),
+            Some(MacNoticeText::EngineersReport(mac))
+        );
+    }
+}
+
+#[test]
 fn tunnel_tool_scans_hillside_and_stamps_depths_and_opposite_entrances() {
     let mut city = tunnel_test_city();
     city.set_building(19, 20, 112);

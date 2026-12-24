@@ -1149,6 +1149,7 @@ struct ViewerState {
     announced_scenario_outcome: Option<ScenarioOutcome>,
     /// PE day-22 `dwCityFunds < -100000` → `GAMEOVER_BANKRUPT` (once per load).
     announced_bankruptcy: bool,
+    mac_bankruptcy_dialog_pending: bool,
     edit_map_generation_seed: u32,
     edit_map_sliders: ui::EditMapSliderValues,
     edit_map_slider_drag: Option<ui::EditMapSlider>,

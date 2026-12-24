@@ -854,6 +854,18 @@ impl ViewerState {
                 .is_some()
     }
 
+    /// CODE 2 `0xe86(0)` holds a PictureDialog until any mouseDown or keyDown.
+    pub(super) fn dismiss_mac_picture_dialog(&mut self) -> bool {
+        if self.city_info_dialog.and_then(mac_picture_dialog).is_none() {
+            return false;
+        }
+        self.close_city_info_dialog();
+        if std::mem::take(&mut self.mac_bankruptcy_dialog_pending) {
+            self.open_city_info_dialog(CityInfoDialog::MacBankruptcy);
+        }
+        true
+    }
+
     /// The Mac `YesNoDialog` tracker (CODE 2 `0x1a4a`) answers Yes on Return
     /// or Enter and ignores every other key.
     pub(super) fn mac_yes_no_dialog_open(&self) -> bool {

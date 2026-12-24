@@ -6707,6 +6707,67 @@ fn mac_neighbor_links_ask_through_the_code2_yes_no_dialog() {
 }
 
 #[test]
+fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
+    use crate::app::dialog_layout::*;
+    use crate::app::dialogs::mac_picture_dialog;
+    let window = (1000, 700);
+    let (pict, picture, lines) = mac_picture_dialog(CityInfoDialog::MacScenarioFailure).unwrap();
+    assert_eq!((pict, picture), (403, (155.0, 100.0)));
+    assert_eq!(
+        lines[1],
+        "within the alloted span of time. It is with regret"
+    );
+    assert_eq!(
+        mac_picture_dialog(CityInfoDialog::MacScenarioWon)
+            .unwrap()
+            .0,
+        128
+    );
+    let (pict, _, bankrupt) = mac_picture_dialog(CityInfoDialog::MacBankruptcy).unwrap();
+    assert_eq!((pict, bankrupt.len()), (406, 3));
+
+    // Width is the widest line + 20 (wider than the picture); height is
+    // 15n + 20 + the picture.
+    let widest = lines
+        .iter()
+        .map(|line| mac_yes_no_text_width(line))
+        .fold(0.0, f32::max);
+    assert!(widest > 155.0);
+    let (w, h) = mac_picture_dialog_base_size(lines, picture);
+    assert_eq!((w, h), (widest + 20.0, 15.0 * 4.0 + 20.0 + 100.0));
+    let rect = city_info_dialog_rect_for_engine(
+        CityInfoDialog::MacScenarioFailure,
+        window,
+        EngineFidelity::Mac68k,
+    );
+    assert!((rect.w / rect.h - w / h).abs() < 1e-4);
+    let u = rect.w / w;
+    let pic = mac_picture_dialog_picture_rect(rect, lines, picture);
+    assert_eq!(
+        (
+            ((pic.x - rect.x) / u).round(),
+            ((pic.y - rect.y) / u).round(),
+            (pic.w / u).round(),
+            (pic.h / u).round()
+        ),
+        (((w - 155.0) / 2.0).trunc(), 70.0, 155.0, 100.0)
+    );
+    // A narrow template takes the picture width + 20.
+    assert_eq!(
+        mac_picture_dialog_base_size(&["x"], (106.0, 54.0)),
+        (126.0, 15.0 + 20.0 + 54.0)
+    );
+
+    let mut state = test_state(blank_city_layout_fixture("picture.sc2", "Picture"));
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_city_info_dialog(CityInfoDialog::MacScenarioFailure);
+    assert!(CityInfoDialog::MacScenarioWon.holds_mac_simulation());
+    assert!(state.dismiss_mac_picture_dialog());
+    assert_eq!(state.city_info_dialog, None);
+    assert!(!state.dismiss_mac_picture_dialog());
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

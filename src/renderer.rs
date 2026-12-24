@@ -193,6 +193,7 @@ pub struct Renderer<'window> {
     ui_classic_city_atlas: usize,
     ui_classic_edit_atlas: usize,
     mac_power_menu_atlas: Option<usize>,
+    mac_outcome_picture_atlas: Option<usize>,
     citygame_toolbar_palette: bool,
     dark_appearance: bool,
     asset_root: PathBuf,
@@ -595,6 +596,7 @@ impl<'window> Renderer<'window> {
             ui_classic_city_atlas: 0,
             ui_classic_edit_atlas: 0,
             mac_power_menu_atlas: None,
+            mac_outcome_picture_atlas: None,
             citygame_toolbar_palette: true,
             dark_appearance: false,
             asset_root: asset_root.to_path_buf(),
@@ -754,6 +756,11 @@ impl<'window> Renderer<'window> {
             self.mac_power_menu_atlas = Some(atlases.len());
             atlases.push(self.upload_ui_atlas(&menu)?);
         }
+        self.mac_outcome_picture_atlas = None;
+        if let Some(pictures) = crate::assets::load_mac_outcome_pictures(toolbar_root)? {
+            self.mac_outcome_picture_atlas = Some(atlases.len());
+            atlases.push(self.upload_ui_atlas(&pictures)?);
+        }
         if self.citygame_toolbar_palette {
             self.select_citygame_toolbar_palette();
         } else {
@@ -906,6 +913,10 @@ impl<'window> Renderer<'window> {
     /// The Mac Power popup picture (PICT 503), when the Mac pack has it.
     pub fn mac_power_menu_atlas(&self) -> Option<usize> {
         self.mac_power_menu_atlas
+    }
+
+    pub fn mac_outcome_picture_atlas(&self) -> Option<usize> {
+        self.mac_outcome_picture_atlas
     }
 
     pub fn has_sprite(&self, atlas: usize, sprite_id: u32) -> bool {

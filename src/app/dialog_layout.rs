@@ -154,15 +154,9 @@ pub(super) fn city_info_dialog_rect_for_engine(
             w,
             h,
         }
-    } else if dialog == CityInfoDialog::MacScenarioFailure {
-        let w = 360.0_f32.min(window_size.0 as f32 - 24.0).max(200.0);
-        let h = 200.0_f32.min(window_size.1 as f32 - 24.0).max(160.0);
-        FloatRect {
-            x: (window_size.0 as f32 - w) * 0.5,
-            y: (window_size.1 as f32 - h) * 0.5,
-            w,
-            h,
-        }
+    } else if let Some((_, picture, lines)) = super::dialogs::mac_picture_dialog(dialog) {
+        let (w, h) = mac_picture_dialog_base_size(lines, picture);
+        responsive_picker_rect(window_size, w * MAC_PICKER_PX, h * MAC_PICKER_PX)
     } else if let Some(lines) = mac_yes_no_dialog_lines(dialog) {
         mac_yes_no_dialog_rect(window_size, &lines)
     } else if dialog == CityInfoDialog::FiscalCrisis {
@@ -1021,6 +1015,50 @@ pub(super) fn mac_yes_no_line_origin(dialog: FloatRect, lines: &[String], index:
     let (w, _) = mac_yes_no_base_size(lines);
     let u = mac_yes_no_unit(dialog, lines);
     let x = ((w - mac_yes_no_text_width(&lines[index])) / 2.0).trunc();
+    Vec2::new(
+        dialog.x + x * u,
+        dialog.y + (15.0 * (index + 1) as f32 + 7.0) * u,
+    )
+}
+
+/// CODE 2 `0x1412`: `max(widest + 20, picture w + 20)` x `15n + 20 + picture
+/// h`; lines on the YesNoDialog baselines and the picture centred with its top
+/// at `15n + 10`.
+pub(super) fn mac_picture_dialog_base_size(lines: &[&str], (pw, ph): (f32, f32)) -> (f32, f32) {
+    let widest = lines
+        .iter()
+        .map(|line| mac_yes_no_text_width(line))
+        .fold(0.0, f32::max);
+    (
+        (widest + 20.0).max(pw + 20.0),
+        15.0 * lines.len() as f32 + 20.0 + ph,
+    )
+}
+
+/// The picture's screen rectangle in a [`mac_picture_dialog_base_size`]
+/// window drawn at `dialog`.
+pub(super) fn mac_picture_dialog_picture_rect(
+    dialog: FloatRect,
+    lines: &[&str],
+    picture: (f32, f32),
+) -> FloatRect {
+    let (w, _) = mac_picture_dialog_base_size(lines, picture);
+    let u = dialog.w / w;
+    let left = ((w - picture.0) / 2.0).trunc();
+    let top = 15.0 * lines.len() as f32 + 10.0;
+    mac_picker_rect(u, dialog, left, top, left + picture.0, top + picture.1)
+}
+
+/// The left end of line `index` on its baseline, in screen pixels.
+pub(super) fn mac_picture_dialog_line_origin(
+    dialog: FloatRect,
+    lines: &[&str],
+    picture: (f32, f32),
+    index: usize,
+) -> Vec2 {
+    let (w, _) = mac_picture_dialog_base_size(lines, picture);
+    let u = dialog.w / w;
+    let x = ((w - mac_yes_no_text_width(lines[index])) / 2.0).trunc();
     Vec2::new(
         dialog.x + x * u,
         dialog.y + (15.0 * (index + 1) as f32 + 7.0) * u,

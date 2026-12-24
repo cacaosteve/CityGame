@@ -151,9 +151,11 @@ impl ViewerState {
             self.queue_disaster_extra_sounds(sound, 1);
             self.announced_scenario_outcome = Some(outcome);
             self.set_sim_status_announcement(scenario_outcome_message(outcome));
-            if outcome == ScenarioOutcome::Failed {
-                self.open_city_info_dialog(CityInfoDialog::MacScenarioFailure);
-            }
+            self.open_city_info_dialog(if outcome == ScenarioOutcome::Failed {
+                CityInfoDialog::MacScenarioFailure
+            } else {
+                CityInfoDialog::MacScenarioWon
+            });
             announced = true;
         }
         self.tick_mac_bankruptcy_outcome();
@@ -171,6 +173,13 @@ impl ViewerState {
         self.announced_bankruptcy = true;
         self.city.set_mac_scenario_active(false);
         self.queue_disaster_extra_sounds(PlacementSound::Riot, 1);
+        // GameOver(1) and GameOver(2) run in turn when one tick both wins
+        // and goes bankrupt.
+        if self.city_info_dialog.is_some() {
+            self.mac_bankruptcy_dialog_pending = true;
+        } else {
+            self.open_city_info_dialog(CityInfoDialog::MacBankruptcy);
+        }
     }
 
     /// PE day-22: on unmet goals, `--wScenarioTimeLimitMonths` (`0x4CC91C` / SCEN `0x08`);

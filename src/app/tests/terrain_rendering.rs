@@ -15637,6 +15637,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         scenario_start_clock: None,
         announced_scenario_outcome: None,
         announced_bankruptcy: false,
+        mac_bankruptcy_dialog_pending: false,
         edit_map_generation_seed: MacToolboxRng::DEFAULT_SEED,
         edit_map_sliders: ui::EditMapSliderValues::default(),
         edit_map_slider_drag: None,

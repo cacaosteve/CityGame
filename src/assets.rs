@@ -366,6 +366,52 @@ pub fn load_mac_power_menu_picture(asset_root: impl AsRef<Path>) -> Result<Optio
     )))
 }
 
+/// Mac PICTs 128 (key), 403 (failure) and 406 (bankruptcy), drawn by CODE 2
+/// `0x1412` ("PictureDialog") for the CODE 14 `0x2050` outcomes. Frame ids
+/// are the PICT ids; pixels stay at native size.
+pub fn load_mac_outcome_pictures(asset_root: impl AsRef<Path>) -> Result<Option<AtlasSource>> {
+    let mut images = Vec::new();
+    for id in MAC_OUTCOME_PICTS {
+        let path = asset_root.as_ref().join(format!("pict/PICT_{id:05}.png"));
+        if !path.is_file() {
+            return Ok(None);
+        }
+        images.push((id, path.clone(), image::open(&path)?.to_rgba8()));
+    }
+    let w = images
+        .iter()
+        .map(|(_, _, image)| image.width())
+        .max()
+        .unwrap_or(0);
+    let h = images.iter().map(|(_, _, image)| image.height()).sum();
+    let mut sheet = image::RgbaImage::new(w, h);
+    let mut frames = Vec::new();
+    let mut y = 0;
+    for (index, (id, path, image)) in images.into_iter().enumerate() {
+        image::imageops::replace(&mut sheet, &image, 0, i64::from(y));
+        frames.push(AtlasFrame {
+            file: path.to_string_lossy().into_owned(),
+            index: index as u32,
+            id: u32::from(id),
+            source_offset: 0,
+            x: 0,
+            y,
+            w: image.width(),
+            h: image.height(),
+            logical_size: None,
+            anchor: None,
+        });
+        y += image.height();
+    }
+    Ok(Some(AtlasSource::from_rgba(
+        "mac_outcome_pictures",
+        sheet,
+        frames,
+    )))
+}
+
+pub const MAC_OUTCOME_PICTS: [u16; 3] = [128, 403, 406];
+
 /// `pltt 0` entries `0x8a..=0x9a`, the grey ramp.
 const MAC_GREY_RAMP: [u8; 17] = [
     243, 227, 215, 199, 187, 171, 159, 143, 131, 115, 103, 87, 75, 59, 47, 31, 19,

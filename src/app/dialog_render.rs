@@ -925,6 +925,61 @@ impl ViewerState {
         }
     }
 
+    /// Mac CODE 2 `0x1412`: the `0x40a` frame, each line centred in Chicago
+    /// 12, then the PICT. Without the PICT the native routine falls back to
+    /// the CODE 2 `0x12fe` text box; CityGame keeps the frame and leaves the
+    /// picture area empty.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn push_mac_picture_dialog(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+        pict: u16,
+        picture: (f32, f32),
+        lines: &[&str],
+    ) {
+        let (w, _) = mac_picture_dialog_base_size(lines, picture);
+        let u = rect.w / w;
+        push_ui_rect(solids, rect, [0.80, 0.80, 0.80, 1.0], depth);
+        push_ui_bevel(solids, rect, 2.0 * u, false, depth + 0.1);
+        let scale = 1.75 * u;
+        for index in 0..lines.len() {
+            let origin = mac_picture_dialog_line_origin(rect, lines, picture, index);
+            ui::push_pixel_text_preserving_case(
+                solids,
+                lines[index],
+                origin.x,
+                origin.y - 5.0 * scale,
+                scale,
+                [0.0, 0.0, 0.0, 1.0],
+                depth + 0.3,
+            );
+        }
+        let Some((atlas, [src_x, src_y, src_w, src_h])) = renderer.and_then(|renderer| {
+            let atlas = renderer.mac_outcome_picture_atlas()?;
+            Some((atlas, renderer.sprite_frame_rect(atlas, u32::from(pict))?))
+        }) else {
+            return;
+        };
+        let target = mac_picture_dialog_picture_rect(rect, lines, picture);
+        images.push(UiImage {
+            atlas,
+            src_x,
+            src_y,
+            src_w,
+            src_h,
+            x: target.x,
+            y: target.y,
+            w: target.w,
+            h: target.h,
+            depth: depth + 0.4,
+            tint: [1.0, 1.0, 1.0, 1.0],
+        });
+    }
+
     /// Mac CODE 2 `0xf10`: the `0x40a` frame, Yes (default, `0x422` flag
     /// `0xff`) and No buttons, then each line centred in Chicago 12.
     pub(super) fn push_mac_yes_no_dialog(

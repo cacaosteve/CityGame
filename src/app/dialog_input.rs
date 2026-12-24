@@ -89,6 +89,9 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if let Some(dialog) = state.city_info_dialog {
+        if state.dismiss_mac_picture_dialog() {
+            return true;
+        }
         let screen = state.info_panel_input_point(screen, window_size);
         if matches!(dialog, CityInfoDialog::Newspaper(edition) if !edition.is_mac())
             && state.engine_fidelity.uses_win95()

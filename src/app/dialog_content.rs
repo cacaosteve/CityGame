@@ -211,6 +211,10 @@ pub(super) enum CityInfoDialog {
     FiscalCrisis,
     /// Mac saved-scenario deadline failure alert.
     MacScenarioFailure,
+    /// Mac scenario victory (CODE 14 `0x2050` case 1).
+    MacScenarioWon,
+    /// Mac cash below -100,000 (CODE 14 `0x2050` case 2).
+    MacBankruptcy,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -290,6 +294,8 @@ impl CityInfoDialog {
                 | Self::StadiumTeam { .. }
                 | Self::Help
                 | Self::MacScenarioFailure
+                | Self::MacScenarioWon
+                | Self::MacBankruptcy
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -308,6 +314,8 @@ impl CityInfoDialog {
             Self::Budget => "Budget",
             Self::FiscalCrisis => "Fiscal Crisis",
             Self::MacScenarioFailure => "Scenario Failed",
+            Self::MacScenarioWon => "Scenario Won",
+            Self::MacBankruptcy => "Bankrupt",
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -332,7 +340,7 @@ impl CityInfoDialog {
             Self::Industry => Some(UiAction::OpenCityIndustry),
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
-            Self::MacScenarioFailure => None,
+            Self::MacScenarioFailure | Self::MacScenarioWon | Self::MacBankruptcy => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -344,6 +352,47 @@ impl CityInfoDialog {
             Self::MacNeighborLink(_) => None,
             Self::HighwayWaterBridge { .. } | Self::StadiumTeam { .. } => None,
         }
+    }
+}
+
+/// CODE 14 `0x2050` ("GameOver") calls CODE 2 `0x1412` ("PictureDialog")
+/// with a PICT id and an A5 line template: case 0 PICT 403 with `ffffba46`,
+/// case 1 PICT 128 with `ffffba32`, case 2 PICT 406 with `ffffba5a`.
+/// Native PICT frames are (w, h).
+pub(super) fn mac_picture_dialog(
+    dialog: CityInfoDialog,
+) -> Option<(u16, (f32, f32), &'static [&'static str])> {
+    match dialog {
+        CityInfoDialog::MacScenarioFailure => Some((
+            403,
+            (155.0, 100.0),
+            &[
+                "You have failed to complete scenario objectives",
+                "within the alloted span of time. It is with regret",
+                "that your citizens vote you out of office in favor",
+                "of fresh management.",
+            ],
+        )),
+        CityInfoDialog::MacScenarioWon => Some((
+            128,
+            (106.0, 54.0),
+            &[
+                "JOY! RAPTURE! DIVINITY! You have completed all necessary",
+                "objectives for this scenario. You are awarded the key to",
+                "the city and are asked to continue in your role as",
+                "community leader.",
+            ],
+        )),
+        CityInfoDialog::MacBankruptcy => Some((
+            406,
+            (155.0, 100.0),
+            &[
+                "Due to your bungling management, your city has",
+                "dropped into irretrievable debt. A delegation",
+                "of citizens gently escort you from your office.",
+            ],
+        )),
+        _ => None,
     }
 }
 

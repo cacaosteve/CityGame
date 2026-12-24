@@ -402,6 +402,8 @@ impl ViewerState {
                 return 1;
             }
         }
+        // PE @ `0x45ea12`: `AfxMessageBox(0xf5, MB_OK)` before returning 0.
+        self.pending_win95_message = Some("There isn't much to burn here.".to_owned());
         0
     }
 

@@ -17469,3 +17469,28 @@ fn disaster_entry_without_units_deploys_the_national_guard() {
     assert_eq!(lines[2], "National Guard has been");
     assert!(CityInfoDialog::NationalGuard.holds_mac_simulation());
 }
+
+#[test]
+fn win95_fire_with_nothing_flammable_reports_nothing_to_burn() {
+    let city = City::new_blank("/tmp/sc2000-noburn.sc2", "NoBurn").expect("blank city");
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    crate::app::tests::garrison_for_disasters(&mut state.city);
+    state.hover_tile = Some((40, 40));
+    assert_eq!(state.seed_pe_fire(), 0);
+    assert_eq!(
+        state.pending_win95_message.as_deref(),
+        Some("There isn't much to burn here.")
+    );
+
+    let mut city = City::new_blank("/tmp/sc2000-burn.sc2", "Burn").expect("blank city");
+    for y in 0..CITY_HEIGHT {
+        for x in 0..CITY_WIDTH {
+            city.set_building(x, y, 0x70);
+        }
+    }
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    assert_eq!(state.seed_pe_fire(), 1);
+    assert_eq!(state.pending_win95_message, None);
+}

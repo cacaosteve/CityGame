@@ -24,6 +24,7 @@ impl ViewerState {
     pub(super) fn open_mac_budget_context_help(&mut self, selector: u16) -> bool {
         if super::budget_window::mac_budget_help_topic(selector).is_none()
             && super::ordinances::mac_ordinance_help_topic(selector).is_none()
+            && super::graph_window::mac_graph_help_topic(selector).is_none()
         {
             return false;
         }

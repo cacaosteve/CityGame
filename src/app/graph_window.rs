@@ -281,6 +281,88 @@ pub(super) const MAC_GRAPH_LABELS: [&str; WIN95_GRAPH_SERIES] = [
     "Fed Rate",
 ];
 pub(super) const MAC_GRAPH_SCALE_LABELS: [&str; 3] = ["1yr", "10yr", "100yr"];
+/// Mac `TEXT` resources 1600..=1618, opened by the Graphs window's Shift-click help.
+pub(super) fn mac_graph_help_topic(selector: u16) -> Option<(&'static str, &'static str)> {
+    Some(match selector {
+        0x640 => (
+            MAC_GRAPH_SCALE_LABELS[0],
+            "This button displays the graph data for a one-year period.  The time chart shows the months displayed.  The current month is farthest to the right.",
+        ),
+        0x641 => (
+            MAC_GRAPH_SCALE_LABELS[1],
+            "This button displays the graph data for a ten-year period.  The time chart shows the years displayed.  The current year is farthest to the right.",
+        ),
+        0x642 => (
+            MAC_GRAPH_SCALE_LABELS[2],
+            "This button displays the graph data for a hundred-year period.  The time chart shows the decades displayed.  The current decade is farthest to the right.",
+        ),
+        0x643 => (
+            MAC_GRAPH_LABELS[0],
+            "City Size is your city's total population.  It is the sum of commercial laborers, industrial laborers, and their families.  \"Residents,\" \"Commerce,\" and \"Industry\" are all scaled according to \"City Size.\"",
+        ),
+        0x644 => (
+            MAC_GRAPH_LABELS[1],
+            "Residents are the children, parents and home-spouses of the work force.  It is scaled against the \"City Size.\"",
+        ),
+        0x645 => (
+            MAC_GRAPH_LABELS[2],
+            "Commerce indicates the number of laborers working for local services.  Their jobs produce for the local market only.  It is scaled against the \"City Size.\"",
+        ),
+        0x646 => (
+            MAC_GRAPH_LABELS[3],
+            "Industry are the laborers working for local industry.  Their jobs produce for the external markets.  It is scaled against the \"City Size.\"",
+        ),
+        0x647 => (
+            MAC_GRAPH_LABELS[4],
+            "Traffic measures the average cars per minute of all city roads, highways and bridges.",
+        ),
+        0x648 => (
+            MAC_GRAPH_LABELS[5],
+            "Pollution indicates the amount of air pollution.  It is measured in PPM (parts per million).",
+        ),
+        0x649 => (
+            MAC_GRAPH_LABELS[6],
+            "Value is an average of your city block value.  It is measured in thousands of dollars per lot.",
+        ),
+        0x64a => (
+            MAC_GRAPH_LABELS[7],
+            "Crime is an average measure of criminal activity.  It is measured in annual incidents per thousand citizens.",
+        ),
+        0x64b => (
+            MAC_GRAPH_LABELS[8],
+            "Power% indicates your power surplus.  It is measured as an INVERSE percent of usage.  The percentage indicates how much power is left.",
+        ),
+        0x64c => (
+            MAC_GRAPH_LABELS[9],
+            "Water% indicates your water surplus.  It is measured as an INVERSE percent of usage.  The percentage indicates how much pumped water goes unused.",
+        ),
+        0x64d => (
+            MAC_GRAPH_LABELS[10],
+            "Health is an average measure of your citizens' health.  It is measured in Life Expectancy (LE), which is the number of years a laborer is expected to live.",
+        ),
+        0x64e => (
+            MAC_GRAPH_LABELS[11],
+            "Education is a measure of your citizens' educational level.  It is measured using an Educational Quotient (EQ).  The average national citizen has an EQ of 100.",
+        ),
+        0x64f => (
+            MAC_GRAPH_LABELS[12],
+            "The unemp. graph shows the percentage of people in your city who want to find work but cannot.",
+        ),
+        0x650 => (
+            MAC_GRAPH_LABELS[13],
+            "GNP is the Gross National Product of the SimNation your city is in.  It is a general measure of external demand for your industrial production.",
+        ),
+        0x651 => (
+            MAC_GRAPH_LABELS[14],
+            "\"Nat'l Pop\" is your national population.  It has little relevance to your city except for how it influences GNP, the Fed Rate and the current industrial demands, as indicated in the Industry window.",
+        ),
+        0x652 => (
+            MAC_GRAPH_LABELS[15],
+            "The \"Fed Rate\" is the percentage paid for bonds by the national government.  The rate your city pays for bonds is closely related to this number.  Fed Rate is influenced by both GNP and Nat'l Pop. You cannot control this, but by watching GNP and Nat'l Pop., you might predict it.",
+        ),
+        _ => return None,
+    })
+}
 /// `[A5-0x4e88]`, the static DrawChar mnemonics.
 pub(super) const MAC_GRAPH_MNEMONICS: &[u8; WIN95_GRAPH_SERIES] = b"SRCITPVXpwheugn%";
 /// `[A5-0x4e78 + 6i]` RGBColors.

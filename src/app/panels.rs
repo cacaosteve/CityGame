@@ -1987,6 +1987,10 @@ impl ViewerState {
                     mac_ordinance_help_topic(selector)
                         .map(|(title, body)| ("Ordinance topic", title, body))
                 })
+                .or_else(|| {
+                    graph_window::mac_graph_help_topic(selector)
+                        .map(|(title, body)| ("Graph topic", title, body))
+                })
         });
         let panel = if context_topic.is_some() {
             FloatRect {

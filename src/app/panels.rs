@@ -20,7 +20,8 @@ fn draw_mac_notice(
     let natural_w = match text {
         super::mac_loop_scheduler::MacNoticeText::FiscalCrisis => 226.0,
         super::mac_loop_scheduler::MacNoticeText::EngineersReport(_)
-        | super::mac_loop_scheduler::MacNoticeText::Military(_) => {
+        | super::mac_loop_scheduler::MacNoticeText::Military(_)
+        | super::mac_loop_scheduler::MacNoticeText::EdgeOfMap => {
             lines
                 .iter()
                 .map(|line| line_width(line))
@@ -321,7 +322,8 @@ impl ViewerState {
             }
             CityInfoDialog::ScenarioFailed
             | CityInfoDialog::ScenarioWon
-            | CityInfoDialog::Bankruptcy => unreachable!("picture dialog drawn above"),
+            | CityInfoDialog::Bankruptcy
+            | CityInfoDialog::NimbyProtest => unreachable!("picture dialog drawn above"),
             CityInfoDialog::Ordinances => self.push_ordinances_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Newspaper(edition) => {
                 unreachable!("newspaper edition {edition:?} drawn above")

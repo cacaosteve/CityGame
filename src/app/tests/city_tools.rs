@@ -7910,6 +7910,8 @@ fn mac_water_treatment_checks_residential_window_before_placement() {
     assert!(!state.apply_tool_at_tile(20, 20));
     assert_eq!(state.city.city_funds(), 500);
     assert_eq!(state.city.building_at(20, 20), 0);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::NimbyProtest));
+    assert!(state.dismiss_mac_picture_dialog());
     state.city.set_zone(12, 20, 0);
     state.city.set_zone(11, 20, ZONE_RESIDENTIAL_LIGHT);
     assert!(state.apply_tool_at_tile(20, 20));
@@ -8301,7 +8303,8 @@ fn citytool_museum_writes_microsim_xtxt_like_place_tile_size() {
 #[test]
 fn citytool_nimby_gate_refuses_prison_when_residential_count_beats_lfsr() {
     // PE CityTool @ `0x440624`/`0x4406e7`: prison `0xD8` counts XZON type 1/2 in
-    // origin±8+size window; `0x401cad(0xc8) < count` refuses (dialog skipped).
+    // origin±8+size window; `0x401cad(0xc8) < count` refuses with the picture
+    // dialog `0x42b7d0(0x193, 0x6a)`.
     let mut city = City::new_blank("/tmp/sc2000-ct-nimby.sc2", "CtNimby").expect("blank");
     city.set_city_funds(50_000);
     // Fill a dense residential neighborhood so count > 0xc8 → any LFSR roll refuses.
@@ -8311,9 +8314,57 @@ fn citytool_nimby_gate_refuses_prison_when_residential_count_beats_lfsr() {
         }
     }
     let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
     state.tool = EditTool::Prison;
     assert_eq!(state.place_building_at(16, 16, 216), 0);
     assert_eq!(state.city.building_at(16, 16), 0);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::NimbyProtest));
+    assert!(state.win95_game_over_dialog_open());
+    let (bitmap, size, text) =
+        crate::app::dialog_content::win95_game_over_dialog(CityInfoDialog::NimbyProtest).unwrap();
+    assert_eq!((bitmap, size), (403, (155.0, 100.0)));
+    assert_eq!(
+        text,
+        "Your citizens urge you to\r\n reconsider the placement\r\nof this facility"
+    );
+    // The dialog owns the press: dragging on does not retry the tool.
+    assert!(!state.apply_tool_at_tile_with_shift(40, 40, false));
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, None);
+    assert!(!state.game_over_leaves_city);
+}
+
+#[test]
+fn mac_citytool_nimby_refusal_opens_the_code5_picture_dialog() {
+    // CODE 5 `0xef8`: Random(200) below the residential count stops sound
+    // 0x1fc, plays 0x200 and calls PictureDialog(403, ffff9d5e).
+    let mut city = City::new_blank("/tmp/sc2000-mac-nimby.sc2", "MacNimby").expect("blank");
+    city.set_city_funds(50_000);
+    for x in 10..30usize {
+        for y in 10..30usize {
+            city.set_zone(x, y, ZONE_RESIDENTIAL_LIGHT);
+        }
+    }
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::Prison;
+    assert_eq!(state.place_building_at(16, 16, 216), 0);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::NimbyProtest));
+    assert!(CityInfoDialog::NimbyProtest.holds_mac_simulation());
+    let (pict, _, lines) =
+        crate::app::dialog_content::mac_picture_dialog(CityInfoDialog::NimbyProtest).unwrap();
+    assert_eq!(pict, 403);
+    assert_eq!(
+        lines,
+        [
+            "Your citizens urge you to",
+            " reconsider the placement",
+            "of this facility.",
+        ]
+    );
+    assert!(state.dismiss_mac_picture_dialog());
+    assert_eq!(state.city_info_dialog, None);
+    assert!(!state.game_over_leaves_city);
 }
 
 #[test]
@@ -13215,6 +13266,8 @@ fn mac_coal_plant_uses_clicked_center_for_residential_refusal() {
 
     assert!(!state.apply_tool_at_tile(20, 20));
     assert_eq!(state.city.city_funds(), 4_000);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::NimbyProtest));
+    assert!(state.dismiss_mac_picture_dialog());
     state.city.set_zone(12, 20, 0);
     state.city.set_zone(11, 20, ZONE_RESIDENTIAL_DENSE);
     assert!(state.apply_tool_at_tile(20, 20));
@@ -18412,4 +18465,38 @@ fn win95_advice_bond_rating_and_projection_branches() {
     city.set_misc_u32_at(tax_current, 10);
     city.set_misc_u32_at(tax_funding, 1);
     assert_eq!(advice(&city), 0);
+}
+
+#[test]
+fn edge_building_placement_shows_the_native_refusal() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    // PE CityTool `0x4405f4`: RT_STRING `0x69` after the funds check.
+    let mut city = City::new_blank("/tmp/sc2000-edge-win95.sc2", "Edge").expect("blank");
+    city.set_city_funds(50_000);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.tool = EditTool::Police;
+    assert!(!state.apply_tool_at_tile(0, 20));
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Sorry, you may not\nplace this item on\nthe edge of the map.")
+    );
+    state.city.set_city_funds(0);
+    assert!(!state.apply_tool_at_tile(0, 20));
+    assert_eq!(state.pending_win95_message, None, "funds are checked first");
+
+    // Mac CODE 5 `0xe40`: the `0x12fe` text box, including clicks whose
+    // shifted origin would leave the map.
+    for click in [(0, 20), (1, 20), (127, 20)] {
+        let mut city = City::new_blank("/tmp/sc2000-edge-mac.sc2", "Edge").expect("blank");
+        city.set_city_funds(50_000);
+        let mut state = test_state(city);
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.tool = EditTool::Police;
+        assert!(!state.apply_tool_at_tile(click.0, click.1));
+        let notice = state.mac_loop_scheduler.notice.expect("edge notice");
+        assert_eq!(notice.text, MacNoticeText::EdgeOfMap, "click {click:?}");
+        assert_eq!(notice.text.lines()[2], "the edge of the map.");
+        assert_eq!(state.city.city_funds(), 50_000);
+    }
 }

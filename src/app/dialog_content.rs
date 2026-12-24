@@ -215,6 +215,9 @@ pub(super) enum CityInfoDialog {
     ScenarioWon,
     /// Mac cash below -100,000 (CODE 14 `0x2050` case 2).
     Bankruptcy,
+    /// NIMBY refusal of a placed facility: Mac CODE 5 `0xf22` and PE
+    /// `0x440710` both open the picture dialog with picture 403.
+    NimbyProtest,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -296,6 +299,7 @@ impl CityInfoDialog {
                 | Self::ScenarioFailed
                 | Self::ScenarioWon
                 | Self::Bankruptcy
+                | Self::NimbyProtest
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -321,6 +325,7 @@ impl CityInfoDialog {
             Self::ScenarioFailed => "Scenario Failed",
             Self::ScenarioWon => "Scenario Won",
             Self::Bankruptcy => "Bankrupt",
+            Self::NimbyProtest => "SimCity 2000",
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -346,6 +351,7 @@ impl CityInfoDialog {
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
             Self::ScenarioFailed | Self::ScenarioWon | Self::Bankruptcy => None,
+            Self::NimbyProtest => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -397,6 +403,16 @@ pub(super) fn mac_picture_dialog(
                 "of citizens gently escort you from your office.",
             ],
         )),
+        // CODE 5 `0xf1a`: template `ffff9d5e`.
+        CityInfoDialog::NimbyProtest => Some((
+            403,
+            (155.0, 100.0),
+            &[
+                "Your citizens urge you to",
+                " reconsider the placement",
+                "of this facility.",
+            ],
+        )),
         _ => None,
     }
 }
@@ -427,6 +443,12 @@ pub(super) fn win95_game_over_dialog(
             406,
             (155.0, 100.0),
             "Due to your bungling management, your city has\r\ndropped into irretrievable debt. A delegation\r\nof citizens gently escort you from your office\n",
+        )),
+        // `0x42b7d0(0x193, 0x6a)` loads RT_STRING `0x6a`.
+        CityInfoDialog::NimbyProtest => Some((
+            403,
+            (155.0, 100.0),
+            "Your citizens urge you to\r\n reconsider the placement\r\nof this facility",
         )),
         _ => None,
     }

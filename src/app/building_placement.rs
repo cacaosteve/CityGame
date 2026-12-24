@@ -5,13 +5,13 @@
 //! and simulation growth scheduling remain in their existing modules.
 
 use super::{
-    CityInfoDialog, MARINA_BUILDING_ID, SMALL_PARK_BUILDING_ID, SUBWAY_STATION_BUILDING_ID,
-    ToolPlacement, ToolPreview, UndergroundKind, ViewerState, ZONE_RESIDENTIAL_DENSE,
-    ZONE_RESIDENTIAL_LIGHT, building_has_internal_pipes, building_network_access_kinds,
-    building_requires_flat_land, building_requires_mixed_shoreline, building_requires_saltwater,
-    clear_xbit_powerable, is_power_plant_building, is_saltwater_tile, neighbor_tiles,
-    pe_fun_00464550, pe_fun_00467860, pe_place_tile_441f00, stamp_power_plant_xbit_powerable,
-    stamp_xbit_powerable, xbld_tile_size,
+    CityInfoDialog, MARINA_BUILDING_ID, PlacementSound, SMALL_PARK_BUILDING_ID,
+    SUBWAY_STATION_BUILDING_ID, ToolPlacement, ToolPreview, UndergroundKind, ViewerState,
+    ZONE_RESIDENTIAL_DENSE, ZONE_RESIDENTIAL_LIGHT, building_has_internal_pipes,
+    building_network_access_kinds, building_requires_flat_land, building_requires_mixed_shoreline,
+    building_requires_saltwater, clear_xbit_powerable, is_power_plant_building, is_saltwater_tile,
+    neighbor_tiles, pe_fun_00464550, pe_fun_00467860, pe_place_tile_441f00,
+    stamp_power_plant_xbit_powerable, stamp_xbit_powerable, xbld_tile_size,
 };
 use crate::city::{
     CITY_HEIGHT, CITY_WIDTH, City, TileBits, XBIT_CHOOSE_AND_PLACE, ZONE_CORNER_ALL,
@@ -66,6 +66,9 @@ fn mac_generic_building_tool(building: u8) -> Option<EditTool> {
         _ => None,
     }
 }
+
+pub(super) const WIN95_EDGE_OF_MAP_MESSAGE: &str =
+    "Sorry, you may not\nplace this item on\nthe edge of the map.";
 
 fn surrounding_tiles(x: usize, y: usize) -> impl Iterator<Item = (usize, usize)> {
     let min_x = x.saturating_sub(1);
@@ -865,14 +868,40 @@ impl ViewerState {
         }
     }
 
+    /// Both engines check funds before the edge refusal: PE `AfxMessageBox`
+    /// of RT_STRING `0x69`, Mac CODE 2 `0x12fe` with template `ffff9d52`.
+    pub(super) fn refuse_edge_placement(&mut self, tool: EditTool) {
+        if !self.can_afford_tool_build_cost(tool, 1) {
+            return;
+        }
+        if self.engine_fidelity.uses_win95() {
+            self.pending_win95_message = Some(WIN95_EDGE_OF_MAP_MESSAGE.to_owned());
+        } else {
+            self.open_mac_text_notice(super::mac_loop_scheduler::MacNoticeText::EdgeOfMap);
+        }
+    }
+
+    /// Mac CODE 5 `0xefe` / PE `0x4406e9`: stop sound `0x1fc`, play `0x200`,
+    /// then the picture dialog (PICT/bitmap 403).
+    fn open_nimby_protest(&mut self) {
+        self.queue_disaster_extra_sounds(PlacementSound::Riot, 1);
+        self.open_city_info_dialog(CityInfoDialog::NimbyProtest);
+    }
+
     pub(super) fn place_building_at(&mut self, x: usize, y: usize, building: u8) -> usize {
         if !self.engine_fidelity.uses_win95()
             && let Some(tool) = mac_generic_building_tool(building)
         {
             return self.place_mac_generic_building(x, y, building, tool);
         }
-        let placement = self.building_placement_at(x, y, building);
         let size = usize::from(xbld_tile_size(building));
+        // PE CityTool `0x440519` checks funds, then `0x4405a8` / `0x4405f4`
+        // refuse edge footprints with RT_STRING `0x69`.
+        if size > 1 && !building_origin_within_edges(x, y, size) {
+            self.refuse_edge_placement(self.tool);
+            return 0;
+        }
+        let placement = self.building_placement_at(x, y, building);
         if placement.invalid_tiles.is_empty() && placement.valid_tiles.len() == size * size {
             if !self.can_afford_tool_build_cost(self.tool, 1) {
                 return 0;
@@ -885,6 +914,7 @@ impl ViewerState {
                 let residential =
                     pe_citytool_nimby_residential_count_440648(&self.city, click_x, click_y, size);
                 if pe_citytool_nimby_gate_refuses_4406e7(&mut self.pe_process_lfsr, residential) {
+                    self.open_nimby_protest();
                     return 0;
                 }
             }
@@ -957,6 +987,12 @@ impl ViewerState {
             return 0;
         }
         let size = usize::from(xbld_tile_size(building));
+        // CODE 5 `0xde2`: after the funds check, size 2+ edge footprints
+        // open the `0x12fe` text box.
+        if size > 1 && !building_origin_within_edges(x, y, size) {
+            self.refuse_edge_placement(tool);
+            return 0;
+        }
         let click_offset = usize::from(size > 2);
         let (click_x, click_y) = (x + click_offset, y + click_offset);
         if matches!(building, 0xc9..=0xcb | 0xcf | 0xd8 | 0xf4)
@@ -967,6 +1003,7 @@ impl ViewerState {
             let residential =
                 pe_citytool_nimby_residential_count_440648(&self.city, click_x, click_y, size);
             if self.mac_app_lfsr.bounded(200) < residential {
+                self.open_nimby_protest();
                 return 0;
             }
         }

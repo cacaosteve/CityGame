@@ -119,6 +119,8 @@ pub(super) enum MacNoticeText {
     /// `ffffb9ce` (army), `b9d6` (air force), `b9de` (navy), `b9e6`
     /// (silos) and `b9ee` (no site), keyed by the saved base type.
     Military(u32),
+    /// CODE 5 `0xe0e` / `0xe40`: template `ffff9d52`.
+    EdgeOfMap,
 }
 
 impl MacNoticeText {
@@ -147,6 +149,11 @@ impl MacNoticeText {
                     "patriotic acquiesence.  SALUTE!!",
                 ],
             },
+            Self::EdgeOfMap => vec![
+                "Sorry, you may not",
+                "place this item on",
+                "the edge of the map.",
+            ],
         }
     }
 }
@@ -458,7 +465,9 @@ impl ViewerState {
         if self.mac_loop_scheduler.notice.is_some_and(|notice| {
             matches!(
                 notice.text,
-                MacNoticeText::EngineersReport(_) | MacNoticeText::Military(_)
+                MacNoticeText::EngineersReport(_)
+                    | MacNoticeText::Military(_)
+                    | MacNoticeText::EdgeOfMap
             ) && !notice.holds_dispatch(now)
         }) {
             self.mac_loop_scheduler.notice = None;

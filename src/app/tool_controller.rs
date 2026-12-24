@@ -1146,6 +1146,10 @@ impl ViewerState {
         {
             return false;
         }
+        // The modal picture dialog takes the held press, ending the stroke.
+        if self.city_info_dialog == Some(CityInfoDialog::NimbyProtest) {
+            return false;
+        }
         match (self.mode, self.tool) {
             (AppMode::EditNewMap, EditTool::Bulldoze) => {
                 self.city.set_terrain(x, y, 0);
@@ -1355,6 +1359,7 @@ impl ViewerState {
                 if let Some(building) = placeable_building_for_tool(tool) {
                     let Some((origin_x, origin_y)) = self.player_building_origin(x, y, building)
                     else {
+                        self.refuse_edge_placement(tool);
                         return false;
                     };
                     let placed = self.place_building_at(origin_x, origin_y, building) > 0;

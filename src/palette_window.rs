@@ -167,14 +167,17 @@ pub fn palette_mouse_action(
     open_menu: Option<ui::ToolMenu>,
     x: f32,
     y: f32,
+    mac_labels: bool,
 ) -> Option<UiAction> {
     let screen = Vec2::new(x, y) * input_pixel_scale(palette, renderer.size());
-    ui::palette_hit_test(
+    ui::palette_hit_test_padded(
         screen,
         logical_size,
         pixel_scale(palette, renderer.size()),
         mode,
         open_menu,
+        0.0,
+        mac_labels,
     )
 }
 
@@ -245,6 +248,7 @@ pub fn render_palette(
     disabled: &[UiAction],
     checked: &[UiAction],
     edit_map_sliders: Option<ui::EditMapSliderValues>,
+    mac_labels: bool,
 ) -> anyhow::Result<bool> {
     sync_renderer_to_window(renderer, palette);
     let ps = pixel_scale(palette, renderer.size());
@@ -259,6 +263,7 @@ pub fn render_palette(
         disabled,
         checked,
         edit_map_sliders,
+        mac_labels,
     );
     renderer.render(&[], &layer.solids, &layer.images)
 }

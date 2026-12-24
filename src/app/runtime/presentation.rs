@@ -69,6 +69,7 @@ pub(super) fn present_frame(
             &disabled_palette_actions,
             &checked_palette_actions,
             edit_map_sliders,
+            !state.engine_fidelity.uses_win95(),
         );
         docked.offset_by(tools_origin);
         ui_solids.extend(docked.solids);
@@ -246,6 +247,7 @@ pub(super) fn present_frame(
             &disabled_palette_actions,
             &checked_palette_actions,
             edit_map_sliders,
+            !state.engine_fidelity.uses_win95(),
         ) {
             log::error!("palette render failed: {error:#}");
         }

@@ -1435,6 +1435,7 @@ fn handle_mouse_event(
                     state.open_tool_menu,
                     x,
                     y,
+                    !state.engine_fidelity.uses_win95(),
                 ) {
                     if state.ui_action_enabled(action) {
                         service_mac_palette_music(state, city_music, asset_profile);
@@ -1600,6 +1601,7 @@ fn handle_mouse_event(
                     state.mode,
                     state.open_tool_menu,
                     hit_pad,
+                    !state.engine_fidelity.uses_win95(),
                 ) {
                     if state.ui_action_enabled(action) {
                         service_mac_palette_music(state, city_music, asset_profile);
@@ -2140,6 +2142,7 @@ fn handle_touch_event(
                                         state.mode,
                                         state.open_tool_menu,
                                         platform_ui::touch_hit_pad(ps),
+                                        !state.engine_fidelity.uses_win95(),
                                     ) {
                                         if state.ui_action_enabled(action) {
                                             service_mac_palette_music(

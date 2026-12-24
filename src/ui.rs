@@ -209,6 +209,19 @@ pub struct ToolMenuItem {
     pub tool: EditTool,
 }
 
+impl ToolMenuItem {
+    /// `label` is Win95 MENU 136. The Mac popup (CODE 11 `0xe2`, called from
+    /// CODE 5 `0x26ec`) draws row `group` of the 18 x 12 tool-name table
+    /// `ffffdca8`, which spells two of the items differently.
+    pub fn label_for(&self, mac: bool) -> &'static str {
+        match (mac, self.tool) {
+            (true, EditTool::MayorHouse) => "Mayors House",
+            (true, EditTool::Arcologies) => "Arcologies",
+            _ => self.label,
+        }
+    }
+}
+
 const RESIDENTIAL_MENU_ITEMS: &[ToolMenuItem] = &[
     ToolMenuItem {
         label: "Light Residential",

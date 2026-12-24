@@ -42,6 +42,7 @@ pub fn build_palette_ui(
     disabled: &[UiAction],
     checked: &[UiAction],
     edit_map_sliders: Option<EditMapSliderValues>,
+    mac_labels: bool,
 ) -> UiLayer {
     let m = UiMetrics::for_logical_height(logical_size.1.max(logical_size.0));
     let mut images = Vec::new();
@@ -116,6 +117,7 @@ pub fn build_palette_ui(
             active_tool,
             disabled,
             renderer.dark_appearance(),
+            mac_labels,
         );
     }
 
@@ -216,6 +218,7 @@ fn push_tool_menu_popup(
     active_tool: EditTool,
     disabled: &[UiAction],
     dark: bool,
+    mac_labels: bool,
 ) {
     let Some(button) = menu_button_rect(logical_size, pixel_scale, mode, menu) else {
         return;
@@ -228,7 +231,7 @@ fn push_tool_menu_popup(
     let item_h = 9.0 * scale;
     let text_w = items
         .iter()
-        .map(|item| menu_text_width(item.label, scale))
+        .map(|item| menu_text_width(item.label_for(mac_labels), scale))
         .fold(0.0, f32::max);
     let menu_w = text_w + padding_x * 2.0;
     let menu_h = items.len() as f32 * item_h;
@@ -271,7 +274,7 @@ fn push_tool_menu_popup(
         }
         push_pixel_text(
             solids,
-            item.label,
+            item.label_for(mac_labels),
             x + padding_x,
             item_y + padding_y,
             scale,
@@ -478,6 +481,7 @@ fn menu_item_rects(
     pixel_scale: f32,
     mode: AppMode,
     menu: ToolMenu,
+    mac_labels: bool,
 ) -> Vec<(ToolMenuItem, ScreenRect)> {
     let Some(button) = menu_button_rect(logical_size, pixel_scale, mode, menu) else {
         return Vec::new();
@@ -489,7 +493,7 @@ fn menu_item_rects(
     let item_h = 9.0 * scale;
     let text_w = items
         .iter()
-        .map(|item| menu_text_width(item.label, scale))
+        .map(|item| menu_text_width(item.label_for(mac_labels), scale))
         .fold(0.0, f32::max);
     let menu_w = text_w + padding_x * 2.0;
     let menu_h = items.len() as f32 * item_h;
@@ -869,7 +873,15 @@ pub fn palette_hit_test(
     mode: AppMode,
     open_menu: Option<ToolMenu>,
 ) -> Option<UiAction> {
-    palette_hit_test_padded(screen, logical_size, pixel_scale, mode, open_menu, 0.0)
+    palette_hit_test_padded(
+        screen,
+        logical_size,
+        pixel_scale,
+        mode,
+        open_menu,
+        0.0,
+        false,
+    )
 }
 
 /// Hit-test a palette drawn at `origin` inside the main window (docked / single-window).
@@ -881,6 +893,7 @@ pub fn palette_hit_test_at(
     mode: AppMode,
     open_menu: Option<ToolMenu>,
     hit_pad: f32,
+    mac_labels: bool,
 ) -> Option<UiAction> {
     palette_hit_test_padded(
         screen - origin,
@@ -889,6 +902,7 @@ pub fn palette_hit_test_at(
         mode,
         open_menu,
         hit_pad,
+        mac_labels,
     )
 }
 
@@ -899,10 +913,11 @@ pub fn palette_hit_test_padded(
     mode: AppMode,
     open_menu: Option<ToolMenu>,
     hit_pad: f32,
+    mac_labels: bool,
 ) -> Option<UiAction> {
     let pad = hit_pad.max(0.0);
     if let Some(menu) = open_menu {
-        for (item, rect) in menu_item_rects(logical_size, pixel_scale, mode, menu) {
+        for (item, rect) in menu_item_rects(logical_size, pixel_scale, mode, menu, mac_labels) {
             if point_in_rect(screen, inflate_rect(rect, pad)) {
                 return Some(UiAction::SelectTool(item.tool));
             }

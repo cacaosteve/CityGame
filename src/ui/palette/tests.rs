@@ -336,7 +336,7 @@ fn every_tool_menu_row_center_returns_its_declared_tool() {
         ToolMenu::Emergency,
         ToolMenu::Rewards,
     ] {
-        let rows = menu_item_rects(logical, 1.0, AppMode::CityView, menu);
+        let rows = menu_item_rects(logical, 1.0, AppMode::CityView, menu, false);
         assert_eq!(rows.len(), tool_menu_items(menu).len(), "{menu:?}");
         for (item, rect) in rows {
             assert_eq!(
@@ -366,7 +366,7 @@ fn palette_hover_label_names_buttons_and_open_menu_rows() {
         Some("Roads")
     );
 
-    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Road);
+    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Road, false);
     let highway = rows[1].1;
     assert_eq!(
         palette_hover_label(
@@ -445,7 +445,7 @@ fn clicking_industrial_button_opens_menu_and_rows_select_density() {
         Some(UiAction::OpenMenu(ToolMenu::Industrial))
     );
 
-    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Industrial);
+    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Industrial, false);
     assert_eq!(rows.len(), 2);
     let light = rows[0].1;
     let dense = rows[1].1;
@@ -674,6 +674,65 @@ fn chooser_menu_rows_match_selected_dialog_choices() {
         EditTool::MayorHouse,
         EditTool::ArcologyForest,
     ));
+}
+
+#[test]
+fn mac_tool_popups_use_the_ffffdca8_name_table_like_code11_e2() {
+    let labels = |menu, mac| {
+        tool_menu_items(menu)
+            .iter()
+            .map(|item| item.label_for(mac))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        labels(ToolMenu::Rewards, true),
+        vec![
+            "Mayors House",
+            "City Hall",
+            "Statue",
+            "Braun Llama Dome",
+            "Arcologies"
+        ]
+    );
+    assert_eq!(
+        labels(ToolMenu::Rewards, false),
+        vec![
+            "Mayor's House",
+            "City Hall",
+            "Statue",
+            "Braun Llama Dome",
+            "Arcologies..."
+        ]
+    );
+    for menu in [
+        ToolMenu::TerrainEdit,
+        ToolMenu::Terrain,
+        ToolMenu::Emergency,
+        ToolMenu::Water,
+        ToolMenu::Road,
+        ToolMenu::Rail,
+        ToolMenu::Transport,
+        ToolMenu::Residential,
+        ToolMenu::Commercial,
+        ToolMenu::Industrial,
+        ToolMenu::Education,
+        ToolMenu::Civic,
+        ToolMenu::Parks,
+    ] {
+        assert_eq!(labels(menu, true), labels(menu, false), "{menu:?}");
+    }
+
+    let logical = palette_logical_size(AppMode::CityView);
+    let mac_rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, true);
+    let pe_rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, false);
+    assert_eq!(mac_rows.len(), 5);
+    for ((mac_item, mac_rect), (pe_item, pe_rect)) in mac_rows.iter().zip(&pe_rows) {
+        assert_eq!(mac_item.tool, pe_item.tool);
+        assert_eq!(
+            (mac_rect.x, mac_rect.y, mac_rect.w, mac_rect.h),
+            (pe_rect.x, pe_rect.y, pe_rect.w, pe_rect.h)
+        );
+    }
 }
 
 #[test]

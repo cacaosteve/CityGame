@@ -528,18 +528,21 @@ pub fn run() -> Result<()> {
                         ),
                     )
                 });
-            cursors.set(state.cursor_kind_at(
+            let held_keys = super::cursors::HeldCursorKeys {
+                option: input.option_down,
+                shift: input.shift_down,
+                b: input.b_down,
+            };
+            let cursor = state.cursor_kind_at(
                 input.dragging,
                 pointer,
                 renderer.size(),
                 ps,
                 host_ui,
-                super::cursors::HeldCursorKeys {
-                    option: input.option_down,
-                    shift: input.shift_down,
-                    b: input.b_down,
-                },
-            ));
+                held_keys,
+            );
+            state.note_cursor_for_mac_status_title(cursor, held_keys);
+            cursors.set(cursor);
             sync_sign_text_input(
                 &video,
                 &window,

@@ -329,6 +329,22 @@ impl ViewerState {
     /// content region, which holds its scroll bars, Option (cursor `0xb`),
     /// then in the city Shift (`0x17`) and B (2), override the tool cursor;
     /// anywhere else Shift sets `0x1d` and no key cursor 0, the arrow.
+    /// Mac CODE 10 `0x428`: a change to a nonzero cursor id redraws the tool
+    /// title, which samples the held keys at that moment.
+    pub(super) fn note_cursor_for_mac_status_title(
+        &mut self,
+        cursor: GameCursor,
+        keys: HeldCursorKeys,
+    ) {
+        if self.engine_fidelity.uses_win95() || self.mac_status_title_cursor == Some(cursor) {
+            return;
+        }
+        self.mac_status_title_cursor = Some(cursor);
+        if cursor != GameCursor::Arrow {
+            self.mac_status_title_keys = keys;
+        }
+    }
+
     pub(super) fn cursor_kind_at(
         &self,
         panning: bool,

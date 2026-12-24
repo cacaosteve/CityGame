@@ -6212,6 +6212,60 @@ fn mac_status_panel_names_the_tool_from_the_ffffdca8_table_like_code11_3c1e() {
 }
 
 #[test]
+fn mac_status_title_samples_held_keys_on_cursor_changes_like_code10_428() {
+    use crate::app::cursors::{GameCursor, HeldCursorKeys};
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(15_000);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.mode = crate::city::AppMode::CityView;
+    state.tool = EditTool::Road;
+    let none = HeldCursorKeys::default();
+    let option = HeldCursorKeys {
+        option: true,
+        ..none
+    };
+    let shift = HeldCursorKeys {
+        shift: true,
+        ..none
+    };
+    let b = HeldCursorKeys { b: true, ..none };
+
+    state.note_cursor_for_mac_status_title(GameCursor::Road, none);
+    assert_eq!(state.status_panel_tool_title().0, "Road $10");
+    state.note_cursor_for_mac_status_title(GameCursor::Center, option);
+    assert_eq!(state.status_panel_tool_title().0, "Centering Tool");
+    // Option wins over Shift and B, Shift over B (`0x3bda..0x3c10`).
+    state.note_cursor_for_mac_status_title(
+        GameCursor::Query,
+        HeldCursorKeys {
+            option: true,
+            shift: true,
+            b: true,
+        },
+    );
+    assert_eq!(state.status_panel_tool_title().0, "Centering Tool");
+    state.note_cursor_for_mac_status_title(
+        GameCursor::Bulldoze,
+        HeldCursorKeys { b: true, ..shift },
+    );
+    assert_eq!(state.status_panel_tool_title().0, "Query Tool");
+    state.note_cursor_for_mac_status_title(GameCursor::Center, b);
+    assert_eq!(state.status_panel_tool_title().0, "Demolish/Clear $1");
+    // The same cursor id and the arrow (id 0) do not redraw the title.
+    state.note_cursor_for_mac_status_title(GameCursor::Center, none);
+    assert_eq!(state.status_panel_tool_title().0, "Demolish/Clear $1");
+    state.note_cursor_for_mac_status_title(GameCursor::Arrow, none);
+    assert_eq!(state.status_panel_tool_title().0, "Demolish/Clear $1");
+    state.note_cursor_for_mac_status_title(GameCursor::Road, none);
+    assert_eq!(state.status_panel_tool_title().0, "Road $10");
+
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.note_cursor_for_mac_status_title(GameCursor::Center, option);
+    assert_eq!(state.status_panel_tool_title().0, "Road  $10");
+}
+
+#[test]
 fn win95_bridge_choosers_use_dialog_153_cards_like_4263c0() {
     use crate::app::dialog_content::{PE_BRIDGE_TYPE_COSTS, PE_BRIDGE_TYPE_NAMES};
     use crate::app::dialog_layout::*;

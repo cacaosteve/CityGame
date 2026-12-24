@@ -15510,6 +15510,8 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         pe_palette_shows_center: false,
         picker_help: Default::default(),
         bridge_info: None,
+        mac_status_title_cursor: None,
+        mac_status_title_keys: Default::default(),
         map_shortcut_menu: None,
         pe_skip_next_view_click: false,
         pe_scrollbar_press: None,

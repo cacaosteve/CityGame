@@ -3,6 +3,7 @@ use super::super::dialog_content::wrap_dialog_text;
 use super::super::{AppMode, FloatRect, MenubarUi, ViewerState, point_in_float_rect, push_ui_rect};
 use crate::renderer::{Renderer, UiImage, UiSolid};
 use crate::ui;
+use crate::ui::EditTool;
 use glam::Vec2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -363,12 +364,21 @@ impl ViewerState {
 
     /// The selected-tool line and whether it shows an unaffordable cost.
     pub(in crate::app) fn status_panel_tool_title(&self) -> (String, bool) {
+        let mac = !self.engine_fidelity.uses_win95();
+        // CODE 11 `0x3bda..0x3c10`: Option, then Shift, then B pick the title.
+        let keys = self.mac_status_title_keys;
+        let tool = if mac && keys.option {
+            EditTool::Center
+        } else if mac && keys.shift {
+            EditTool::Query
+        } else if mac && keys.b {
+            EditTool::Bulldoze
+        } else {
+            self.tool
+        };
         if self.mode == crate::city::AppMode::CityView
-            && let Some(title) = super::super::tool_controller::tool_status_title(
-                self.tool,
-                self.city.city_funds(),
-                !self.engine_fidelity.uses_win95(),
-            )
+            && let Some(title) =
+                super::super::tool_controller::tool_status_title(tool, self.city.city_funds(), mac)
         {
             return title;
         }

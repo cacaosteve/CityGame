@@ -1007,6 +1007,8 @@ impl ViewerState {
             mac_system_font: None,
             picker_help: Default::default(),
             bridge_info: None,
+            mac_status_title_cursor: None,
+            mac_status_title_keys: Default::default(),
             mac_process_rng: MacToolboxRng::new(MacToolboxRng::QUICKDRAW_INIT_GRAF_SEED),
             mac_app_lfsr: crate::mac_random::MacAppLfsrRng::new(
                 crate::mac_random::MacAppLfsrRng::startup_seed(

@@ -33,13 +33,25 @@ pub(super) struct OrdinanceChoice {
     pub(super) bit: usize,
 }
 
+impl OrdinanceChoice {
+    /// Win95 labels come from the ordinance dialog template; the Mac STRS
+    /// pool (`0x3664..0x37ba`) matches except for the plural shelter label.
+    pub(super) fn label_for(self, mac: bool) -> &'static str {
+        if mac && self.bit == ORDINANCE_HOMELESS_SHELTER {
+            "Homeless Shelters"
+        } else {
+            self.label
+        }
+    }
+}
+
 pub(super) const ORDINANCE_CHOICES: [OrdinanceChoice; ORDINANCE_COUNT] = [
     OrdinanceChoice {
-        label: "Sales Tax",
+        label: "1% Sales Tax",
         bit: 0,
     },
     OrdinanceChoice {
-        label: "Income Tax",
+        label: "1% Income Tax",
         bit: 1,
     },
     OrdinanceChoice {
@@ -51,7 +63,7 @@ pub(super) const ORDINANCE_CHOICES: [OrdinanceChoice; ORDINANCE_COUNT] = [
         bit: 3,
     },
     OrdinanceChoice {
-        label: "Volunteer Fire Dept",
+        label: "Volunteer Fire Dept.",
         bit: 4,
     },
     OrdinanceChoice {
@@ -67,11 +79,11 @@ pub(super) const ORDINANCE_CHOICES: [OrdinanceChoice; ORDINANCE_COUNT] = [
         bit: 7,
     },
     OrdinanceChoice {
-        label: "Pro Reading Campaign",
+        label: "Pro-Reading Campaign",
         bit: 8,
     },
     OrdinanceChoice {
-        label: "Anti Drug Campaign",
+        label: "Anti-Drug Campaign",
         bit: 9,
     },
     OrdinanceChoice {
@@ -624,6 +636,33 @@ pub(super) fn apply_mac_budget_ordinance_tail(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordinance_labels_match_the_native_dialog_and_strs_pool() {
+        let labels = |mac| {
+            ORDINANCE_CHOICES
+                .iter()
+                .map(|choice| choice.label_for(mac))
+                .collect::<Vec<_>>()
+        };
+        let win95 = labels(false);
+        assert_eq!(
+            win95[..5],
+            [
+                "1% Sales Tax",
+                "1% Income Tax",
+                "Legalized Gambling",
+                "Parking Fines",
+                "Volunteer Fire Dept."
+            ]
+        );
+        assert_eq!(win95[8..10], ["Pro-Reading Campaign", "Anti-Drug Campaign"]);
+        assert_eq!(win95[18], "Homeless Shelter");
+        let mac = labels(true);
+        assert_eq!(mac[18], "Homeless Shelters");
+        assert_eq!(mac[..18], win95[..18]);
+        assert_eq!(mac[19], win95[19]);
+    }
 
     #[test]
     fn mac_budget_ordinance_tail_matches_native_gate_and_funds_boundaries() {

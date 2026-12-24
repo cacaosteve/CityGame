@@ -1362,7 +1362,7 @@ impl ViewerState {
             }
             ui::push_pixel_text(
                 solids,
-                ordinance.label,
+                ordinance.label_for(!self.engine_fidelity.uses_win95()),
                 row_rect.x + 34.0,
                 row_rect.y + 6.0,
                 2.0,

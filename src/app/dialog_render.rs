@@ -302,6 +302,29 @@ impl ViewerState {
         );
     }
 
+    /// Mac pickers draw the `SPRT` 130 sprite `500 + building` (`[d40e]`,
+    /// `[d432]`); otherwise, or without a Mac pack, the `1000 + building` one.
+    fn picker_sprite_frame(
+        &self,
+        renderer: &Renderer<'_>,
+        building: u8,
+        mac: bool,
+    ) -> Option<(usize, [u32; 4])> {
+        let mac_id = (mac && building != 0).then_some(500 + u32::from(building));
+        mac_id
+            .into_iter()
+            .chain(building_sprite_id(building))
+            .find_map(|sprite_id| {
+                let atlas = renderer.atlas_for_sprite(sprite_id)?;
+                let (resolved_atlas, resolved_id) =
+                    renderer.resolve_sprite_frame(atlas, sprite_id, self.animation_frame());
+                Some((
+                    resolved_atlas,
+                    renderer.sprite_frame_rect(resolved_atlas, resolved_id)?,
+                ))
+            })
+    }
+
     pub(super) fn push_power_plant_dialog(
         &self,
         renderer: &Renderer<'_>,
@@ -360,26 +383,39 @@ impl ViewerState {
             );
             push_ui_bevel(solids, card, 3.0, pressed, depth + 0.2);
 
-            if let Some(sprite_id) = building_sprite_id(choice.building)
-                && let Some(atlas) = renderer.atlas_for_sprite(sprite_id)
-                && let (resolved_atlas, resolved_id) =
-                    renderer.resolve_sprite_frame(atlas, sprite_id, self.animation_frame())
-                && let Some([src_x, src_y, src_w, src_h]) =
-                    renderer.sprite_frame_rect(resolved_atlas, resolved_id)
+            if let Some((resolved_atlas, [src_x, src_y, src_w, src_h])) =
+                self.picker_sprite_frame(renderer, choice.building, cards.mac)
             {
-                let scale = ((card.w - 28.0 * layout_scale) / src_w as f32)
-                    .min((card.h - 62.0 * layout_scale) / src_h as f32)
-                    .min(1.25 * layout_scale);
-                let w = src_w as f32 * scale;
-                let h = src_h as f32 * scale;
+                let (x, y, w, h) = if cards.mac {
+                    // `0x84c` draws sprite `[d40e]` at (60 - w/2, 28 - h/2)
+                    // in a 112x77 GWorld copied onto the card.
+                    mac_picker_sprite_rect(
+                        card,
+                        layout_scale * MAC_PICKER_PX,
+                        (60.0, 28.0),
+                        (src_w, src_h),
+                    )
+                } else {
+                    let scale = ((card.w - 28.0 * layout_scale) / src_w as f32)
+                        .min((card.h - 62.0 * layout_scale) / src_h as f32)
+                        .min(1.25 * layout_scale);
+                    let w = src_w as f32 * scale;
+                    let h = src_h as f32 * scale;
+                    (
+                        card.x + (card.w - w) * 0.5,
+                        card.y + 8.0 * layout_scale,
+                        w,
+                        h,
+                    )
+                };
                 images.push(UiImage {
                     atlas: resolved_atlas,
                     src_x,
                     src_y,
                     src_w,
                     src_h,
-                    x: card.x + (card.w - w) * 0.5,
-                    y: card.y + 8.0 * layout_scale,
+                    x,
+                    y,
                     w,
                     h,
                     depth: depth + 1.0 + index as f32 * 0.01,
@@ -398,33 +434,48 @@ impl ViewerState {
             } else {
                 [0.24, 0.24, 0.24, 1.0]
             };
-            ui::push_pixel_text(
-                solids,
-                &mw,
-                card.x + 22.0 * layout_scale,
-                card.y + card.h - 40.0 * layout_scale,
-                text_scale,
-                text_color,
-                depth + 0.4,
-            );
-            ui::push_pixel_text(
-                solids,
-                &cost,
-                card.x + card.w - ui::pixel_text_width(&cost, text_scale) - 18.0 * layout_scale,
-                card.y + card.h - 40.0 * layout_scale,
-                text_scale,
-                text_color,
-                depth + 0.4,
-            );
-            ui::push_pixel_text(
-                solids,
-                choice.label,
-                card.x + (card.w - ui::pixel_text_width(choice.label, text_scale)) * 0.5,
-                card.y + card.h - 18.0 * layout_scale,
-                text_scale,
-                text_color,
-                depth + 0.4,
-            );
+            if cards.mac {
+                // `0x84c`: MW centred 24 left of the card centre and cost 24
+                // right, both on baseline bottom-14; the name on bottom-4.
+                let u = layout_scale * MAC_PICKER_PX;
+                for (text, dx, rise) in [
+                    (mw.as_str(), -24.0, 14.0),
+                    (cost.as_str(), 24.0, 14.0),
+                    (choice.label, 0.0, 4.0),
+                ] {
+                    push_mac_picker_card_text(
+                        solids, card, u, text_scale, text, dx, rise, text_color, depth,
+                    );
+                }
+            } else {
+                ui::push_pixel_text(
+                    solids,
+                    &mw,
+                    card.x + 22.0 * layout_scale,
+                    card.y + card.h - 40.0 * layout_scale,
+                    text_scale,
+                    text_color,
+                    depth + 0.4,
+                );
+                ui::push_pixel_text(
+                    solids,
+                    &cost,
+                    card.x + card.w - ui::pixel_text_width(&cost, text_scale) - 18.0 * layout_scale,
+                    card.y + card.h - 40.0 * layout_scale,
+                    text_scale,
+                    text_color,
+                    depth + 0.4,
+                );
+                ui::push_pixel_text(
+                    solids,
+                    choice.label,
+                    card.x + (card.w - ui::pixel_text_width(choice.label, text_scale)) * 0.5,
+                    card.y + card.h - 18.0 * layout_scale,
+                    text_scale,
+                    text_color,
+                    depth + 0.4,
+                );
+            }
         }
 
         if let Some(tool) = dialog.info_tool
@@ -518,26 +569,39 @@ impl ViewerState {
             );
             push_ui_bevel(solids, card, 3.0 * layout_scale, pressed, depth + 0.2);
 
-            if let Some(sprite_id) = building_sprite_id(choice.building)
-                && let Some(atlas) = renderer.atlas_for_sprite(sprite_id)
-                && let (resolved_atlas, resolved_id) =
-                    renderer.resolve_sprite_frame(atlas, sprite_id, self.animation_frame())
-                && let Some([src_x, src_y, src_w, src_h]) =
-                    renderer.sprite_frame_rect(resolved_atlas, resolved_id)
+            if let Some((resolved_atlas, [src_x, src_y, src_w, src_h])) =
+                self.picker_sprite_frame(renderer, choice.building, cards.mac)
             {
-                let scale = ((card.w - 24.0 * layout_scale) / src_w as f32)
-                    .min((card.h - 100.0 * layout_scale) / src_h as f32)
-                    .min(1.25 * layout_scale);
-                let w = src_w as f32 * scale;
-                let h = src_h as f32 * scale;
+                let (x, y, w, h) = if cards.mac {
+                    // `0xdec` draws sprite `[d432]` at (50 - w/2, 62 - h/2)
+                    // in a 92x155 GWorld copied onto the card.
+                    mac_picker_sprite_rect(
+                        card,
+                        layout_scale * MAC_PICKER_PX,
+                        (50.0, 62.0),
+                        (src_w, src_h),
+                    )
+                } else {
+                    let scale = ((card.w - 24.0 * layout_scale) / src_w as f32)
+                        .min((card.h - 100.0 * layout_scale) / src_h as f32)
+                        .min(1.25 * layout_scale);
+                    let w = src_w as f32 * scale;
+                    let h = src_h as f32 * scale;
+                    (
+                        card.x + (card.w - w) * 0.5,
+                        card.y + 8.0 * layout_scale,
+                        w,
+                        h,
+                    )
+                };
                 images.push(UiImage {
                     atlas: resolved_atlas,
                     src_x,
                     src_y,
                     src_w,
                     src_h,
-                    x: card.x + (card.w - w) * 0.5,
-                    y: card.y + 8.0 * layout_scale,
+                    x,
+                    y,
                     w,
                     h,
                     depth: depth + 1.0 + index as f32 * 0.01,
@@ -549,13 +613,32 @@ impl ViewerState {
                 });
             }
 
-            let capacity = format!("{} people", format_number(choice.capacity));
+            let capacity = if cards.mac {
+                format!("pop - {}", format_number(choice.capacity))
+            } else {
+                format!("{} people", format_number(choice.capacity))
+            };
             let cost = format!("${}", format_number(choice.cost));
             let text_color = if enabled {
                 [0.0, 0.0, 0.0, 1.0]
             } else {
                 [0.24, 0.24, 0.24, 1.0]
             };
+            if cards.mac {
+                // `0xdec`: name, cost and STRS 0 "pop - N" on baselines
+                // bottom-24, bottom-14 and bottom-4, centred on the card.
+                let u = layout_scale * MAC_PICKER_PX;
+                for (text, rise) in [
+                    (choice.label, 24.0),
+                    (cost.as_str(), 14.0),
+                    (capacity.as_str(), 4.0),
+                ] {
+                    push_mac_picker_card_text(
+                        solids, card, u, text_scale, text, 0.0, rise, text_color, depth,
+                    );
+                }
+                continue;
+            }
             ui::push_pixel_text(
                 solids,
                 &capacity,
@@ -605,5 +688,86 @@ impl ViewerState {
                 y += 18.0 * layout_scale;
             }
         }
+    }
+}
+
+/// Centres `text` at `dx` Mac pixels from the card centre with its baseline
+/// `rise` Mac pixels above the card bottom; capitals fill five glyph rows.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_mac_picker_card_text(
+    solids: &mut Vec<UiSolid>,
+    card: FloatRect,
+    u: f32,
+    text_scale: f32,
+    text: &str,
+    dx: f32,
+    rise: f32,
+    color: [f32; 4],
+    depth: f32,
+) {
+    ui::push_pixel_text(
+        solids,
+        text,
+        card.x + card.w * 0.5 + dx * u - ui::pixel_text_width(text, text_scale) * 0.5,
+        card.y + card.h - rise * u - 5.0 * text_scale,
+        text_scale,
+        color,
+        depth + 0.4,
+    );
+}
+
+/// Native-size sprite centred on `center` (Mac pixels from the card origin).
+pub(super) fn mac_picker_sprite_rect(
+    card: FloatRect,
+    u: f32,
+    center: (f32, f32),
+    (w, h): (u32, u32),
+) -> (f32, f32, f32, f32) {
+    let (w, h) = (w as f32, h as f32);
+    (
+        card.x + (center.0 - (w / 2.0).floor()) * u,
+        card.y + (center.1 - (h / 2.0).floor()) * u,
+        w * u,
+        h * u,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mac_picker_cards_place_sprites_and_text_like_84c_and_dec() {
+        let card = FloatRect {
+            x: 8.0,
+            y: 78.0,
+            w: 224.0,
+            h: 154.0,
+        };
+        // Coal sprite 707 is 64x55: (60 - 32, 28 - 27) in Mac pixels.
+        assert_eq!(
+            mac_picker_sprite_rect(card, 2.0, (60.0, 28.0), (64, 55)),
+            (8.0 + 56.0, 78.0 + 2.0, 128.0, 110.0)
+        );
+        // Darco sprite 753 is 64x106: (50 - 32, 62 - 53).
+        assert_eq!(
+            mac_picker_sprite_rect(card, 2.0, (50.0, 62.0), (64, 106)),
+            (8.0 + 36.0, 78.0 + 18.0, 128.0, 212.0)
+        );
+
+        let mut solids = Vec::new();
+        push_mac_picker_card_text(&mut solids, card, 2.0, 3.0, "I", -24.0, 14.0, [0.0; 4], 0.0);
+        let top = solids.iter().map(|solid| solid.y).fold(f32::MAX, f32::min);
+        let bottom = solids
+            .iter()
+            .map(|solid| solid.y + solid.h)
+            .fold(f32::MIN, f32::max);
+        let left = solids.iter().map(|solid| solid.x).fold(f32::MAX, f32::min);
+        assert_eq!(bottom, card.y + card.h - 14.0 * 2.0);
+        assert_eq!(top, bottom - 15.0);
+        assert_eq!(
+            left,
+            card.x + card.w * 0.5 - 48.0 - ui::pixel_text_width("I", 3.0) * 0.5
+        );
     }
 }

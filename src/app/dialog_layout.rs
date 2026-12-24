@@ -614,7 +614,7 @@ const ARCOLOGY_DU: f32 = 3.0;
 /// Mac CODE 11 `0xb38`: a `100 * [d5c2]` x 207 window with 92 x 155 cards at
 /// `(100i + 4, 48)`, INFO at `(100i + 24, 27, 100i + 76, 42)` and Cancel at
 /// `(W - 70, 4, W - 10, 23)`. One Mac pixel is 2 base pixels.
-const MAC_PICKER_PX: f32 = 2.0;
+pub(super) const MAC_PICKER_PX: f32 = 2.0;
 const MAC_ARCOLOGY_DIALOG_H: f32 = 207.0;
 
 /// Win95 `0x47bf34` re-centers Cancel horizontally in the narrowed window.

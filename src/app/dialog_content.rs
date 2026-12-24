@@ -430,7 +430,10 @@ impl PickerHelpTexts {
             let index = ARCOLOGY_CHOICES
                 .iter()
                 .position(|choice| choice.tool == tool)?;
-            (POWER_PLANT_CHOICES.len() + index, ARCOLOGY_CHOICES[index].info)
+            (
+                POWER_PLANT_CHOICES.len() + index,
+                ARCOLOGY_CHOICES[index].info,
+            )
         };
         let texts = if mac { &self.mac } else { &self.pe };
         Some(

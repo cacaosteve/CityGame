@@ -951,8 +951,14 @@ mod tests {
         fs::write(source.join("TEXT/TEXT_01012_Launch Arco.bin"), b"LAUNCH").unwrap();
         fs::write(source.join("TEXT/TEXT_01013_Other.bin"), b"other").unwrap();
         import_picker_help_texts(&source, &output).unwrap();
-        assert_eq!(fs::read(output.join("catalog/mac-text/1000.bin")).unwrap(), b"COAL");
-        assert_eq!(fs::read(output.join("catalog/mac-text/1012.bin")).unwrap(), b"LAUNCH");
+        assert_eq!(
+            fs::read(output.join("catalog/mac-text/1000.bin")).unwrap(),
+            b"COAL"
+        );
+        assert_eq!(
+            fs::read(output.join("catalog/mac-text/1012.bin")).unwrap(),
+            b"LAUNCH"
+        );
         assert!(!output.join("catalog/mac-text/1013.bin").exists());
         fs::remove_dir_all(root).unwrap();
     }

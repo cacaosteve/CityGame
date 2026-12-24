@@ -22,14 +22,14 @@ pub(super) use city_connections::{
 
 use bridges::network_bridge_building_for_tile;
 #[cfg(test)]
+pub(super) use bridges::pe_road_bridge_selector_cost;
+pub(super) use bridges::pe_road_bridge_selectors;
+#[cfg(test)]
 pub(super) use bridges::{
     pe_power_bridge_selector_cost_45b930, pe_rail_bridge_interior_tile,
     pe_rail_bridge_selector_cost, pe_rail_bridge_span_plan, pe_road_bridge_direction_mask,
     pe_road_bridge_interior_tile, pe_road_bridge_mode1_direction, pe_road_bridge_selector_mask,
     pe_road_bridge_span_plan, power_bridge_span_plan,
-};
-pub(super) use bridges::{
-    pe_road_bridge_selector_cost, pe_road_bridge_selector_name, pe_road_bridge_selectors,
 };
 #[cfg(test)]
 pub(super) use highways::{
@@ -49,8 +49,8 @@ pub(super) use highways::{
 };
 pub(super) use highways::{
     highway_segment_tiles, pe_highway_classify_463c40, pe_highway_neighbor_link_origin_at,
-    pe_highway_water_selector_cost_45c1e0, pe_highway_water_selector_name_45c1e0,
-    pe_highway_water_selectors_45c1e0, show_highway_neighbor_link_confirmation,
+    pe_highway_water_selector_cost_45c1e0, pe_highway_water_selectors_45c1e0,
+    show_highway_neighbor_link_confirmation,
 };
 use strokes::sub_to_rail_surface_side;
 #[cfg(test)]

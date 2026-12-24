@@ -87,15 +87,6 @@ pub(in crate::app) fn pe_road_bridge_selectors(mask: u8) -> Vec<u8> {
         .collect()
 }
 
-pub(in crate::app) fn pe_road_bridge_selector_name(selector: u8) -> &'static str {
-    match selector {
-        2 => "Causeway",
-        3 => "Raising Bridge",
-        4 => "Suspension",
-        _ => "Unknown bridge",
-    }
-}
-
 pub(in crate::app) fn pe_road_bridge_selector_cost(selector: u8) -> u32 {
     match selector {
         2 => 25,

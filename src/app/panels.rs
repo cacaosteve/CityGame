@@ -221,33 +221,16 @@ impl ViewerState {
             self.push_budget_panel(renderer, rect, solids, images, depth);
             return;
         }
-        if self.engine_fidelity.uses_win95()
-            && let Some((span_count, types)) = bridge_dialog_offer(dialog)
-        {
-            self.push_win95_bridge_dialog(
-                renderer, rect, solids, images, depth, span_count, &types,
-            );
-            return;
-        }
-        if let CityInfoDialog::RoadBridge {
-            span_count,
-            selector_mask,
-            ..
-        } = dialog
-        {
-            self.push_road_bridge_choice_panel(rect, solids, depth, span_count, selector_mask);
-            return;
-        }
-        if let CityInfoDialog::RailBridge { span_count, .. } = dialog {
-            self.push_rail_bridge_choice_panel(rect, solids, depth, span_count);
-            return;
-        }
-        if let CityInfoDialog::PowerBridge { span_count, .. } = dialog {
-            self.push_power_bridge_choice_panel(rect, solids, depth, span_count);
-            return;
-        }
-        if let CityInfoDialog::HighwayWaterBridge { candidate } = dialog {
-            self.push_highway_water_bridge_choice_panel(rect, solids, depth, candidate);
+        if let Some((span_count, types)) = bridge_dialog_offer(dialog) {
+            if self.engine_fidelity.uses_win95() {
+                self.push_win95_bridge_dialog(
+                    renderer, rect, solids, images, depth, span_count, &types,
+                );
+            } else {
+                self.push_mac_bridge_dialog(
+                    renderer, rect, solids, images, depth, span_count, &types,
+                );
+            }
             return;
         }
         if dialog == CityInfoDialog::Ordinances && self.engine_fidelity.uses_win95() {
@@ -365,214 +348,13 @@ impl ViewerState {
                     }
                 }
             }
-            CityInfoDialog::RoadBridge { .. } => unreachable!("road bridge chooser drawn above"),
-            CityInfoDialog::RailBridge { .. } => unreachable!("rail bridge chooser drawn above"),
-            CityInfoDialog::PowerBridge { .. } => unreachable!("power bridge chooser drawn above"),
+            CityInfoDialog::RoadBridge { .. } => unreachable!("bridge choosers drawn above"),
+            CityInfoDialog::RailBridge { .. } => unreachable!("bridge choosers drawn above"),
+            CityInfoDialog::PowerBridge { .. } => unreachable!("bridge choosers drawn above"),
             CityInfoDialog::HighwayWaterBridge { .. } => {
                 unreachable!("highway water chooser drawn above")
             }
         }
-    }
-
-    pub(super) fn push_highway_water_bridge_choice_panel(
-        &self,
-        rect: FloatRect,
-        solids: &mut Vec<UiSolid>,
-        depth: f32,
-        candidate: HighwayWaterBridgeCandidate,
-    ) {
-        push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
-        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        ui::push_pixel_text(
-            solids,
-            "Select Highway Bridge",
-            rect.x
-                + (rect.w - ui::pixel_text_width("Select Highway Bridge", CITY_INFO_UI_SCALE))
-                    * 0.5,
-            rect.y + 16.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
-        );
-        push_dialog_button(
-            solids,
-            city_info_close_rect(rect),
-            "Cancel",
-            false,
-            depth + 0.2,
-        );
-        ui::push_pixel_text(
-            solids,
-            &format!(
-                "Span: {} segments; prices are per segment.",
-                candidate.span_count
-            ),
-            rect.x + 34.0,
-            rect.y + 58.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        for (ordinal, selector) in pe_highway_water_selectors_45c1e0(candidate.selector_mask)
-            .into_iter()
-            .enumerate()
-        {
-            let label = format!(
-                "{}   ${} per segment",
-                pe_highway_water_selector_name_45c1e0(selector),
-                pe_highway_water_selector_cost_45c1e0(selector).unwrap_or(0)
-            );
-            push_dialog_button(
-                solids,
-                road_bridge_choice_rect(rect, ordinal),
-                &label,
-                false,
-                depth + 0.2,
-            );
-        }
-    }
-
-    pub(super) fn push_road_bridge_choice_panel(
-        &self,
-        rect: FloatRect,
-        solids: &mut Vec<UiSolid>,
-        depth: f32,
-        span_count: usize,
-        selector_mask: u8,
-    ) {
-        push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
-        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        ui::push_pixel_text(
-            solids,
-            "Select Road Bridge",
-            rect.x
-                + (rect.w - ui::pixel_text_width("Select Road Bridge", CITY_INFO_UI_SCALE)) * 0.5,
-            rect.y + 16.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
-        );
-        push_dialog_button(
-            solids,
-            city_info_close_rect(rect),
-            "Cancel",
-            false,
-            depth + 0.2,
-        );
-        ui::push_pixel_text(
-            solids,
-            &format!("Span: {span_count} tiles; prices are per tile."),
-            rect.x + 34.0,
-            rect.y + 58.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        for (ordinal, selector) in pe_road_bridge_selectors(selector_mask)
-            .into_iter()
-            .enumerate()
-        {
-            let label = format!(
-                "{}   ${} per tile",
-                pe_road_bridge_selector_name(selector),
-                pe_road_bridge_selector_cost(selector)
-            );
-            push_dialog_button(
-                solids,
-                road_bridge_choice_rect(rect, ordinal),
-                &label,
-                false,
-                depth + 0.2,
-            );
-        }
-    }
-
-    pub(super) fn push_rail_bridge_choice_panel(
-        &self,
-        rect: FloatRect,
-        solids: &mut Vec<UiSolid>,
-        depth: f32,
-        span_count: usize,
-    ) {
-        push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
-        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        ui::push_pixel_text(
-            solids,
-            "Select Rail Bridge",
-            rect.x
-                + (rect.w - ui::pixel_text_width("Select Rail Bridge", CITY_INFO_UI_SCALE)) * 0.5,
-            rect.y + 16.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
-        );
-        push_dialog_button(
-            solids,
-            city_info_close_rect(rect),
-            "Cancel",
-            false,
-            depth + 0.2,
-        );
-        ui::push_pixel_text(
-            solids,
-            &format!("Span: {span_count} tiles; $75 per tile."),
-            rect.x + 34.0,
-            rect.y + 58.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        push_dialog_button(
-            solids,
-            road_bridge_choice_rect(rect, 0),
-            "Rail Bridge   $75 per tile",
-            false,
-            depth + 0.2,
-        );
-    }
-
-    pub(super) fn push_power_bridge_choice_panel(
-        &self,
-        rect: FloatRect,
-        solids: &mut Vec<UiSolid>,
-        depth: f32,
-        span_count: usize,
-    ) {
-        push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
-        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        ui::push_pixel_text(
-            solids,
-            "Select Power Bridge",
-            rect.x
-                + (rect.w - ui::pixel_text_width("Select Power Bridge", CITY_INFO_UI_SCALE)) * 0.5,
-            rect.y + 16.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
-        );
-        push_dialog_button(
-            solids,
-            city_info_close_rect(rect),
-            "Cancel",
-            false,
-            depth + 0.2,
-        );
-        ui::push_pixel_text(
-            solids,
-            &format!("Span: {span_count} tiles; $10 per tile."),
-            rect.x + 34.0,
-            rect.y + 58.0,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        push_dialog_button(
-            solids,
-            road_bridge_choice_rect(rect, 0),
-            "Power Bridge   $10 per tile",
-            false,
-            depth + 0.2,
-        );
     }
 
     pub(super) fn push_query_panel(

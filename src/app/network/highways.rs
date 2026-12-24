@@ -93,14 +93,6 @@ pub(in crate::app) fn pe_highway_water_selectors_45c1e0(mask: u8) -> Vec<u8> {
         .collect()
 }
 
-pub(in crate::app) fn pe_highway_water_selector_name_45c1e0(selector: u8) -> &'static str {
-    match selector {
-        5 => "Hiway",
-        6 => "Reinforced",
-        _ => "Unknown highway",
-    }
-}
-
 pub(in crate::app) fn pe_highway_water_selector_cost_45c1e0(selector: u8) -> Option<u32> {
     match selector {
         5 => Some(200),

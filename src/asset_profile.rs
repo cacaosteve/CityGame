@@ -748,11 +748,21 @@ impl AssetProfile {
 
     /// `TEXT` 1000..=1012 from one imported Macintosh pack.
     pub(crate) fn mac_picker_help_paths(&self) -> Option<Vec<PathBuf>> {
+        self.mac_text_paths(1000..=1012)
+    }
+
+    /// `TEXT` 2000..=2006 from one imported Macintosh pack.
+    pub(crate) fn mac_bridge_help_paths(&self) -> Option<Vec<PathBuf>> {
+        self.mac_text_paths(2000..=2006)
+    }
+
+    fn mac_text_paths(&self, ids: std::ops::RangeInclusive<u16>) -> Option<Vec<PathBuf>> {
         self.ordered_sources(OriginalMedia::Graphics)
             .into_iter()
             .find_map(|root| {
                 let dir = root.join("catalog/mac-text");
-                let paths: Vec<_> = (1000..=1012)
+                let paths: Vec<_> = ids
+                    .clone()
                     .map(|id| dir.join(format!("{id}.bin")))
                     .collect();
                 paths.iter().all(|path| path.is_file()).then_some(paths)

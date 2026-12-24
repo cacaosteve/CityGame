@@ -433,8 +433,6 @@ use nature_tools::{
 use nature_tools::{pe_forest_shift_xbld, pe_fun_00447500_tree_place_tile, pe_tree_place_xbld};
 #[cfg(test)]
 use network::network_placement_sound;
-#[cfg(test)]
-use network::persist_pe_neighbor_connection_overlays;
 use network::{
     HIGHWAY_COST_PER_SEGMENT, HIGHWAY_TILES_PER_SEGMENT, HighwayDrag, HighwayNeighborLinkCandidate,
     HighwayWaterBridgeCandidate, NETWORK_BOTTOM, NETWORK_LEFT, NETWORK_RIGHT, NETWORK_TOP,
@@ -445,10 +443,9 @@ use network::{
     network_building_connects_to, network_building_for_mask, network_drag_path,
     network_kind_for_tool, network_kinds_for_building, network_path_axis_mask, network_side_axis,
     network_single_axis, opposite_network_side, pe_highway_classify_463c40,
-    pe_highway_water_selector_cost_45c1e0, pe_highway_water_selector_name_45c1e0,
-    pe_highway_water_selectors_45c1e0, pe_network_gate_connects_side,
-    pe_network_surface_edit_448e20, pe_network_surface_stroke_cost_448a90,
-    pe_road_bridge_selector_cost, pe_road_bridge_selector_name, pe_road_bridge_selectors,
+    pe_highway_water_selector_cost_45c1e0, pe_highway_water_selectors_45c1e0,
+    pe_network_gate_connects_side, pe_network_surface_edit_448e20,
+    pe_network_surface_stroke_cost_448a90, pe_road_bridge_selectors,
     persist_pe_neighbor_connection_overlay, power_line_drag_path,
     rail_neighbor_connection_tiles_for_city, road_neighbor_connection_tiles_for_city,
 };
@@ -486,6 +483,8 @@ use network::{
     pe_road_stroke_plan_449bb0, pe_road_stroke_walk_init_448bc0, power_bridge_span_plan,
     rail_neighbor_link_is_available, road_neighbor_link_is_available,
 };
+#[cfg(test)]
+use network::{pe_road_bridge_selector_cost, persist_pe_neighbor_connection_overlays};
 #[cfg(test)]
 use newspaper_events::citygame_fa_non_network_neighbor_marker_count;
 use newspaper_events::{

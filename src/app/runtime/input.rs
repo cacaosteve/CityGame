@@ -1061,6 +1061,14 @@ fn handle_keyboard_event(
             ..
         } => input.b_down = false,
         Event::KeyDown {
+            keycode: Some(key @ (Keycode::Escape | Keycode::Return | Keycode::KpEnter)),
+            ..
+        } if state.mac_bridge_dialog_open() => {
+            if state.bridge_info.take().is_none() && key != Keycode::Escape {
+                super::super::dialog_input::close_city_info_dialog_from_input(state, window);
+            }
+        }
+        Event::KeyDown {
             keycode: Some(Keycode::Escape),
             ..
         } => {

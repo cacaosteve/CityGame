@@ -420,6 +420,8 @@ pub(super) struct PickerHelpTexts {
     pub(super) pe: Option<std::sync::Arc<Vec<String>>>,
     /// Win95 Select Bridge INFO texts, indexed by DIALOG 153 type.
     pub(super) pe_bridges: Option<std::sync::Arc<Vec<String>>>,
+    /// Mac bridge INFO texts: CODE 13 `0xae` shows `TEXT` `2000 + type`.
+    pub(super) mac_bridges: Option<std::sync::Arc<Vec<String>>>,
 }
 
 /// Win95 `0x426d9d`: DIALOG 153 labels type `t`'s button with string
@@ -436,11 +438,15 @@ pub(super) const PE_BRIDGE_TYPE_NAMES: [&str; 7] = [
 pub(super) const PE_BRIDGE_TYPE_COSTS: [u32; 7] = [10, 75, 25, 50, 75, 200, 300];
 
 impl PickerHelpTexts {
-    pub(super) fn bridge_text(&self, bridge_type: u8) -> Option<&str> {
-        self.pe_bridges
-            .as_deref()?
-            .get(usize::from(bridge_type))
-            .map(String::as_str)
+    pub(super) fn bridge_text(&self, mac: bool, bridge_type: u8) -> Option<&str> {
+        if mac {
+            &self.mac_bridges
+        } else {
+            &self.pe_bridges
+        }
+        .as_deref()?
+        .get(usize::from(bridge_type))
+        .map(String::as_str)
     }
 
     /// The original record for `tool`, else the built-in fallback.

@@ -81,21 +81,12 @@ impl ViewerState {
                 }
             }
         });
-        self.picker_help.mac = profile.mac_picker_help_paths().and_then(|paths| {
-            let texts: std::io::Result<Vec<String>> = paths
-                .iter()
-                .map(|path| {
-                    std::fs::read(path).map(|bytes| {
-                        let text = crate::city::mac_roman::decode(&bytes).replace('\r', "\n");
-                        text.strip_suffix('\n').map(str::to_owned).unwrap_or(text)
-                    })
-                })
-                .collect();
-            texts
-                .map_err(|error| log::warn!("could not load Macintosh picker help: {error}"))
-                .ok()
-                .map(std::sync::Arc::new)
-        });
+        self.picker_help.mac = profile
+            .mac_picker_help_paths()
+            .and_then(|paths| load_mac_text_records(&paths, "picker help"));
+        self.picker_help.mac_bridges = profile
+            .mac_bridge_help_paths()
+            .and_then(|paths| load_mac_text_records(&paths, "bridge help"));
         self.pe_new_city_reserved_labels = profile.win95_new_city_labels_path().and_then(|path| {
             let labels = std::fs::read(&path)
                 .map_err(anyhow::Error::from)
@@ -767,4 +758,23 @@ pub(super) fn initialize_pe_newspaper_tables(
 /// A deterministic isolated fallback for sessions without the startup snapshot.
 pub(super) fn default_pe_newspaper_tables() -> crate::city::PeNewspaperTables {
     initialize_pe_newspaper_tables(&mut Win95CrtRand::new(Win95CrtRand::DEFAULT_SEED))
+}
+
+fn load_mac_text_records(
+    paths: &[std::path::PathBuf],
+    what: &str,
+) -> Option<std::sync::Arc<Vec<String>>> {
+    let texts: std::io::Result<Vec<String>> = paths
+        .iter()
+        .map(|path| {
+            std::fs::read(path).map(|bytes| {
+                let text = crate::city::mac_roman::decode(&bytes).replace('\r', "\n");
+                text.strip_suffix('\n').map(str::to_owned).unwrap_or(text)
+            })
+        })
+        .collect();
+    texts
+        .map_err(|error| log::warn!("could not load Macintosh {what}: {error}"))
+        .ok()
+        .map(std::sync::Arc::new)
 }

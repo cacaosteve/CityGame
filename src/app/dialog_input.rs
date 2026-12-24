@@ -644,15 +644,11 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             })
             .map(CityInfoDialogAction::SelectStadiumTeam);
     }
-    if fidelity.uses_win95()
-        && let Some((_, types)) = bridge_dialog_offer(active_dialog)
-    {
-        return match win95_bridge_dialog_hit_test(screen, dialog, &types)? {
-            Win95BridgeHit::Cancel => Some(CityInfoDialogAction::Close),
-            Win95BridgeHit::Info(bridge_type) => {
-                Some(CityInfoDialogAction::ShowBridgeInfo(bridge_type))
-            }
-            Win95BridgeHit::Choose(bridge_type) => Some(match active_dialog {
+    if let Some((_, types)) = bridge_dialog_offer(active_dialog) {
+        return match bridge_dialog_hit_test(screen, dialog, &types, !fidelity.uses_win95())? {
+            BridgeHit::Cancel => Some(CityInfoDialogAction::Close),
+            BridgeHit::Info(bridge_type) => Some(CityInfoDialogAction::ShowBridgeInfo(bridge_type)),
+            BridgeHit::Choose(bridge_type) => Some(match active_dialog {
                 CityInfoDialog::RailBridge { .. } => CityInfoDialogAction::SelectRailBridge,
                 CityInfoDialog::PowerBridge { .. } => CityInfoDialogAction::SelectPowerBridge,
                 CityInfoDialog::HighwayWaterBridge { .. } => {
@@ -678,39 +674,9 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     if point_in_float_rect(screen, close) {
         return Some(CityInfoDialogAction::Close);
     }
-    if let CityInfoDialog::RoadBridge { selector_mask, .. } = active_dialog {
-        for (ordinal, selector) in pe_road_bridge_selectors(selector_mask)
-            .into_iter()
-            .enumerate()
-        {
-            if point_in_float_rect(screen, road_bridge_choice_rect(dialog, ordinal)) {
-                return Some(CityInfoDialogAction::SelectRoadBridge(selector));
-            }
-        }
-        return None;
-    }
-    if matches!(active_dialog, CityInfoDialog::RailBridge { .. }) {
-        return point_in_float_rect(screen, road_bridge_choice_rect(dialog, 0))
-            .then_some(CityInfoDialogAction::SelectRailBridge);
-    }
     if matches!(active_dialog, CityInfoDialog::TunnelQuote { .. }) {
         return point_in_float_rect(screen, road_bridge_choice_rect(dialog, 0))
             .then_some(CityInfoDialogAction::ConfirmTunnel);
-    }
-    if matches!(active_dialog, CityInfoDialog::PowerBridge { .. }) {
-        return point_in_float_rect(screen, road_bridge_choice_rect(dialog, 0))
-            .then_some(CityInfoDialogAction::SelectPowerBridge);
-    }
-    if let CityInfoDialog::HighwayWaterBridge { candidate } = active_dialog {
-        for (ordinal, selector) in pe_highway_water_selectors_45c1e0(candidate.selector_mask)
-            .into_iter()
-            .enumerate()
-        {
-            if point_in_float_rect(screen, road_bridge_choice_rect(dialog, ordinal)) {
-                return Some(CityInfoDialogAction::SelectHighwayWaterBridge(selector));
-            }
-        }
-        return None;
     }
     if active_dialog == CityInfoDialog::Map
         && let Some((x, y)) = city_map_tile_for_point(screen, dialog)

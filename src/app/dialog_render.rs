@@ -736,11 +736,12 @@ impl ViewerState {
             let group = win95_bridge_group_rect(rect, count, slot);
             push_ui_bevel(solids, group, 1.0 * s, true, depth + 0.2);
             if let Some(renderer) = renderer {
-                self.push_win95_bridge_preview(
+                // A 72 x 85 DU group is a 108 x 138 px bitmap rounded up to
+                // 112 x 144; `0x4263c0` anchors at (bw/2 + 12, bh - 0x46).
+                self.push_bridge_preview(
                     renderer,
-                    rect,
-                    count,
-                    slot,
+                    |x, y| win95_bridge_group_point(rect, count, slot, (56.0 + 12.0 + x, 74.0 + y)),
+                    s,
                     bridge_type,
                     images,
                     depth + 1.0,
@@ -781,7 +782,10 @@ impl ViewerState {
             let text_scale = 2.0 * s;
             let max_chars = ((panel.w - 24.0 * s) / (6.0 * text_scale)).max(1.0) as usize;
             let mut y = panel.y + 10.0 * s;
-            let text = self.picker_help.bridge_text(bridge_type).unwrap_or(name);
+            let text = self
+                .picker_help
+                .bridge_text(false, bridge_type)
+                .unwrap_or(name);
             for line in wrap_dialog_paragraphs(text, max_chars) {
                 ui::push_pixel_text(
                     solids,
@@ -797,24 +801,146 @@ impl ViewerState {
         }
     }
 
-    /// `0x426f00(x, y, sprite)` draws water sprite `0x302` and then `sprite`,
-    /// both bottom-aligned on `y`; native sprite `n` is atlas id `n + 500`.
-    /// The previews use the half-size tiles, so pieces step by (8, 4) px.
+    /// Mac CODE 13 `0xae`: "Select " (one card) or a centred "Select Bridge"
+    /// in Chicago 12 on baseline 20, then Geneva 9 cards. Each 100 x 115 cell
+    /// is a `0x40a` frame with Info at the top, the span total through
+    /// DrawDollars at (10, 35), the preview anchored at (centre + 12,
+    /// bottom - 47) and the name button at the bottom; "None" is the default
+    /// button at the top right.
     #[allow(clippy::too_many_arguments)]
-    fn push_win95_bridge_preview(
+    pub(super) fn push_mac_bridge_dialog(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+        span_count: usize,
+        types: &[u8],
+    ) {
+        let count = types.len();
+        let u = mac_bridge_unit(rect, count);
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.80, 0.80, 0.80, 1.0], depth);
+        push_ui_bevel(solids, rect, 2.0 * u, false, depth + 0.1);
+        let title_scale = 1.5 * u;
+        let (title, title_x) = if count == 1 {
+            ("Select ", 10.0 * u)
+        } else {
+            let title = "Select Bridge";
+            (
+                title,
+                (rect.w - ui::pixel_text_width(title, title_scale)) * 0.5,
+            )
+        };
+        ui::push_pixel_text(
+            solids,
+            title,
+            rect.x + title_x,
+            rect.y + 20.0 * u - 5.0 * title_scale,
+            title_scale,
+            black,
+            depth + 0.3,
+        );
+        push_mac_bridge_button(
+            solids,
+            mac_bridge_cancel_rect(rect, count),
+            MAC_BRIDGE_CANCEL_LABEL,
+            true,
+            u,
+            depth + 0.2,
+        );
+        for (slot, &bridge_type) in types.iter().enumerate() {
+            let kind = usize::from(bridge_type).min(6);
+            let cell = mac_bridge_cell_rect(rect, count, slot);
+            // CODE 6 `0x2bc`: a raised frame with a sunken face inset 6 px.
+            push_ui_bevel(solids, cell, 2.0 * u, false, depth + 0.2);
+            let inset = 6.0 * u;
+            push_ui_bevel(
+                solids,
+                FloatRect {
+                    x: cell.x + inset,
+                    y: cell.y + inset,
+                    w: cell.w - 2.0 * inset,
+                    h: cell.h - 2.0 * inset,
+                },
+                u,
+                true,
+                depth + 0.25,
+            );
+            if let Some(renderer) = renderer {
+                self.push_bridge_preview(
+                    renderer,
+                    |x, y| mac_bridge_cell_point(rect, count, slot, (62.0 + x, 68.0 + y)),
+                    u * 0.5,
+                    bridge_type,
+                    images,
+                    depth + 1.0,
+                );
+            }
+            let cost = PE_BRIDGE_TYPE_COSTS[kind] * span_count as u32;
+            let cost_at = mac_bridge_cell_point(rect, count, slot, (10.0, 35.0));
+            ui::push_pixel_text(
+                solids,
+                &format!(" ${}", format_number(cost)),
+                cost_at.x,
+                cost_at.y - 5.0 * u,
+                u,
+                black,
+                depth + 2.0,
+            );
+            push_mac_bridge_button(
+                solids,
+                mac_bridge_info_rect(rect, count, slot),
+                "Info",
+                false,
+                u,
+                depth + 2.0,
+            );
+            push_mac_bridge_button(
+                solids,
+                mac_bridge_choose_rect(rect, count, slot, bridge_type),
+                PE_BRIDGE_TYPE_NAMES[kind],
+                false,
+                u,
+                depth + 2.0,
+            );
+        }
+
+        if let Some(bridge_type) = self.bridge_info {
+            push_ui_rect(solids, rect, [1.0, 1.0, 1.0, 1.0], depth + 30.0);
+            push_ui_bevel(solids, rect, 2.0 * u, false, depth + 30.1);
+            let name = PE_BRIDGE_TYPE_NAMES[usize::from(bridge_type).min(6)];
+            let text = self
+                .picker_help
+                .bridge_text(true, bridge_type)
+                .or_else(|| self.picker_help.bridge_text(false, bridge_type))
+                .unwrap_or(name);
+            let max_chars = ((rect.w - 20.0 * u) / (4.0 * u)).max(1.0) as usize;
+            let mut y = rect.y + 8.0 * u;
+            for line in wrap_dialog_paragraphs(text, max_chars) {
+                ui::push_pixel_text(solids, &line, rect.x + 10.0 * u, y, u, black, depth + 30.3);
+                y += 8.0 * u;
+            }
+        }
+    }
+
+    /// Win95 `0x426f00(x, y, sprite)` and Mac CODE 13 `0x8b2` draw water
+    /// sprite `0x302` and then `sprite`, both bottom-aligned on `y`; native
+    /// sprite `n` is atlas id `n + 500`. The previews use the half-size
+    /// tiles, so pieces step by (8, 4) px. `point` maps a native-pixel offset
+    /// from the anchor to the screen; `sprite_scale` is half a native pixel.
+    fn push_bridge_preview(
         &self,
         renderer: &Renderer<'_>,
-        rect: FloatRect,
-        count: usize,
-        slot: usize,
+        point: impl Fn(f32, f32) -> Vec2,
+        sprite_scale: f32,
         bridge_type: u8,
         images: &mut Vec<UiImage>,
         depth: f32,
     ) {
         const WATER_SPRITE: u32 = 0x302 + 500;
-        let s = win95_bridge_dialog_scale(rect, count);
-        // A 72 x 85 DU group is a 108 x 138 px bitmap rounded up to 112 x 144.
-        let anchor = (112.0 / 2.0 + 12.0, 144.0 - 70.0);
+        let s = sprite_scale;
         let (pieces, over_water) = win95_bridge_preview_pieces(bridge_type);
         let mut order = 0.0;
         for &(dx, dy, building) in pieces {
@@ -832,12 +958,7 @@ impl ViewerState {
                 else {
                     continue;
                 };
-                let origin = win95_bridge_group_point(
-                    rect,
-                    count,
-                    slot,
-                    (anchor.0 + f32::from(dx), anchor.1 + f32::from(dy)),
-                );
+                let origin = point(f32::from(dx), f32::from(dy));
                 let (w, h) = (src_w as f32 * s, src_h as f32 * s);
                 images.push(UiImage {
                     atlas,
@@ -913,6 +1034,52 @@ fn push_win95_bridge_button(
         rect.x + (rect.w - ui::pixel_text_width(label, scale)) * 0.5,
         rect.y + (rect.h - 5.0 * scale) * 0.5,
         scale,
+        [0.0, 0.0, 0.0, 1.0],
+        depth + 0.2,
+    );
+}
+
+/// Mac CODE 6 `0x30a`: a raised button with its label centred on baseline
+/// `top + 2 + (h - 4) * 5 / 6`; the default button gets a 1 px outline.
+fn push_mac_bridge_button(
+    solids: &mut Vec<UiSolid>,
+    rect: FloatRect,
+    label: &str,
+    default: bool,
+    u: f32,
+    depth: f32,
+) {
+    push_ui_rect(solids, rect, [0.86, 0.86, 0.86, 1.0], depth);
+    push_ui_bevel(solids, rect, u, false, depth + 0.1);
+    if default {
+        let (x, y, w, h) = (rect.x - u, rect.y - u, rect.w + 2.0 * u, rect.h + 2.0 * u);
+        for edge in [
+            FloatRect { x, y, w, h: u },
+            FloatRect {
+                x,
+                y: y + h - u,
+                w,
+                h: u,
+            },
+            FloatRect { x, y, w: u, h },
+            FloatRect {
+                x: x + w - u,
+                y,
+                w: u,
+                h,
+            },
+        ] {
+            push_ui_rect(solids, edge, [0.0, 0.0, 0.0, 1.0], depth + 0.15);
+        }
+    }
+    let h = rect.h / u;
+    let baseline = (2.0 + ((h - 4.0) * 5.0 / 6.0).trunc()) * u;
+    ui::push_pixel_text(
+        solids,
+        label,
+        rect.x + (rect.w - ui::pixel_text_width(label, u)) * 0.5,
+        rect.y + baseline - 5.0 * u,
+        u,
         [0.0, 0.0, 0.0, 1.0],
         depth + 0.2,
     );

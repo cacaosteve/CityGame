@@ -248,9 +248,10 @@ fn import_newspaper_data(source: &Path, output: &Path) -> Result<()> {
 }
 
 /// Power plant and arcology INFO texts: CODE 11 shows `TEXT` `1000 + plant`
-/// and `1009 + arcology`.
+/// and `1009 + arcology`; CODE 13's bridge chooser shows `2000 + type`.
 fn import_picker_help_texts(source: &Path, output: &Path) -> Result<()> {
-    import_numbered_resources(source, output, "TEXT", 1000..=1012, "mac-text")
+    import_numbered_resources(source, output, "TEXT", 1000..=1012, "mac-text")?;
+    import_numbered_resources(source, output, "TEXT", 2000..=2006, "mac-text")
 }
 
 fn import_numbered_resources(
@@ -950,7 +951,12 @@ mod tests {
         fs::write(source.join("TEXT/TEXT_01000_Coal.bin"), b"COAL").unwrap();
         fs::write(source.join("TEXT/TEXT_01012_Launch Arco.bin"), b"LAUNCH").unwrap();
         fs::write(source.join("TEXT/TEXT_01013_Other.bin"), b"other").unwrap();
+        fs::write(source.join("TEXT/TEXT_02006_Reinforced.bin"), b"GIRDER").unwrap();
         import_picker_help_texts(&source, &output).unwrap();
+        assert_eq!(
+            fs::read(output.join("catalog/mac-text/2006.bin")).unwrap(),
+            b"GIRDER"
+        );
         assert_eq!(
             fs::read(output.join("catalog/mac-text/1000.bin")).unwrap(),
             b"COAL"

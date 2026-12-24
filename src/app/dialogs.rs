@@ -844,6 +844,16 @@ impl ViewerState {
     /// Win95 runs DIALOG 113/151 modally with Cancel as the default button, so
     /// Return and Escape both cancel. The Mac `0x4f4`/`0xb38` loops cancel only
     /// on Return/Enter (`0x0d`/`0x03`) and ignore other keys.
+    /// The Mac bridge chooser's tracker (CODE 2 `0x1a4a`) cancels on Return
+    /// or Enter (chars `0x0d`/`0x03`) and ignores every other key.
+    pub(super) fn mac_bridge_dialog_open(&self) -> bool {
+        !self.engine_fidelity.uses_win95()
+            && self
+                .city_info_dialog
+                .and_then(bridge_dialog_offer)
+                .is_some()
+    }
+
     pub(super) fn cancel_picker_from_key(&mut self, escape: bool) -> bool {
         if self.power_plant_dialog.is_none() && self.arcology_dialog.is_none() {
             return false;

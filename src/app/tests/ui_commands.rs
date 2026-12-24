@@ -6133,10 +6133,14 @@ fn picker_info_uses_the_original_text_records_per_engine() {
         pe_bridges: Some(std::sync::Arc::new(
             (2000..=2006).map(|id| format!("pe{id}")).collect(),
         )),
+        mac_bridges: Some(std::sync::Arc::new(
+            (2000..=2006).map(|id| format!("mac{id}")).collect(),
+        )),
     };
-    assert_eq!(help.bridge_text(0), Some("pe2000"));
-    assert_eq!(help.bridge_text(6), Some("pe2006"));
-    assert_eq!(PickerHelpTexts::default().bridge_text(3), None);
+    assert_eq!(help.bridge_text(false, 0), Some("pe2000"));
+    assert_eq!(help.bridge_text(false, 6), Some("pe2006"));
+    assert_eq!(help.bridge_text(true, 3), Some("mac2003"));
+    assert_eq!(PickerHelpTexts::default().bridge_text(false, 3), None);
     assert_eq!(help.text(true, EditTool::PowerPlantCoal), Some("mac1000"));
     assert_eq!(help.text(false, EditTool::PowerPlantFusion), Some("pe1008"));
     assert_eq!(help.text(true, EditTool::ArcologyPlymouth), Some("mac1009"));
@@ -6347,8 +6351,6 @@ fn win95_bridge_choosers_use_dialog_153_cards_like_4263c0() {
         hit(rect, centre(win95_bridge_choose_rect(rect, 2, 1)), highway),
         Some(CityInfoDialogAction::SelectHighwayWaterBridge(6))
     );
-    let mac = city_info_dialog_rect_for_engine(highway, window, EngineFidelity::Mac68k);
-    assert_ne!(mac, rect, "the Mac keeps its own bridge chooser");
 
     assert_eq!(PE_BRIDGE_TYPE_NAMES[3], "Raising Bridge");
     for selector in 2..=4 {
@@ -6370,6 +6372,96 @@ fn win95_bridge_choosers_use_dialog_153_cards_like_4263c0() {
         [85, 84, 83, 82, 81]
     );
     assert!(!crate::app::dialog_render::win95_bridge_preview_pieces(6).1);
+}
+
+#[test]
+fn mac_bridge_choosers_use_the_code13_ae_cards() {
+    use crate::app::dialog_layout::*;
+    let window = (1000, 700);
+    let centre = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    let road = CityInfoDialog::RoadBridge {
+        seed_x: 10,
+        seed_y: 10,
+        direction: 1,
+        span_count: 7,
+        selector_mask: 0x1c,
+        mac_neighbor_link: None,
+    };
+    let mac = EngineFidelity::Mac68k;
+    let rect = city_info_dialog_rect_for_engine(road, window, mac);
+    // Three 100 x 115 cells below the 24 px title band.
+    assert!((rect.w / rect.h - 300.0 / 139.0).abs() < 1e-4);
+    let u = mac_bridge_unit(rect, 3);
+    let local = |r: FloatRect| {
+        (
+            ((r.x - rect.x) / u).round(),
+            ((r.y - rect.y) / u).round(),
+            ((r.x + r.w - rect.x) / u).round(),
+            ((r.y + r.h - rect.y) / u).round(),
+        )
+    };
+    let w = |label: &str| mac_bridge_text_width(label) + 6.0;
+    // "None" at (W - 14 - StringWidth, 8, W - 8, 23).
+    assert_eq!(
+        local(mac_bridge_cancel_rect(rect, 3)),
+        (300.0 - 8.0 - w("None"), 8.0, 292.0, 23.0)
+    );
+    // Info centred at the top of cell 1, the name at the bottom of cell 2.
+    let info_x = 100.0 + ((100.0 - w("Info")) / 2.0).trunc();
+    assert_eq!(
+        local(mac_bridge_info_rect(rect, 3, 1)),
+        (info_x, 34.0, info_x + w("Info"), 49.0)
+    );
+    let name_x = 200.0 + ((100.0 - w("Suspension")) / 2.0).trunc();
+    assert_eq!(
+        local(mac_bridge_choose_rect(rect, 3, 2, 4)),
+        (name_x, 114.0, name_x + w("Suspension"), 129.0)
+    );
+    let hit = |point| city_info_dialog_hit_test_for_engine(point, window, road, mac);
+    assert_eq!(
+        hit(centre(mac_bridge_cancel_rect(rect, 3))),
+        Some(CityInfoDialogAction::Close)
+    );
+    assert_eq!(
+        hit(centre(mac_bridge_info_rect(rect, 3, 1))),
+        Some(CityInfoDialogAction::ShowBridgeInfo(3))
+    );
+    assert_eq!(
+        hit(centre(mac_bridge_choose_rect(rect, 3, 2, 4))),
+        Some(CityInfoDialogAction::SelectRoadBridge(4))
+    );
+    assert_eq!(hit(centre(mac_bridge_cell_rect(rect, 3, 0))), None);
+
+    // The single-type power chooser is one 100 px cell wide.
+    let power = CityInfoDialog::PowerBridge {
+        seed_x: 10,
+        seed_y: 10,
+        direction: 1,
+        span_count: 3,
+        dry_stroke: false,
+    };
+    let rect = city_info_dialog_rect_for_engine(power, window, mac);
+    assert!((rect.w / rect.h - 100.0 / 139.0).abs() < 1e-4);
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            centre(mac_bridge_choose_rect(rect, 1, 0, 0)),
+            window,
+            power,
+            mac
+        ),
+        Some(CityInfoDialogAction::SelectPowerBridge)
+    );
+    assert_ne!(
+        rect,
+        city_info_dialog_rect_for_engine(power, window, EngineFidelity::Win95)
+    );
+
+    let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    let mut state = test_state(city);
+    state.city_info_dialog = Some(road);
+    assert!(!state.mac_bridge_dialog_open());
+    state.engine_fidelity = mac;
+    assert!(state.mac_bridge_dialog_open());
 }
 
 #[test]

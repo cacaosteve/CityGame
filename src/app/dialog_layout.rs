@@ -118,10 +118,12 @@ pub(super) fn city_info_dialog_rect_for_engine(
     window_size: (u32, u32),
     fidelity: EngineFidelity,
 ) -> FloatRect {
-    if fidelity.uses_win95()
-        && let Some((_, types)) = bridge_dialog_offer(dialog)
-    {
-        return win95_bridge_dialog_rect(window_size, types.len());
+    if let Some((_, types)) = bridge_dialog_offer(dialog) {
+        return if fidelity.uses_win95() {
+            win95_bridge_dialog_rect(window_size, types.len())
+        } else {
+            mac_bridge_dialog_rect(window_size, types.len())
+        };
     }
     if dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
         let w = 620.0_f32.min((window_size.0 as f32 - 24.0).max(310.0));
@@ -803,31 +805,167 @@ pub(super) fn win95_bridge_info_panel_rect(dialog: FloatRect, count: usize) -> F
     }
 }
 
-pub(super) enum Win95BridgeHit {
+pub(super) enum BridgeHit {
     Cancel,
     Info(u8),
     Choose(u8),
 }
 
 /// Only Cancel, Info and the name buttons are controls; the cards are inert.
-pub(super) fn win95_bridge_dialog_hit_test(
+pub(super) fn bridge_dialog_hit_test(
     screen: Vec2,
     dialog: FloatRect,
     types: &[u8],
-) -> Option<Win95BridgeHit> {
+    mac: bool,
+) -> Option<BridgeHit> {
     let count = types.len();
-    if point_in_float_rect(screen, win95_bridge_cancel_rect(dialog, count)) {
-        return Some(Win95BridgeHit::Cancel);
+    let cancel = if mac {
+        mac_bridge_cancel_rect(dialog, count)
+    } else {
+        win95_bridge_cancel_rect(dialog, count)
+    };
+    if point_in_float_rect(screen, cancel) {
+        return Some(BridgeHit::Cancel);
     }
     types.iter().enumerate().find_map(|(slot, &bridge_type)| {
-        if point_in_float_rect(screen, win95_bridge_info_rect(dialog, count, slot)) {
-            Some(Win95BridgeHit::Info(bridge_type))
-        } else if point_in_float_rect(screen, win95_bridge_choose_rect(dialog, count, slot)) {
-            Some(Win95BridgeHit::Choose(bridge_type))
+        let (info, choose) = if mac {
+            (
+                mac_bridge_info_rect(dialog, count, slot),
+                mac_bridge_choose_rect(dialog, count, slot, bridge_type),
+            )
+        } else {
+            (
+                win95_bridge_info_rect(dialog, count, slot),
+                win95_bridge_choose_rect(dialog, count, slot),
+            )
+        };
+        if point_in_float_rect(screen, info) {
+            Some(BridgeHit::Info(bridge_type))
+        } else if point_in_float_rect(screen, choose) {
+            Some(BridgeHit::Choose(bridge_type))
         } else {
             None
         }
     })
+}
+
+/// Mac CODE 13 `0xae(span, mask)`, shared by the road, rail, power and
+/// highway choosers: a `100 * min(N, 3)` x `115 * ceil(N / 3) + 24` window of
+/// 100 x 115 cells, three per row below a 24 px title band.
+const MAC_BRIDGE_CELL: (f32, f32) = (100.0, 115.0);
+const MAC_BRIDGE_TOP: f32 = 24.0;
+/// The Mac's Cancel button is labelled "None" (STRS `0x175a`).
+pub(super) const MAC_BRIDGE_CANCEL_LABEL: &str = "None";
+
+fn mac_bridge_base_w(count: usize) -> f32 {
+    MAC_BRIDGE_CELL.0 * count.clamp(1, 3) as f32
+}
+
+fn mac_bridge_base_size(count: usize) -> (f32, f32) {
+    let rows = count.clamp(1, 7).div_ceil(3) as f32;
+    (
+        mac_bridge_base_w(count) * MAC_PICKER_PX,
+        (MAC_BRIDGE_CELL.1 * rows + MAC_BRIDGE_TOP) * MAC_PICKER_PX,
+    )
+}
+
+pub(super) fn mac_bridge_dialog_rect(window_size: (u32, u32), count: usize) -> FloatRect {
+    let (w, h) = mac_bridge_base_size(count);
+    responsive_picker_rect(window_size, w, h)
+}
+
+/// Base pixels per Mac pixel.
+pub(super) fn mac_bridge_unit(dialog: FloatRect, count: usize) -> f32 {
+    dialog.w / mac_bridge_base_size(count).0 * MAC_PICKER_PX
+}
+
+/// Mac-pixel width of a Geneva 9 label, approximated by the pixel font.
+pub(super) fn mac_bridge_text_width(text: &str) -> f32 {
+    ui::pixel_text_width(text, 1.0)
+}
+
+pub(super) fn mac_bridge_cell_rect(dialog: FloatRect, count: usize, slot: usize) -> FloatRect {
+    let (left, top) = mac_bridge_cell_origin(slot);
+    mac_picker_rect(
+        mac_bridge_unit(dialog, count),
+        dialog,
+        left,
+        top,
+        left + MAC_BRIDGE_CELL.0,
+        top + MAC_BRIDGE_CELL.1,
+    )
+}
+
+fn mac_bridge_cell_origin(slot: usize) -> (f32, f32) {
+    (
+        MAC_BRIDGE_CELL.0 * (slot % 3) as f32,
+        MAC_BRIDGE_CELL.1 * (slot / 3) as f32 + MAC_BRIDGE_TOP,
+    )
+}
+
+/// A button `StringWidth + 6` wide, centred in the cell between `top` and
+/// `bottom` (Mac pixels from the cell's top).
+fn mac_bridge_centred_button(
+    dialog: FloatRect,
+    count: usize,
+    slot: usize,
+    label: &str,
+    (top, bottom): (f32, f32),
+) -> FloatRect {
+    let (left, cell_top) = mac_bridge_cell_origin(slot);
+    let w = mac_bridge_text_width(label) + 6.0;
+    let x = ((2.0 * left + MAC_BRIDGE_CELL.0 - w) / 2.0).trunc();
+    mac_picker_rect(
+        mac_bridge_unit(dialog, count),
+        dialog,
+        x,
+        cell_top + top,
+        x + w,
+        cell_top + bottom,
+    )
+}
+
+/// `SetRect(d4, top + 10, d4 + w, top + 25)` for "Info".
+pub(super) fn mac_bridge_info_rect(dialog: FloatRect, count: usize, slot: usize) -> FloatRect {
+    mac_bridge_centred_button(dialog, count, slot, "Info", (10.0, 25.0))
+}
+
+/// `SetRect(d4, bottom - 25, d4 + w, bottom - 10)` for the type's name.
+pub(super) fn mac_bridge_choose_rect(
+    dialog: FloatRect,
+    count: usize,
+    slot: usize,
+    bridge_type: u8,
+) -> FloatRect {
+    let name = super::dialog_content::PE_BRIDGE_TYPE_NAMES[usize::from(bridge_type).min(6)];
+    let h = MAC_BRIDGE_CELL.1;
+    mac_bridge_centred_button(dialog, count, slot, name, (h - 25.0, h - 10.0))
+}
+
+/// `SetRect(right - 14 - StringWidth("None"), 8, right - 8, 23)`, the
+/// default button.
+pub(super) fn mac_bridge_cancel_rect(dialog: FloatRect, count: usize) -> FloatRect {
+    let w = mac_bridge_base_w(count);
+    mac_picker_rect(
+        mac_bridge_unit(dialog, count),
+        dialog,
+        w - 14.0 - mac_bridge_text_width(MAC_BRIDGE_CANCEL_LABEL),
+        8.0,
+        w - 8.0,
+        23.0,
+    )
+}
+
+/// A point in Mac pixels from the cell's top-left corner.
+pub(super) fn mac_bridge_cell_point(
+    dialog: FloatRect,
+    count: usize,
+    slot: usize,
+    (x, y): (f32, f32),
+) -> Vec2 {
+    let cell = mac_bridge_cell_rect(dialog, count, slot);
+    let u = mac_bridge_unit(dialog, count);
+    Vec2::new(cell.x + x * u, cell.y + y * u)
 }
 
 pub(super) fn sign_dialog_rect(window_size: (u32, u32)) -> FloatRect {

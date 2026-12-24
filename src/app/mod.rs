@@ -1150,6 +1150,7 @@ struct ViewerState {
     /// PE day-22 `dwCityFunds < -100000` → `GAMEOVER_BANKRUPT` (once per load).
     announced_bankruptcy: bool,
     bankruptcy_dialog_pending: bool,
+    game_over_leaves_city: bool,
     win95_game_over_elapsed: Duration,
     edit_map_generation_seed: u32,
     edit_map_sliders: ui::EditMapSliderValues,

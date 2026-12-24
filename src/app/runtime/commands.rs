@@ -23,6 +23,11 @@ pub(super) fn drain_commands(
     let sound = assets.sound;
     let city_music = assets.city_music;
     let audio = assets.audio;
+    if std::mem::take(&mut state.game_over_leaves_city) {
+        input.return_to_title = true;
+        input.running = false;
+        return Ok(());
+    }
     let mut deferred = std::collections::VecDeque::new();
     while let Some(command) = pop_command() {
         if input.blocking_file_dialog()
@@ -86,11 +91,6 @@ pub(super) fn drain_commands(
                     }
                 }
             }
-        }
-        if matches!(&command, AppCommand::MacGameOverChooser) {
-            input.return_to_title = true;
-            input.running = false;
-            break;
         }
         if matches!(&command, AppCommand::ReturnToTitle) {
             if confirm_return_to_title(window) {
@@ -879,7 +879,6 @@ pub(super) fn drain_commands(
             | AppCommand::SetSpeed(_)
             | AppCommand::SetTool(_)
             | AppCommand::ReturnToTitle
-            | AppCommand::MacGameOverChooser
             | AppCommand::ContinueAfterClose(_)
             | AppCommand::RotateView(_) => {
                 unreachable!("state command should have been handled before runtime match")

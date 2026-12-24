@@ -304,7 +304,7 @@ impl CityInfoDialog {
         )
     }
 
-    pub(super) fn mac_game_over_ends_city(self) -> bool {
+    pub(super) fn game_over_ends_city(self) -> bool {
         matches!(self, Self::ScenarioFailed | Self::Bankruptcy)
     }
 

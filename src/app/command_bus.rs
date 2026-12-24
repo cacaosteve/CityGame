@@ -135,8 +135,6 @@ pub(super) enum AppCommand {
     InspectTile,
     InspectHoverTile,
     ReturnToTitle,
-    /// Mac GameOver cases 0 and 2 leave the city for the start-up chooser.
-    MacGameOverChooser,
     OpenCityInfo(CityInfoDialog),
     OpenMacPaper(u8),
     PeDebug(u8),

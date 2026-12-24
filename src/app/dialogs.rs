@@ -873,10 +873,18 @@ impl ViewerState {
                 .is_some()
     }
 
+    /// Mac CODE 14 `0x2050` cases 0 and 2 loop the start-up chooser; PE
+    /// `0x4149b0` cases 0 and 2 set controller state 7 (`0x4c7334`), the
+    /// `FUN_0040AD90` menu-selection route. Case 1 resumes the city.
     pub(super) fn close_game_over_dialog(&mut self) {
+        let ends_city = self
+            .city_info_dialog
+            .is_some_and(CityInfoDialog::game_over_ends_city);
         self.close_city_info_dialog();
         if std::mem::take(&mut self.bankruptcy_dialog_pending) {
             self.open_city_info_dialog(CityInfoDialog::Bankruptcy);
+        } else if ends_city {
+            self.game_over_leaves_city = true;
         }
     }
 

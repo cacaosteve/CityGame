@@ -197,6 +197,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         announced_scenario_outcome: None,
         announced_bankruptcy: false,
         bankruptcy_dialog_pending: false,
+        game_over_leaves_city: false,
         win95_game_over_elapsed: std::time::Duration::ZERO,
         edit_map_generation_seed: MacToolboxRng::DEFAULT_SEED,
         edit_map_sliders: ui::EditMapSliderValues::default(),

@@ -6758,15 +6758,19 @@ fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
 
     let mut state = test_state(blank_city_layout_fixture("picture.sc2", "Picture"));
     state.engine_fidelity = EngineFidelity::Mac68k;
-    state.open_city_info_dialog(CityInfoDialog::ScenarioFailed);
+    state.open_city_info_dialog(CityInfoDialog::ScenarioWon);
     assert!(CityInfoDialog::ScenarioWon.holds_mac_simulation());
     assert!(state.dismiss_mac_picture_dialog());
+    assert!(!state.game_over_leaves_city);
+    state.open_city_info_dialog(CityInfoDialog::ScenarioFailed);
+    assert!(state.dismiss_mac_picture_dialog());
     assert_eq!(state.city_info_dialog, None);
+    assert!(state.game_over_leaves_city);
     assert!(!state.dismiss_mac_picture_dialog());
     // Cases 0 and 2 leave the city for the start-up chooser; case 1 resumes.
-    assert!(CityInfoDialog::ScenarioFailed.mac_game_over_ends_city());
-    assert!(CityInfoDialog::Bankruptcy.mac_game_over_ends_city());
-    assert!(!CityInfoDialog::ScenarioWon.mac_game_over_ends_city());
+    assert!(CityInfoDialog::ScenarioFailed.game_over_ends_city());
+    assert!(CityInfoDialog::Bankruptcy.game_over_ends_city());
+    assert!(!CityInfoDialog::ScenarioWon.game_over_ends_city());
 }
 
 #[test]
@@ -6852,9 +6856,16 @@ fn win95_game_over_outcomes_use_dialog_163() {
     state.tick_win95_game_over_timer(std::time::Duration::from_secs(1));
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Bankruptcy));
     assert_eq!(state.win95_game_over_elapsed, std::time::Duration::ZERO);
+    // A queued dialog runs first; then case 2 enters controller state 7.
+    assert!(!state.game_over_leaves_city);
     state.close_game_over_dialog();
     assert_eq!(state.city_info_dialog, None);
     assert!(!state.pe_dialog_owns_input());
+    assert!(state.game_over_leaves_city);
+    state.game_over_leaves_city = false;
+    state.open_city_info_dialog(CityInfoDialog::ScenarioWon);
+    state.close_game_over_dialog();
+    assert!(!state.game_over_leaves_city, "case 1 resumes the city");
 }
 
 #[test]

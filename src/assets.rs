@@ -326,6 +326,71 @@ pub fn load_newspaper_pictures(roots: &[PathBuf]) -> Result<Option<AtlasSource>>
     Ok((!frames.is_empty()).then(|| AtlasSource::from_rgba("newspaper_pictures", atlas, frames)))
 }
 
+/// Mac PICT 503, the two-row Power popup drawn by CODE 11 `0x346`
+/// ("PictMenu"), scaled like the PICT 500 palette sheet.
+pub fn load_mac_power_menu_picture(asset_root: impl AsRef<Path>) -> Result<Option<AtlasSource>> {
+    let path = asset_root.as_ref().join("pict/PICT_00503.png");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let image = image::open(&path)?.to_rgba8();
+    if image.dimensions() != (MAC_POWER_MENU_W, MAC_POWER_MENU_H) {
+        return Ok(None);
+    }
+    let (w, h) = (MAC_POWER_MENU_W * 8, MAC_POWER_MENU_H * 8);
+    let normal = image::imageops::resize(&image, w, h, image::imageops::FilterType::Nearest);
+    let mut sheet = image::RgbaImage::new(w, h * 2);
+    image::imageops::replace(&mut sheet, &normal, 0, 0);
+    image::imageops::replace(
+        &mut sheet,
+        &mac_pressed_menu_picture(&normal),
+        0,
+        i64::from(h),
+    );
+    let frame = |id: u32, y: u32| AtlasFrame {
+        file: path.to_string_lossy().into_owned(),
+        index: id - 1,
+        id,
+        source_offset: 0,
+        x: 0,
+        y,
+        w,
+        h,
+        logical_size: None,
+        anchor: None,
+    };
+    Ok(Some(AtlasSource::from_rgba(
+        "mac_power_menu",
+        sheet,
+        vec![frame(1, 0), frame(2, h)],
+    )))
+}
+
+/// `pltt 0` entries `0x8a..=0x9a`, the grey ramp.
+const MAC_GREY_RAMP: [u8; 17] = [
+    243, 227, 215, 199, 187, 171, 159, 143, 131, 115, 103, 87, 75, 59, 47, 31, 19,
+];
+
+/// CODE 6 `0x572` highlights a PictMenu cell by rewriting each pixel index
+/// `0x8a..=0x9a` to `0x124 - index`, mirroring the grey ramp.
+pub fn mac_pressed_menu_picture(image: &image::RgbaImage) -> image::RgbaImage {
+    let mut pressed = image.clone();
+    for pixel in pressed.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        if r == g
+            && g == b
+            && let Some(index) = MAC_GREY_RAMP.iter().position(|&grey| grey == r)
+        {
+            let grey = MAC_GREY_RAMP[MAC_GREY_RAMP.len() - 1 - index];
+            pixel.0 = [grey, grey, grey, a];
+        }
+    }
+    pressed
+}
+
+pub const MAC_POWER_MENU_W: u32 = 73;
+pub const MAC_POWER_MENU_H: u32 = 30;
+
 /// Project-authored high-density toolbar sheets are used with every original game edition.
 pub fn load_ui_palette_sources(asset_root: impl AsRef<Path>) -> Result<Vec<AtlasSource>> {
     fn bundled(name: &str, bytes: &[u8]) -> Result<AtlasSource> {

@@ -110,6 +110,7 @@ pub fn build_palette_ui(
     if let Some(menu) = open_menu {
         push_tool_menu_popup(
             &mut solids,
+            &mut images,
             logical_size,
             pixel_scale,
             mode,
@@ -118,6 +119,7 @@ pub fn build_palette_ui(
             disabled,
             renderer.dark_appearance(),
             mac_labels,
+            renderer.mac_power_menu_atlas(),
         );
     }
 
@@ -209,8 +211,60 @@ fn tool_family(tool: EditTool) -> EditTool {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct ToolMenuGeometry {
+    x: f32,
+    y: f32,
+    w: f32,
+    item_h: f32,
+    scale: f32,
+}
+
+/// The Mac Power popup is the PictMenu of CODE 11 `0x346`: PICT 503 split
+/// into one column of two 15-pixel rows. Other popups list their labels.
+fn mac_power_pict_menu(menu: ToolMenu, mac_labels: bool) -> bool {
+    mac_labels && menu == ToolMenu::Power
+}
+
+fn tool_menu_geometry(
+    logical_size: (u32, u32),
+    pixel_scale: f32,
+    mode: AppMode,
+    menu: ToolMenu,
+    mac_labels: bool,
+) -> Option<ToolMenuGeometry> {
+    let button = menu_button_rect(logical_size, pixel_scale, mode, menu)?;
+    let metrics = UiMetrics::for_logical_height(logical_size.1.max(logical_size.0));
+    let scale = (metrics.palette_scale * pixel_scale).round().max(1.0);
+    let items = tool_menu_items(menu);
+    let (menu_w, item_h) = if mac_power_pict_menu(menu, mac_labels) {
+        (
+            crate::assets::MAC_POWER_MENU_W as f32 * scale,
+            (crate::assets::MAC_POWER_MENU_H / 2) as f32 * scale,
+        )
+    } else {
+        let text_w = items
+            .iter()
+            .map(|item| menu_text_width(item.label_for(mac_labels), scale))
+            .fold(0.0, f32::max);
+        (text_w + 8.0 * scale, 9.0 * scale)
+    };
+    let menu_h = items.len() as f32 * item_h;
+    let screen_w = logical_size.0 as f32 * pixel_scale;
+    let screen_h = logical_size.1 as f32 * pixel_scale;
+    Some(ToolMenuGeometry {
+        x: (button.x + button.w - scale).clamp(0.0, (screen_w - menu_w).max(0.0)),
+        y: button.y.clamp(0.0, (screen_h - menu_h).max(0.0)),
+        w: menu_w,
+        item_h,
+        scale,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
 fn push_tool_menu_popup(
     solids: &mut Vec<UiSolid>,
+    images: &mut Vec<UiImage>,
     logical_size: (u32, u32),
     pixel_scale: f32,
     mode: AppMode,
@@ -219,27 +273,45 @@ fn push_tool_menu_popup(
     disabled: &[UiAction],
     dark: bool,
     mac_labels: bool,
+    mac_power_menu_atlas: Option<usize>,
 ) {
-    let Some(button) = menu_button_rect(logical_size, pixel_scale, mode, menu) else {
+    let Some(ToolMenuGeometry {
+        x,
+        y,
+        w: menu_w,
+        item_h,
+        scale,
+    }) = tool_menu_geometry(logical_size, pixel_scale, mode, menu, mac_labels)
+    else {
         return;
     };
-    let metrics = UiMetrics::for_logical_height(logical_size.1.max(logical_size.0));
-    let scale = (metrics.palette_scale * pixel_scale).round().max(1.0);
     let items = tool_menu_items(menu);
     let padding_x = 4.0 * scale;
     let padding_y = 2.0 * scale;
-    let item_h = 9.0 * scale;
-    let text_w = items
-        .iter()
-        .map(|item| menu_text_width(item.label_for(mac_labels), scale))
-        .fold(0.0, f32::max);
-    let menu_w = text_w + padding_x * 2.0;
     let menu_h = items.len() as f32 * item_h;
-    let screen_w = logical_size.0 as f32 * pixel_scale;
-    let screen_h = logical_size.1 as f32 * pixel_scale;
-    let x = (button.x + button.w - scale).clamp(0.0, (screen_w - menu_w).max(0.0));
-    let y = button.y.clamp(0.0, (screen_h - menu_h).max(0.0));
     let depth = UI_DEPTH + 20.0;
+    if mac_power_pict_menu(menu, mac_labels)
+        && let Some(atlas) = mac_power_menu_atlas
+    {
+        let row_src_h = crate::assets::MAC_POWER_MENU_H / 2 * 8;
+        for (index, item) in items.iter().enumerate() {
+            let selected = menu_item_matches_active_tool(item.tool, active_tool);
+            images.push(UiImage {
+                atlas,
+                src_x: 0,
+                src_y: index as u32 * row_src_h + if selected { row_src_h * 2 } else { 0 },
+                src_w: crate::assets::MAC_POWER_MENU_W * 8,
+                src_h: row_src_h,
+                x,
+                y: y + index as f32 * item_h,
+                w: menu_w,
+                h: item_h,
+                depth,
+                tint: [1.0, 1.0, 1.0, 1.0],
+            });
+        }
+        return;
+    }
     solids.push(UiSolid {
         x,
         y,
@@ -483,26 +555,18 @@ fn menu_item_rects(
     menu: ToolMenu,
     mac_labels: bool,
 ) -> Vec<(ToolMenuItem, ScreenRect)> {
-    let Some(button) = menu_button_rect(logical_size, pixel_scale, mode, menu) else {
+    let Some(ToolMenuGeometry {
+        x,
+        y,
+        w: menu_w,
+        item_h,
+        ..
+    }) = tool_menu_geometry(logical_size, pixel_scale, mode, menu, mac_labels)
+    else {
         return Vec::new();
     };
-    let metrics = UiMetrics::for_logical_height(logical_size.1.max(logical_size.0));
-    let scale = (metrics.palette_scale * pixel_scale).round().max(1.0);
-    let items = tool_menu_items(menu);
-    let padding_x = 4.0 * scale;
-    let item_h = 9.0 * scale;
-    let text_w = items
-        .iter()
-        .map(|item| menu_text_width(item.label_for(mac_labels), scale))
-        .fold(0.0, f32::max);
-    let menu_w = text_w + padding_x * 2.0;
-    let menu_h = items.len() as f32 * item_h;
-    let screen_w = logical_size.0 as f32 * pixel_scale;
-    let screen_h = logical_size.1 as f32 * pixel_scale;
-    let x = (button.x + button.w - scale).clamp(0.0, (screen_w - menu_w).max(0.0));
-    let y = button.y.clamp(0.0, (screen_h - menu_h).max(0.0));
 
-    items
+    tool_menu_items(menu)
         .iter()
         .enumerate()
         .map(|(index, item)| {

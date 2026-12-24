@@ -736,6 +736,51 @@ fn mac_tool_popups_use_the_ffffdca8_name_table_like_code11_e2() {
 }
 
 #[test]
+fn mac_power_popup_is_the_pict_503_menu_like_code11_346() {
+    let logical = palette_logical_size(AppMode::CityView);
+    let scale = UiMetrics::for_logical_height(logical.1.max(logical.0))
+        .palette_scale
+        .round()
+        .max(1.0);
+    let mac = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, true);
+    assert_eq!(
+        mac.iter().map(|(item, _)| item.tool).collect::<Vec<_>>(),
+        vec![EditTool::Power, EditTool::PowerPlant]
+    );
+    for (index, (_, rect)) in mac.iter().enumerate() {
+        assert_eq!((rect.w, rect.h), (73.0 * scale, 15.0 * scale));
+        assert_eq!(rect.y, mac[0].1.y + index as f32 * 15.0 * scale);
+    }
+    let pe = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, false);
+    assert_eq!(pe[0].1.h, 9.0 * scale);
+
+    let mut picture = image::RgbaImage::new(5, 1);
+    for (x, rgba) in [
+        [143, 143, 143, 255],
+        [199, 199, 199, 255],
+        [75, 75, 75, 255],
+        [0, 0, 0, 255],
+        [227, 0, 0, 255],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        picture.put_pixel(x as u32, 0, image::Rgba(rgba));
+    }
+    let pressed = crate::assets::mac_pressed_menu_picture(&picture);
+    assert_eq!(
+        pressed.pixels().map(|pixel| pixel.0).collect::<Vec<_>>(),
+        vec![
+            [115, 115, 115, 255],
+            [59, 59, 59, 255],
+            [187, 187, 187, 255],
+            [0, 0, 0, 255],
+            [227, 0, 0, 255],
+        ]
+    );
+}
+
+#[test]
 fn tool_menu_items_match_observed_sc2k_choices() {
     assert_eq!(
         tool_menu_items(ToolMenu::Residential)

@@ -111,6 +111,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         picker_help: Default::default(),
         bridge_info: None,
         pending_win95_message: None,
+        queued_win95_messages: Vec::new(),
         pending_win95_tunnel_quote: None,
         mac_neighbor_link_sounds: Vec::new(),
         mac_status_title_cursor: None,

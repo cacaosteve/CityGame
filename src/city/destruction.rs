@@ -122,6 +122,11 @@ fn pe_find_uniform_building_footprint(
     vec![(x, y)]
 }
 
+/// RT_STRING `0x211`: "The exodus has begun."
+pub const PE_MESSAGE_EXODUS_BEGUN: u16 = 0x211;
+/// RT_STRING `0x212`: the launch arcos' departure and compensation.
+pub const PE_MESSAGE_LAUNCH_ARCOS_DEPARTED: u16 = 0x212;
+
 impl City {
     /// PE power-plant aging failed-rebuild @ `0x44e606` → `DestroyBuilding(1)`.
     /// CRT PlaceTile rubble on flat XTER; mid-band XTXT clear; XBIT `&= 0x3d`;
@@ -230,8 +235,8 @@ impl City {
 
     /// PE yearly structure epilogue @ `0x44f26a`–`0x44f311`: when Launch arco
     /// `dwTileCount[0xfe]/16 > 300` and `dwArcologyPopulation > 0x5b8d80`,
-    /// play `0x211`, DestroyBuilding mode 1 every XBLD `0xfe` in PE x-major order, adjust funds
-    /// (`0x4ca444`) from the Launch microsim counter (`[esp+0x14]`), then play `0x212`.
+    /// show message `0x211`, DestroyBuilding mode 1 every XBLD `0xfe` in PE x-major order, adjust
+    /// funds (`0x4ca444`) from the Launch microsim counter (`[esp+0x14]`), then show `0x212`.
     pub(super) fn pe_maybe_mass_destroy_launch_arcos(
         &mut self,
         arco_residents_total: u32,
@@ -241,9 +246,8 @@ impl City {
         if footprints <= 300 || arco_residents_total <= 0x005b_8d80 {
             return;
         }
-        // PE @ `0x44f29c`–`0x44f2a1`: `0x4b174f(0x211)` before the map wipe.
-        self.pe_pending_effect_sound_ids
-            .push(crate::audio::SOUND_LAUNCH_ARCO_WIPE_START);
+        // PE @ `0x44f298`–`0x44f2a1`: `AfxMessageBox(0x211, MB_OK)` before the map wipe.
+        self.pe_pending_message_ids.push(PE_MESSAGE_EXODUS_BEGUN);
         // PE Launch counter @ `0x44f003`: one inc per tile_id `0xfe` XMIC row.
         let launch_count = self.structure_microsim_indices_for(254).len();
         let dim = 0x80.min(CITY_WIDTH).min(CITY_HEIGHT);
@@ -271,10 +275,15 @@ impl City {
         let val = launch_count as i32;
         let funds = self.city_funds().wrapping_add(val.wrapping_mul(100_000));
         self.set_city_funds(funds);
-        // PE @ `0x44f2f6`/`0x44f30c`: `0x4b174f(0x212)` after funds write.
-        self.pe_pending_effect_sound_ids
-            .push(crate::audio::SOUND_LAUNCH_ARCO_WIPE_END);
+        // PE @ `0x44f2ef`/`0x44f30c`: `AfxMessageBox(0x212, MB_OK)` after the funds write.
+        self.pe_pending_message_ids
+            .push(PE_MESSAGE_LAUNCH_ARCOS_DEPARTED);
         self.modified = true;
+    }
+
+    /// Drain the simulation's message box string ids in call order.
+    pub fn take_pe_pending_message_ids(&mut self) -> Vec<u16> {
+        std::mem::take(&mut self.pe_pending_message_ids)
     }
 
     /// Drain PE effect sound ids queued by sim (`0x4b174f`); order preserved.

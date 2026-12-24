@@ -244,6 +244,7 @@ impl ViewerState {
                     self.queue_disaster_extra_sounds(sound, 1);
                 }
             }
+            self.show_pe_simulation_messages();
             // OpenSC2K annual utilities: plant-expiry AutoGoto when Options Auto-Goto is on.
             let plant_gotos = self.city.take_pe_pending_auto_goto();
             if self.auto_goto_enabled {

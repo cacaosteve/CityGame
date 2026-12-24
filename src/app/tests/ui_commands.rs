@@ -13713,3 +13713,29 @@ fn win95_power_plant_and_arcology_pickers_follow_templates_113_and_151() {
     );
     assert!(((cancel.y - arcology.y) / du - 127.0).abs() < 0.01);
 }
+
+#[test]
+fn launch_arco_exodus_shows_both_native_message_boxes_in_order() {
+    let mut city = City::new_blank("/tmp/sc2000-exodus.sc2", "Exodus").expect("blank");
+    city.set_building(10, 10, 254);
+    city.pe_dw_tile_count[254] = 301 * 16;
+    let mut crt = Win95CrtRand::new(1);
+    city.pe_maybe_mass_destroy_launch_arcos_for_test(0x005b_8d81, &mut crt);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+
+    state.show_pe_simulation_messages();
+
+    assert_eq!(
+        state.pending_win95_message.as_deref(),
+        Some("The exodus has begun.")
+    );
+    assert_eq!(
+        state.queued_win95_messages,
+        vec![
+            "Your launch arcos have\ndeparted into space to\nfound new worlds. You \nhave been compensated\nfor their construction."
+                .to_owned()
+        ]
+    );
+    assert!(state.take_pending_disaster_extra_sounds().is_empty());
+}

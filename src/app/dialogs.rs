@@ -924,6 +924,27 @@ impl ViewerState {
     /// Mac CODE 14 `0x2050` cases 0 and 2 loop the start-up chooser; PE
     /// `0x4149b0` cases 0 and 2 set controller state 7 (`0x4c7334`), the
     /// `FUN_0040AD90` menu-selection route. Case 1 resumes the city.
+    pub(super) fn queue_win95_message(&mut self, text: &str) {
+        if self.pending_win95_message.is_none() {
+            self.pending_win95_message = Some(text.to_owned());
+        } else {
+            self.queued_win95_messages.push(text.to_owned());
+        }
+    }
+
+    pub(super) fn show_pe_simulation_messages(&mut self) {
+        for id in self.city.take_pe_pending_message_ids() {
+            let text = match id {
+                crate::city::PE_MESSAGE_EXODUS_BEGUN => "The exodus has begun.",
+                crate::city::PE_MESSAGE_LAUNCH_ARCOS_DEPARTED => {
+                    "Your launch arcos have\ndeparted into space to\nfound new worlds. You \nhave been compensated\nfor their construction."
+                }
+                _ => continue,
+            };
+            self.queue_win95_message(text);
+        }
+    }
+
     pub(super) fn close_game_over_dialog(&mut self) {
         if self.city_info_dialog == Some(CityInfoDialog::Parade)
             && let Some(dialog) = self.picture_return_dialog.take()

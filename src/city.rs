@@ -24,6 +24,7 @@ mod construction;
 #[cfg(test)]
 use construction::city_name_from_chunks;
 mod destruction;
+pub use destruction::{PE_MESSAGE_EXODUS_BEGUN, PE_MESSAGE_LAUNCH_ARCOS_DEPARTED};
 pub(crate) use destruction::{
     pe_choose_and_place_corner_bits, pe_destroy_building_corner_origin,
     pe_destroy_building_mode1_render_scatter_draw_count,
@@ -910,6 +911,8 @@ pub struct City {
     pub(crate) pe_w_last_cheat_sound_id: u16,
     /// Ordered PE effect sound ids queued by sim (`0x4b174f`); app drains after the tick.
     pe_pending_effect_sound_ids: Vec<u16>,
+    /// RT_STRING ids for `AfxMessageBox` calls made inside the simulation.
+    pe_pending_message_ids: Vec<u16>,
     /// Plant-expiry (and similar) map centers for Options Auto-Goto; app drains after the tick.
     pe_pending_auto_goto: Vec<(usize, usize)>,
     /// Win95 `dwResidentialPopulation` / prior-month `pZonePops[0]` @ `0x4ca194` (MISC `+0x74`).

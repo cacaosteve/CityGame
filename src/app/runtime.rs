@@ -621,6 +621,9 @@ pub fn run() -> Result<()> {
             if let Some(message) = state.pending_win95_message.take() {
                 super::map_interaction::show_win95_message(&window, &message);
             }
+            for message in std::mem::take(&mut state.queued_win95_messages) {
+                super::map_interaction::show_win95_message(&window, &message);
+            }
             if !mac_fiscal_notice_was_pending
                 && let Some(notice) = state.mac_loop_scheduler.notice.as_mut()
             {

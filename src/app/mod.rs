@@ -1050,6 +1050,8 @@ struct ViewerState {
     bridge_info: Option<u8>,
     /// A Win95 `AfxMessageBox` raised by a worker, shown by the runtime.
     pending_win95_message: Option<String>,
+    /// Message boxes raised after `pending_win95_message`, shown in order.
+    queued_win95_messages: Vec<String>,
     /// The Win95 tunnel tool's Yes/No quote, answered by the runtime.
     pending_win95_tunnel_quote: Option<underground::Win95TunnelQuote>,
     mac_neighbor_link_sounds: Vec<effect_sound::PlacementSound>,

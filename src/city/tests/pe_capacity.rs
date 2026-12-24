@@ -2448,8 +2448,8 @@ fn launch_arco_mass_destroy_when_tile_count_and_pop_gate() {
     );
     assert_eq!(city.city_funds(), 1_000, "refuse must not touch funds");
     assert!(
-        city.take_pe_pending_effect_sound_ids().is_empty(),
-        "refuse must not queue wipe sounds"
+        city.take_pe_pending_message_ids().is_empty(),
+        "refuse must not queue the exodus messages"
     );
     city.pe_maybe_mass_destroy_launch_arcos_for_test(0x005b_8d81, &mut crt);
     assert_eq!(city.microsim_at(index).map(|r| r.tile_id), Some(0));
@@ -2472,14 +2472,16 @@ fn launch_arco_mass_destroy_when_tile_count_and_pop_gate() {
     }
     // One Launch microsim row → funds + 100,000.
     assert_eq!(city.city_funds(), 1_000i32.wrapping_add(100_000));
-    // PE @ `0x44f29c` then `0x44f2f6`: `0x211` before wipe, `0x212` after funds.
+    // PE @ `0x44f29c` then `0x44f2f6`: AfxMessageBox `0x211` before the
+    // wipe and `0x212` after funds; no effect sound.
     assert_eq!(
-        city.take_pe_pending_effect_sound_ids(),
+        city.take_pe_pending_message_ids(),
         vec![
-            crate::audio::SOUND_LAUNCH_ARCO_WIPE_START,
-            crate::audio::SOUND_LAUNCH_ARCO_WIPE_END
+            crate::city::PE_MESSAGE_EXODUS_BEGUN,
+            crate::city::PE_MESSAGE_LAUNCH_ARCOS_DEPARTED
         ]
     );
+    assert!(city.take_pe_pending_effect_sound_ids().is_empty());
 }
 
 #[test]

@@ -5,7 +5,8 @@
 //! accounting retain their existing owners.
 
 use super::dialog_content::{
-    WIN95_INDUSTRY_FRAME, win95_industry_window_click_rate, win95_industry_window_drag_rate,
+    WIN95_INDUSTRY_FRAME, mac_industry_window_click_row, mac_industry_window_drag_rate,
+    win95_industry_window_click_rate, win95_industry_window_drag_rate,
     win95_industry_window_values,
 };
 use super::{
@@ -307,28 +308,13 @@ impl ViewerState {
             if industry_index >= super::INDUSTRY_COUNT {
                 return false;
             }
-            let mut rows = mac_industry_stats_for_city(&self.city);
+            let rows = mac_industry_stats_for_city(&self.city);
             let current = rows[industry_index].tax;
             let next = current.saturating_add(delta).clamp(0, 20);
             if next == current {
                 return false;
             }
-            rows[industry_index].tax = next;
-            // CODE 5 writes the selected WORD, then calls CODE 4 export 228
-            // with step zero: it clamps all rows and publishes their average.
-            let mut sum = 0;
-            for (index, row) in rows.iter().enumerate() {
-                let rate = row.tax.clamp(0, 20) as u32;
-                sum += rate;
-                self.city.set_mac_state_misc_u32_at(
-                    industry_tax_misc_offset(index).expect("valid Mac industry row"),
-                    rate,
-                );
-            }
-            if let Some(offset) = tax_rate_misc_offset_for_city(&self.city, 2) {
-                self.city.set_mac_state_misc_u32_at(offset, (sum + 6) / 11);
-            }
-            self.city.mark_all_dirty();
+            self.publish_mac_industry_tax(&rows, industry_index, next, false);
             return true;
         }
         let Some(offset) = industry_tax_misc_offset(industry_index) else {
@@ -347,13 +333,30 @@ impl ViewerState {
         true
     }
 
-    /// Win95 City Industry Tax Rates click (`0x4715e0`): store the rate in the
-    /// clicked row (every row while Alt is held, `0x42b480`), then `0x473d80(0)`
-    /// clamps all rows and publishes `(sum + 6) / 11` as the industrial rate.
-    pub(super) fn win95_industry_window_click(&mut self, x: i32, y: i32) -> bool {
+    /// Alt on Win95 (`0x42b480`), Option on Mac (`0x292`, `GetKeys` bit `0x3a`).
+    fn industry_fill_all_rows(&self) -> bool {
+        if self.engine_fidelity.uses_win95() {
+            self.query_debug_key_down
+        } else {
+            self.option_key_down
+        }
+    }
+
+    /// City Industry Tax Rates press. Win95 `0x4715e0` stores the rate in the
+    /// clicked row (every row with Alt, even when unchanged), then
+    /// `0x473d80(0)` clamps all rows and publishes `(sum + 6) / 11`. Mac CODE 5
+    /// `indConte` runs its StillDown body once at the press point.
+    pub(super) fn industry_window_click(&mut self, x: i32, y: i32) -> bool {
         self.industry_window_drag_row = None;
         if self.industry_window_mode != 1 {
             return false;
+        }
+        if !self.engine_fidelity.uses_win95() {
+            let Some(row) = mac_industry_window_click_row((x, y)) else {
+                return false;
+            };
+            self.industry_window_drag_row = Some(row);
+            return self.industry_window_drag(x);
         }
         let rows = industry_stats_for_city(&self.city);
         let (_, max) = win95_industry_window_values(&rows, 1);
@@ -362,7 +365,7 @@ impl ViewerState {
             return false;
         };
         self.industry_window_drag_row = Some(row);
-        let all = self.query_debug_key_down;
+        let all = self.industry_fill_all_rows();
         if !all && rows[row].tax as i16 as i32 == rate {
             return false;
         }
@@ -370,15 +373,25 @@ impl ViewerState {
         true
     }
 
-    /// Win95 City Industry OnMouseMove `0x471800`: while captured in Tax Rates
-    /// mode, rate `(x-l)*max/trunc(w)` (integer) for the captured row only; y
-    /// is ignored and an unchanged row skips even the Alt fill.
-    pub(super) fn win95_industry_window_drag(&mut self, x: i32) -> bool {
+    /// Captured City Industry drag for the pressed row only; y is ignored and
+    /// an unchanged row skips even the Alt/Option fill. Win95 OnMouseMove
+    /// `0x471800` uses `(x-l)*max/trunc(w)`; Mac `indConte` `((h-l-1)*3)/7`.
+    pub(super) fn industry_window_drag(&mut self, x: i32) -> bool {
         let Some(row) = self.industry_window_drag_row else {
             return false;
         };
         if self.industry_window_mode != 1 {
             return false;
+        }
+        let all = self.industry_fill_all_rows();
+        if !self.engine_fidelity.uses_win95() {
+            let rows = mac_industry_stats_for_city(&self.city);
+            let rate = mac_industry_window_drag_rate(x);
+            if rows[row].tax as i16 as i32 == rate {
+                return false;
+            }
+            self.publish_mac_industry_tax(&rows, row, rate, all);
+            return true;
         }
         let rows = industry_stats_for_city(&self.city);
         let (_, max) = win95_industry_window_values(&rows, 1);
@@ -386,13 +399,43 @@ impl ViewerState {
         if rows[row].tax as i16 as i32 == rate {
             return false;
         }
-        self.publish_win95_industry_tax(&rows, row, rate, self.query_debug_key_down);
+        self.publish_win95_industry_tax(&rows, row, rate, all);
         true
     }
 
-    /// Win95 City Industry OnLButtonUp `0x4717d0`.
-    pub(in crate::app) fn end_win95_industry_window_drag(&mut self) -> bool {
+    /// Win95 OnLButtonUp `0x4717d0`; Mac StillDown turning false.
+    pub(in crate::app) fn end_industry_window_drag(&mut self) -> bool {
         self.industry_window_drag_row.take().is_some()
+    }
+
+    /// Mac CODE 5 writes the selected WORD (all rows with Option), then calls
+    /// CODE 4 export 228 (`0x742`) with step zero: it clamps all rows and
+    /// publishes their average.
+    fn publish_mac_industry_tax(
+        &mut self,
+        rows: &[IndustryStats; INDUSTRY_COUNT],
+        row: usize,
+        rate: i32,
+        all: bool,
+    ) {
+        let mut sum = 0;
+        for (index, current) in rows.iter().enumerate() {
+            let value = if all || index == row {
+                rate
+            } else {
+                current.tax
+            };
+            let value = value.clamp(0, 20) as u32;
+            sum += value;
+            self.city.set_mac_state_misc_u32_at(
+                industry_tax_misc_offset(index).expect("valid Mac industry row"),
+                value,
+            );
+        }
+        if let Some(offset) = tax_rate_misc_offset_for_city(&self.city, 2) {
+            self.city.set_mac_state_misc_u32_at(offset, (sum + 6) / 11);
+        }
+        self.city.mark_all_dirty();
     }
 
     fn publish_win95_industry_tax(

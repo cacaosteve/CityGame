@@ -1060,6 +1060,7 @@ fn handle_keyboard_event(
             ..
         } => {
             input.option_down = true;
+            state.option_key_down = true;
             if state.engine_fidelity.uses_win95() {
                 state.query_debug_key_down = true;
             }
@@ -1069,6 +1070,7 @@ fn handle_keyboard_event(
             ..
         } => {
             input.option_down = false;
+            state.option_key_down = false;
             if state.engine_fidelity.uses_win95() {
                 state.query_debug_key_down = false;
             }
@@ -1886,7 +1888,7 @@ fn handle_mouse_event(
                 return Ok(());
             }
             state.end_status_panel_drag();
-            if state.end_win95_industry_window_drag() {
+            if state.end_industry_window_drag() {
                 input.painting = false;
                 input.dragging = false;
                 return Ok(());
@@ -1990,7 +1992,7 @@ fn handle_mouse_event(
             if state.drag_info_panel(input.mouse_pos, renderer.size()) {
                 return Ok(());
             }
-            if state.drag_win95_industry_window(input.mouse_pos, renderer.size()) {
+            if state.drag_industry_window(input.mouse_pos, renderer.size()) {
                 state.update_window_title(video, window.id());
                 return Ok(());
             }

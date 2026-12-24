@@ -336,13 +336,14 @@ pub(super) fn apply_city_info_dialog_action(
             }
         }
         CityInfoDialogAction::SetIndustryWindowMode(mode) => {
-            if state.industry_window_mode != mode {
+            // Mac indConte plays `0x1f9` and redraws on every button press.
+            if state.industry_window_mode != mode || !state.engine_fidelity.uses_win95() {
                 state.industry_window_mode = mode;
                 state.play_click_sound(sound);
             }
         }
-        CityInfoDialogAction::Win95IndustryWindowClick { x, y } => {
-            if state.win95_industry_window_click(x, y) {
+        CityInfoDialogAction::IndustryWindowClick { x, y } => {
+            if state.industry_window_click(x, y) {
                 state.update_window_title(video, window.id());
             }
         }
@@ -356,15 +357,6 @@ pub(super) fn apply_city_info_dialog_action(
             state.toggle_ordinance(index);
             state.play_click_sound(sound);
             state.update_window_title(video, window.id());
-        }
-        CityInfoDialogAction::AdjustIndustryTax {
-            industry_index,
-            delta,
-        } => {
-            if state.adjust_industry_tax_rate(industry_index, delta) {
-                state.play_click_sound(sound);
-                state.update_window_title(video, window.id());
-            }
         }
         CityInfoDialogAction::AdjustBudgetTax { tax_index, delta } => {
             let changed = if state.engine_fidelity.uses_win95() {
@@ -912,38 +904,21 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             });
         }
     }
-    if active_dialog == CityInfoDialog::Industry && fidelity.uses_win95() {
+    if active_dialog == CityInfoDialog::Industry {
+        let mac = !fidelity.uses_win95();
         for mode in 0..WIN95_INDUSTRY_MODES.len() as u8 {
-            if point_in_float_rect(screen, win95_industry_mode_rect(dialog, mode)) {
+            if point_in_float_rect(screen, industry_mode_rect(dialog, mode, mac)) {
                 return Some(CityInfoDialogAction::SetIndustryWindowMode(mode));
             }
         }
-        let (x, y) = win95_industry_dialog_point(dialog, screen);
-        let (l, t, r, b) = WIN95_INDUSTRY_FRAME;
+        let (x, y) = industry_window_point(dialog, screen, mac);
+        let (l, t, r, b) = if mac {
+            MAC_INDUSTRY_GRAPH
+        } else {
+            WIN95_INDUSTRY_FRAME
+        };
         return (x >= l && x < r && y >= t && y < b)
-            .then_some(CityInfoDialogAction::Win95IndustryWindowClick { x, y });
-    }
-    if active_dialog == CityInfoDialog::Industry {
-        for industry_index in 0..INDUSTRY_COUNT {
-            if point_in_float_rect(
-                screen,
-                industry_tax_adjust_rect(dialog, industry_index, false),
-            ) {
-                return Some(CityInfoDialogAction::AdjustIndustryTax {
-                    industry_index,
-                    delta: -BUDGET_TAX_STEP,
-                });
-            }
-            if point_in_float_rect(
-                screen,
-                industry_tax_adjust_rect(dialog, industry_index, true),
-            ) {
-                return Some(CityInfoDialogAction::AdjustIndustryTax {
-                    industry_index,
-                    delta: BUDGET_TAX_STEP,
-                });
-            }
-        }
+            .then_some(CityInfoDialogAction::IndustryWindowClick { x, y });
     }
     if active_dialog == CityInfoDialog::Ordinances {
         for index in 0..ORDINANCE_CHOICES.len() {

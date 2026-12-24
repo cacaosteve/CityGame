@@ -534,16 +534,12 @@ pub(super) enum CityInfoDialogAction {
     SetGraphScale(GraphScale),
     SetPopulationWindowMode(u8),
     SetIndustryWindowMode(u8),
-    /// Win95 City Industry click in dialog pixels; resolved against the live scale.
-    Win95IndustryWindowClick {
+    /// City Industry press in window pixels (Win95 dialog `0xa0`, Mac `initIndW`).
+    IndustryWindowClick {
         x: i32,
         y: i32,
     },
     ToggleOrdinance(usize),
-    AdjustIndustryTax {
-        industry_index: usize,
-        delta: i32,
-    },
     AdjustBudgetTax {
         tax_index: usize,
         delta: i32,
@@ -1333,6 +1329,59 @@ pub(super) fn win95_industry_window_drag_rate(
     x: i32,
 ) -> i32 {
     ((x - l).wrapping_mul(max) / (r - l)).clamp(0, 20)
+}
+
+/// Mac City Industry window (CODE 15 `initIndW`, 160x194): graph rect
+/// `ffffb236` = (86,18)-(156,170), buttons `ffffe2ea + 8*mode`, names at
+/// (2, 29+14i) with leader lines to x=68. Rects are `(left, top, right, bottom)`.
+pub(super) const MAC_INDUSTRY_CLIENT: (f32, f32) = (160.0, 194.0);
+pub(super) const MAC_INDUSTRY_GRAPH: (i32, i32, i32, i32) = (86, 18, 156, 170);
+pub(super) const MAC_INDUSTRY_BUTTONS: [(i32, i32, i32, i32); 3] =
+    [(2, 176, 54, 192), (54, 176, 106, 192), (106, 176, 158, 192)];
+pub(super) const MAC_INDUSTRY_LEADER_RIGHT: i32 = 68;
+const MAC_INDUSTRY_ROW_PITCH: i32 = 14;
+
+/// Mac CODE 11 `DrawInd` `0x346e..0x34d8`: `SetRect(left, top+14i+2,
+/// left + 70*v/max, top+14i+10)` with 32-bit `mulu.l`/`divs.l`. QuickDraw
+/// paints nothing for empty rects, so zero and negative values draw no bar.
+pub(super) fn mac_industry_window_bars(
+    values: &[i32; INDUSTRY_COUNT],
+    max: i32,
+) -> Vec<(usize, (i32, i32, i32, i32))> {
+    let (l, t, r, _) = MAC_INDUSTRY_GRAPH;
+    values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, &value)| {
+            let right = value.wrapping_mul(r - l) / max + l;
+            let top = t + MAC_INDUSTRY_ROW_PITCH * index as i32;
+            (right > l).then_some((index, (l, top + 2, right, top + 10)))
+        })
+        .collect()
+}
+
+/// Mac `DrawInd` `0x34ee..0x352a`: x of the 50%-pattern line at the city rate.
+pub(super) fn mac_industry_window_tax_line_x(city_tax: i32, max: i32) -> i32 {
+    let (l, _, r, _) = MAC_INDUSTRY_GRAPH;
+    city_tax.wrapping_mul(r - l) / max + l
+}
+
+/// Mac CODE 5 `indConte` `0x3224..0x325c`: `PtInRect(graph)`, row
+/// `(v-top)/14`; the StillDown loop rate is `((h-left-1)*3)/7` clamped to
+/// `0..=20` (fixed 30/70 scale, independent of the drawn maximum).
+pub(super) fn mac_industry_window_click_row((x, y): (i32, i32)) -> Option<usize> {
+    let (l, t, r, b) = MAC_INDUSTRY_GRAPH;
+    if x < l || x >= r || y < t || y >= b {
+        return None;
+    }
+    usize::try_from((y - t) / MAC_INDUSTRY_ROW_PITCH)
+        .ok()
+        .filter(|&row| row < INDUSTRY_COUNT)
+}
+
+pub(super) fn mac_industry_window_drag_rate(x: i32) -> i32 {
+    let left = MAC_INDUSTRY_GRAPH.0;
+    (((x - left - 1) as i16).wrapping_mul(3) / 7).clamp(0, 20) as i32
 }
 
 /// Mac Population window `0x82` (210x154): CODE 15 `0xedc` frame, CODE 11

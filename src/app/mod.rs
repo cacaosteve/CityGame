@@ -359,9 +359,9 @@ use dialogs::{
     budget_bond_button_rect, city_info_close_rect, city_info_dialog_hit_test,
     city_info_dialog_rect, city_info_dialog_rect_for, city_map_cell_color,
     city_map_cell_rect_for_tile, city_map_panel_rect_and_cell, city_map_tile_for_point,
-    graph_legend_rect, graph_panel_xgrp_series, graph_scale_rect, industry_tax_adjust_rect,
-    ordinance_row_rect, point_in_arcology_dialog, point_in_power_plant_dialog,
-    population_panel_demographic_rows, population_panel_demographic_rows_with_power,
+    graph_legend_rect, graph_panel_xgrp_series, graph_scale_rect, ordinance_row_rect,
+    point_in_arcology_dialog, point_in_power_plant_dialog, population_panel_demographic_rows,
+    population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,
     power_plant_cancel_rect, power_plant_card_rect, power_plant_dialog_rect, power_plant_info_rect,
     query_dialog_row_groups, query_general_rows, win95_bridge_choose_rect,
@@ -1206,6 +1206,8 @@ struct ViewerState {
     /// Win95 City Industry captured row `[this+0x60]` while `[this+0x44]` holds
     /// the mouse capture (`0x4715e0` sets, `0x4717d0` clears).
     industry_window_drag_row: Option<usize>,
+    /// Option/Alt held; the City Industry window fills every row with it.
+    option_key_down: bool,
     query_line: String,
     query_is_inspect: bool,
     /// Win95 Alt (`GetKeyState(VK_MENU)`, `0x42b480`) / Mac Command (export 76

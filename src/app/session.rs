@@ -1121,6 +1121,7 @@ impl ViewerState {
             population_window_mode: 0,
             industry_window_mode: 0,
             industry_window_drag_row: None,
+            option_key_down: false,
             query_line: String::new(),
             query_is_inspect: false,
             query_debug_key_down: false,

@@ -1,6 +1,9 @@
 //! Shared geometry and hit-testing for modal and city-information dialogs.
 
-use super::dialog_content::{MAC_POPULATION_BUTTONS, MAC_POPULATION_CLIENT, WIN95_INDUSTRY_CLIENT};
+use super::dialog_content::{
+    MAC_INDUSTRY_BUTTONS, MAC_INDUSTRY_CLIENT, MAC_POPULATION_BUTTONS, MAC_POPULATION_CLIENT,
+    WIN95_INDUSTRY_CLIENT,
+};
 use super::dialogs::{
     ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W, ArcologyDialogAction,
     CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CITY_MAP_GRID, CityInfoDialog,
@@ -44,23 +47,20 @@ impl ViewerState {
         Some((base, origin, scale))
     }
 
-    /// Mouse motion while the Win95 City Industry window holds the capture.
-    pub(in crate::app) fn drag_win95_industry_window(
-        &mut self,
-        screen: Vec2,
-        size: (u32, u32),
-    ) -> bool {
+    /// Mouse motion while the City Industry window holds the capture (Win95
+    /// `[this+0x44]`, Mac CODE 5 `indConte` StillDown loop).
+    pub(in crate::app) fn drag_industry_window(&mut self, screen: Vec2, size: (u32, u32)) -> bool {
         if self.industry_window_drag_row.is_none()
             || self.city_info_dialog != Some(CityInfoDialog::Industry)
-            || !self.engine_fidelity.uses_win95()
         {
             return false;
         }
         let point = self.info_panel_input_point(screen, size);
         let dialog =
             city_info_dialog_rect_for_engine(CityInfoDialog::Industry, size, self.engine_fidelity);
-        let (x, _) = win95_industry_dialog_point(dialog, point);
-        self.win95_industry_window_drag(x);
+        let mac = !self.engine_fidelity.uses_win95();
+        let (x, _) = industry_window_point(dialog, point, mac);
+        self.industry_window_drag(x);
         true
     }
 
@@ -280,27 +280,31 @@ pub(super) fn win95_population_client_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-fn win95_industry_scale(dialog: FloatRect) -> (FloatRect, f32, f32) {
+fn industry_window_scale(dialog: FloatRect, mac: bool) -> (FloatRect, f32, f32) {
     let client = win95_population_client_rect(dialog);
-    let sx = client.w / WIN95_INDUSTRY_CLIENT.0;
-    let sy = client.h / WIN95_INDUSTRY_CLIENT.1;
-    (client, sx, sy)
+    let size = if mac {
+        MAC_INDUSTRY_CLIENT
+    } else {
+        WIN95_INDUSTRY_CLIENT
+    };
+    (client, client.w / size.0, client.h / size.1)
 }
 
-/// Screen point to City Industry dialog pixels (truncated like a `POINT`).
-pub(super) fn win95_industry_dialog_point(dialog: FloatRect, screen: Vec2) -> (i32, i32) {
-    let (client, sx, sy) = win95_industry_scale(dialog);
+/// Screen point to City Industry window pixels (truncated like a `POINT`).
+pub(super) fn industry_window_point(dialog: FloatRect, screen: Vec2, mac: bool) -> (i32, i32) {
+    let (client, sx, sy) = industry_window_scale(dialog, mac);
     (
         ((screen.x - client.x) / sx).floor() as i32,
         ((screen.y - client.y) / sy).floor() as i32,
     )
 }
 
-pub(super) fn win95_industry_rect(
+pub(super) fn industry_window_rect(
     dialog: FloatRect,
     (l, t, r, b): (i32, i32, i32, i32),
+    mac: bool,
 ) -> FloatRect {
-    let (client, sx, sy) = win95_industry_scale(dialog);
+    let (client, sx, sy) = industry_window_scale(dialog, mac);
     FloatRect {
         x: client.x + l as f32 * sx,
         y: client.y + t as f32 * sy,
@@ -309,12 +313,16 @@ pub(super) fn win95_industry_rect(
     }
 }
 
-/// Dialog `0xa0` radio buttons 291..293 at DLU (7|59|114, 134, 40|46|40 x 10).
-pub(super) fn win95_industry_mode_rect(dialog: FloatRect, mode: u8) -> FloatRect {
+/// Win95 dialog `0xa0` radio buttons 291..293 at DLU (7|59|114, 134, 40|46|40
+/// x 10); Mac window buttons `ffffe2ea + 8*mode` (`MAC_INDUSTRY_BUTTONS`).
+pub(super) fn industry_mode_rect(dialog: FloatRect, mode: u8, mac: bool) -> FloatRect {
+    if mac {
+        return industry_window_rect(dialog, MAC_INDUSTRY_BUTTONS[usize::from(mode.min(2))], true);
+    }
     let (x, w) = [(7, 40), (59, 46), (114, 40)][usize::from(mode.min(2))];
     let px = |dlu: i32| (dlu as f32 * 1.5) as i32;
     let py = |dlu: i32| (dlu as f32 * 1.625) as i32;
-    win95_industry_rect(dialog, (px(x), py(134), px(x + w), py(144)))
+    industry_window_rect(dialog, (px(x), py(134), px(x + w), py(144)), false)
 }
 
 /// Win95 dialog `0x80` radio buttons 252..254 at DLU (32/84/136, 124, 52x12)
@@ -386,24 +394,6 @@ pub(super) fn budget_show_bonds_rect(dialog: FloatRect) -> FloatRect {
 
 pub(super) fn budget_bond_button_rect(dialog: FloatRect, issue: bool) -> FloatRect {
     budget_window::bond_rect(dialog, issue)
-}
-
-pub(super) fn industry_row_y(dialog: FloatRect, index: usize) -> f32 {
-    dialog.y + 106.0 + index as f32 * 31.0
-}
-
-pub(super) fn industry_tax_adjust_rect(
-    dialog: FloatRect,
-    industry_index: usize,
-    increase: bool,
-) -> FloatRect {
-    let y = industry_row_y(dialog, industry_index);
-    FloatRect {
-        x: dialog.x + if increase { 498.0 } else { 410.0 },
-        y: y - 6.0,
-        w: 24.0,
-        h: 24.0,
-    }
 }
 
 pub(super) fn ordinance_row_rect(dialog: FloatRect, index: usize) -> FloatRect {

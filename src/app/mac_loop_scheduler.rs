@@ -472,6 +472,15 @@ impl ViewerState {
         });
     }
 
+    /// CODE 3 `0x29ac` shows its window only while `_StillDown` holds the
+    /// click that opened it, then disposes it.
+    pub(super) fn open_mac_hold_notice(&mut self, text: MacNoticeText) {
+        self.open_mac_text_notice(text);
+        if let Some(notice) = self.mac_loop_scheduler.notice.as_mut() {
+            notice.dismissed = true;
+        }
+    }
+
     /// Closes a dismissed or timed-out notice that has no scheduler
     /// continuation.
     pub(super) fn expire_mac_engineers_notice(&mut self) {

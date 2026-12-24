@@ -1139,7 +1139,8 @@ impl ViewerState {
     /// `0x26c0` / `0x2836`: with no units the PE shows `0x78` / `0x7a` /
     /// `0x7c` and the Mac the `0x12fe` templates `ffffaa52` / `aa6a` /
     /// `aa82`. A water or occupied tile plays `0x1f5` and shows `0x79` /
-    /// `0x7b` / `0x7d` once per disaster on the PE.
+    /// `0x7b` / `0x7d` once per disaster on the PE; the Mac shows the
+    /// `0x29ac` hold window (`ffffaa5e` / `aa76` / `aa8e`) on every click.
     pub(super) fn refuse_dispatch(&mut self, x: usize, y: usize, kind: DispatchKind) -> bool {
         const NO_UNITS: [(&str, &[&str]); 3] = [
             (
@@ -1155,10 +1156,19 @@ impl ViewerState {
                 &["Sorry, ", "You have no military to dispatch."],
             ),
         ];
-        const CANT_SEND: [&str; 3] = [
-            "Sorry,\nYou can't send police here.",
-            "Sorry,\nYou can't send firetrucks here.",
-            "Sorry,\nYou can't send units here.",
+        const CANT_SEND: [(&str, &[&str]); 3] = [
+            (
+                "Sorry,\nYou can't send police here.",
+                &["Sorry, ", "You can't send police here."],
+            ),
+            (
+                "Sorry,\nYou can't send firetrucks here.",
+                &["Sorry, ", "You can't send firetrucks here."],
+            ),
+            (
+                "Sorry,\nYou can't send units here.",
+                &["Sorry, ", "You can't send units here."],
+            ),
         ];
         let index = kind.index();
         if self
@@ -1180,11 +1190,12 @@ impl ViewerState {
             .is_some_and(crate::city::TileBits::water_tile)
             || self.city.text_overlay_at(x, y).unwrap_or(0) != 0
             || self.city.dispatch_actor_at(x, y).is_some();
-        if blocked
-            && self.engine_fidelity.uses_win95()
-            && !std::mem::replace(&mut self.win95_dispatch_refusal_shown[index], true)
+        let (win95, mac) = CANT_SEND[index];
+        if blocked && !self.engine_fidelity.uses_win95() {
+            self.open_mac_hold_notice(super::mac_loop_scheduler::MacNoticeText::Template(mac));
+        } else if blocked && !std::mem::replace(&mut self.win95_dispatch_refusal_shown[index], true)
         {
-            self.pending_win95_message = Some(CANT_SEND[index].to_owned());
+            self.pending_win95_message = Some(win95.to_owned());
         }
         blocked
     }

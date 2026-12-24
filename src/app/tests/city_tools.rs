@@ -18652,4 +18652,30 @@ fn dispatch_refusals_show_the_native_messages() {
         ]))
     );
     assert_eq!(state.pending_win95_message, None);
+
+    // Mac CODE 3 0x25b4: a blocked tile opens the 0x29ac window on every
+    // click, held only while the button stays down.
+    state.mac_loop_scheduler.notice = None;
+    state.city.pe_dw_tile_count[210] = 9;
+    state.city.set_text_overlay(31, 31, 0x40);
+    for _ in 0..2 {
+        assert!(state.refuse_dispatch(31, 31, DispatchKind::Police));
+        let notice = state.mac_loop_scheduler.notice.as_mut().unwrap();
+        assert_eq!(
+            notice.text,
+            MacNoticeText::Template(&["Sorry, ", "You can't send police here."])
+        );
+        notice.button_down = true;
+        state.expire_mac_engineers_notice();
+        assert!(state.mac_loop_scheduler.notice.is_some());
+        state
+            .mac_loop_scheduler
+            .notice
+            .as_mut()
+            .unwrap()
+            .button_down = false;
+        state.expire_mac_engineers_notice();
+        assert_eq!(state.mac_loop_scheduler.notice, None);
+    }
+    assert_eq!(state.pending_win95_message, None);
 }

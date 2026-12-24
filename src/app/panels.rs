@@ -308,7 +308,9 @@ impl ViewerState {
             CityInfoDialog::Population => self.push_population_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Neighbors => self.push_neighbors_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Graphs => self.push_graphs_panel(rect, solids, depth + 1.0),
-            CityInfoDialog::Industry => self.push_industry_panel(rect, solids, depth + 1.0),
+            CityInfoDialog::Industry => {
+                self.push_industry_panel(renderer, rect, solids, images, depth + 1.0)
+            }
             CityInfoDialog::Budget => unreachable!("budget drawn above"),
             CityInfoDialog::FiscalCrisis => {
                 let mut y = rect.y + 70.0;
@@ -1379,19 +1381,28 @@ impl ViewerState {
 
     pub(super) fn push_industry_panel(
         &self,
+        renderer: Option<&Renderer<'_>>,
         rect: FloatRect,
         solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
         depth: f32,
     ) {
         if self.engine_fidelity.uses_win95() {
             self.push_win95_industry_panel(rect, solids, depth);
         } else {
-            self.push_mac_industry_panel(rect, solids, depth);
+            self.push_mac_industry_panel(renderer, rect, solids, images, depth);
         }
     }
 
     /// Mac CODE 15 `initIndW` frame plus CODE 11 `DrawInd`.
-    fn push_mac_industry_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+    fn push_mac_industry_panel(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+    ) {
         let to_rect = |r| industry_window_rect(rect, r, true);
         let unit = to_rect((0, 0, 1, 1));
         let (sx, sy) = (unit.w, unit.h);
@@ -1415,6 +1426,26 @@ impl ViewerState {
         let graph = to_rect(MAC_INDUSTRY_GRAPH);
         push_ui_rect(solids, graph, [0.73, 0.73, 0.73, 1.0], depth + 0.05);
         push_ui_bevel(solids, graph, 1.0, true, depth + 0.1);
+
+        if let Some((atlas, [src_x, src_y, src_w, src_h])) = renderer.and_then(|renderer| {
+            let atlas = renderer.mac_industry_picture_atlas()?;
+            let frame = renderer.sprite_frame_rect(atlas, crate::assets::MAC_INDUSTRY_PICTURE_ID)?;
+            Some((atlas, frame))
+        }) {
+            images.push(UiImage {
+                atlas,
+                src_x,
+                src_y,
+                src_w,
+                src_h,
+                x: unit.x + 70.0 * sx,
+                y: unit.y + 17.0 * sy,
+                w: src_w as f32 * sx,
+                h: src_h as f32 * sy,
+                depth: depth + 0.15,
+                tint: [1.0; 4],
+            });
+        }
 
         let title = "City Industry";
         text(solids, title, (160.0 - width(title)) * 0.5, 11.0, blue);

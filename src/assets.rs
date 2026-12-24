@@ -450,6 +450,38 @@ pub fn mac_pressed_menu_picture(image: &image::RgbaImage) -> image::RgbaImage {
 pub const MAC_POWER_MENU_W: u32 = 73;
 pub const MAC_POWER_MENU_H: u32 = 30;
 
+/// Mac PICT 519: the 14-by-154 icon strip in the City Industry window.
+pub const MAC_INDUSTRY_PICTURE_ID: u32 = 519;
+pub const MAC_INDUSTRY_PICTURE_SIZE: (u32, u32) = (14, 154);
+
+pub fn load_mac_industry_picture(asset_root: impl AsRef<Path>) -> Result<Option<AtlasSource>> {
+    let path = asset_root.as_ref().join("pict/PICT_00519.png");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let image = image::open(&path)?.to_rgba8();
+    if image.dimensions() != MAC_INDUSTRY_PICTURE_SIZE {
+        return Ok(None);
+    }
+    let (w, h) = image.dimensions();
+    Ok(Some(AtlasSource::from_rgba(
+        "mac_industry_picture",
+        image,
+        vec![AtlasFrame {
+            file: path.to_string_lossy().into_owned(),
+            index: 0,
+            id: MAC_INDUSTRY_PICTURE_ID,
+            source_offset: 0,
+            x: 0,
+            y: 0,
+            w,
+            h,
+            logical_size: None,
+            anchor: None,
+        }],
+    )))
+}
+
 /// Project-authored high-density toolbar sheets are used with every original game edition.
 pub fn load_ui_palette_sources(asset_root: impl AsRef<Path>) -> Result<Vec<AtlasSource>> {
     fn bundled(name: &str, bytes: &[u8]) -> Result<AtlasSource> {

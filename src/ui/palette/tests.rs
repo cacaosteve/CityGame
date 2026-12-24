@@ -336,7 +336,7 @@ fn every_tool_menu_row_center_returns_its_declared_tool() {
         ToolMenu::Emergency,
         ToolMenu::Rewards,
     ] {
-        let rows = menu_item_rects(logical, 1.0, AppMode::CityView, menu, false);
+        let rows = menu_item_rects(logical, 1.0, AppMode::CityView, menu, None);
         assert_eq!(rows.len(), tool_menu_items(menu).len(), "{menu:?}");
         for (item, rect) in rows {
             assert_eq!(
@@ -366,7 +366,7 @@ fn palette_hover_label_names_buttons_and_open_menu_rows() {
         Some("Roads")
     );
 
-    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Road, false);
+    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Road, None);
     let highway = rows[1].1;
     assert_eq!(
         palette_hover_label(
@@ -445,7 +445,7 @@ fn clicking_industrial_button_opens_menu_and_rows_select_density() {
         Some(UiAction::OpenMenu(ToolMenu::Industrial))
     );
 
-    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Industrial, false);
+    let rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Industrial, None);
     assert_eq!(rows.len(), 2);
     let light = rows[0].1;
     let dense = rows[1].1;
@@ -723,8 +723,14 @@ fn mac_tool_popups_use_the_ffffdca8_name_table_like_code11_e2() {
     }
 
     let logical = palette_logical_size(AppMode::CityView);
-    let mac_rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, true);
-    let pe_rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, false);
+    let mac_rows = menu_item_rects(
+        logical,
+        1.0,
+        AppMode::CityView,
+        ToolMenu::Rewards,
+        Some(&[]),
+    );
+    let pe_rows = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, None);
     assert_eq!(mac_rows.len(), 5);
     for ((mac_item, mac_rect), (pe_item, pe_rect)) in mac_rows.iter().zip(&pe_rows) {
         assert_eq!(mac_item.tool, pe_item.tool);
@@ -736,13 +742,79 @@ fn mac_tool_popups_use_the_ffffdca8_name_table_like_code11_e2() {
 }
 
 #[test]
+fn mac_tool_popups_hide_items_whose_ffffdc60_bit_is_clear_like_code11_e2() {
+    let logical = palette_logical_size(AppMode::CityView);
+    let others: Vec<UiAction> = tool_menu_items(ToolMenu::Rewards)
+        .iter()
+        .filter(|item| item.tool != EditTool::MayorHouse)
+        .map(|item| UiAction::SelectTool(item.tool))
+        .collect();
+    let pe = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Rewards, None);
+    let mac = menu_item_rects(
+        logical,
+        1.0,
+        AppMode::CityView,
+        ToolMenu::Rewards,
+        Some(&others),
+    );
+    assert_eq!(pe.len(), 5);
+    assert_eq!(
+        mac.iter().map(|(item, _)| item.tool).collect::<Vec<_>>(),
+        vec![EditTool::MayorHouse]
+    );
+    assert_eq!(mac[0].1.y, pe[0].1.y);
+
+    let police = [UiAction::SelectTool(EditTool::DispatchPolice)];
+    let emergency = menu_item_rects(
+        logical,
+        1.0,
+        AppMode::CityView,
+        ToolMenu::Emergency,
+        Some(&police),
+    );
+    let full = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Emergency, None);
+    assert_eq!(emergency.len(), full.len() - 1);
+    for (index, (item, rect)) in emergency.iter().enumerate() {
+        assert_ne!(item.tool, EditTool::DispatchPolice);
+        assert_eq!(rect.y, full[0].1.y + index as f32 * rect.h);
+    }
+    let center = emergency.last().unwrap().1;
+    let point = Vec2::new(center.x + center.w / 2.0, center.y + center.h / 2.0);
+    assert_eq!(
+        palette_hit_test_padded(
+            point,
+            logical,
+            1.0,
+            AppMode::CityView,
+            Some(ToolMenu::Emergency),
+            0.0,
+            Some(&police),
+        ),
+        Some(UiAction::SelectTool(emergency.last().unwrap().0.tool))
+    );
+
+    let power = [UiAction::SelectTool(EditTool::PowerPlant)];
+    assert_eq!(
+        menu_item_rects(
+            logical,
+            1.0,
+            AppMode::CityView,
+            ToolMenu::Power,
+            Some(&power)
+        )
+        .len(),
+        2
+    );
+}
+
+#[test]
 fn mac_power_popup_is_the_pict_503_menu_like_code11_346() {
     let logical = palette_logical_size(AppMode::CityView);
     let scale = UiMetrics::for_logical_height(logical.1.max(logical.0))
         .palette_scale
         .round()
         .max(1.0);
-    let mac = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, true);
+    let mac = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, Some(&[]));
     assert_eq!(
         mac.iter().map(|(item, _)| item.tool).collect::<Vec<_>>(),
         vec![EditTool::Power, EditTool::PowerPlant]
@@ -751,7 +823,7 @@ fn mac_power_popup_is_the_pict_503_menu_like_code11_346() {
         assert_eq!((rect.w, rect.h), (73.0 * scale, 15.0 * scale));
         assert_eq!(rect.y, mac[0].1.y + index as f32 * 15.0 * scale);
     }
-    let pe = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, false);
+    let pe = menu_item_rects(logical, 1.0, AppMode::CityView, ToolMenu::Power, None);
     assert_eq!(pe[0].1.h, 9.0 * scale);
 
     let mut picture = image::RgbaImage::new(5, 1);

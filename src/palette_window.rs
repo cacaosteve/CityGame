@@ -167,7 +167,7 @@ pub fn palette_mouse_action(
     open_menu: Option<ui::ToolMenu>,
     x: f32,
     y: f32,
-    mac_labels: bool,
+    mac_hidden: Option<&[UiAction]>,
 ) -> Option<UiAction> {
     let screen = Vec2::new(x, y) * input_pixel_scale(palette, renderer.size());
     ui::palette_hit_test_padded(
@@ -177,7 +177,7 @@ pub fn palette_mouse_action(
         mode,
         open_menu,
         0.0,
-        mac_labels,
+        mac_hidden,
     )
 }
 

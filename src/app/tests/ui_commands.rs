@@ -6098,6 +6098,35 @@ fn picker_keys_cancel_like_win95_default_cancel_and_mac_return_only() {
 }
 
 #[test]
+fn mac_pickers_play_zzap_and_arco2_on_open_like_code11() {
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.sound_effects_enabled = true;
+        assert!(state.arcology_picker_cards().count > 0);
+        state.open_power_plant_dialog();
+        state.close_power_plant_dialog();
+        state.open_arcology_dialog();
+        let expected = if fidelity == EngineFidelity::Mac68k {
+            vec![PlacementSound::PowerLine, PlacementSound::ArcologyQuery]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(
+            state.take_pending_disaster_extra_sounds(),
+            expected,
+            "{fidelity:?}"
+        );
+
+        state.close_arcology_dialog();
+        state.sound_effects_enabled = false;
+        state.open_power_plant_dialog();
+        assert!(state.take_pending_disaster_extra_sounds().is_empty());
+    }
+}
+
+#[test]
 fn pickers_select_unaffordable_plants_like_41de80_and_mac_4f4() {
     for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
         let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");

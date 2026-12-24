@@ -80,6 +80,10 @@ impl ViewerState {
             pressed_tool: None,
         });
         self.sync_pe_city_info_modal_state();
+        // Mac CODE 11 `0x7f4` plays ZZap (514) after the window's update draw.
+        if self.engine_fidelity == EngineFidelity::Mac68k {
+            self.queue_disaster_extra_sounds(PlacementSound::PowerLine, 1);
+        }
         self.query_is_inspect = false;
         self.refresh_status_line();
     }
@@ -110,6 +114,10 @@ impl ViewerState {
             pressed_tool: None,
         });
         self.sync_pe_city_info_modal_state();
+        // Mac CODE 11 `0xb38` plays Arco2 (526) after the window's update draw.
+        if self.engine_fidelity == EngineFidelity::Mac68k {
+            self.queue_disaster_extra_sounds(PlacementSound::ArcologyQuery, 1);
+        }
         self.query_is_inspect = false;
         self.refresh_status_line();
     }

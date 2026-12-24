@@ -127,6 +127,11 @@ impl ViewerState {
         self.sync_pe_city_info_modal_state();
     }
 
+    pub(super) fn cancel_arcology_dialog(&mut self) {
+        self.close_arcology_dialog();
+        self.pe_palette_shows_center = self.engine_fidelity.uses_win95();
+    }
+
     pub(super) fn open_military_base_dialog(&mut self) {
         self.close_tool_menu();
         self.close_modal_dialogs();
@@ -849,7 +854,7 @@ impl ViewerState {
             self.close_power_plant_dialog();
         }
         if self.arcology_dialog.is_some() {
-            self.close_arcology_dialog();
+            self.cancel_arcology_dialog();
         }
         true
     }
@@ -866,7 +871,7 @@ impl ViewerState {
 
     pub(super) fn apply_arcology_dialog_mouse_down(&mut self, action: ArcologyDialogAction) {
         match action {
-            ArcologyDialogAction::Cancel => self.close_arcology_dialog(),
+            ArcologyDialogAction::Cancel => self.cancel_arcology_dialog(),
             ArcologyDialogAction::Info(tool) => {
                 if let Some(dialog) = self.arcology_dialog.as_mut() {
                     dialog.info_tool = Some(tool);

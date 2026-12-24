@@ -1009,6 +1009,10 @@ struct ViewerState {
     pe_app_active: bool,
     /// Tool selected before a Win95 Shift/Ctrl click borrowed Query or Bulldoze.
     pe_modifier_tool_restore: Option<ui::EditTool>,
+    /// Win95 toolbar after an arcology picker Cancel (`0x421ffb`): Rewards
+    /// released and Center (`0x15`) pressed while the tool is unchanged,
+    /// until the next tool button press clears the group (`0x423484`).
+    pe_palette_shows_center: bool,
     map_shortcut_menu: Option<shortcut_menu::MapShortcutMenu>,
     /// Win95 view `[+0x10c]`: set once the shortcut menu closes, cleared by
     /// Center Map `0x412960` or by the next view press, which it swallows.

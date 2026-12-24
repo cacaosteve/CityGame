@@ -15507,6 +15507,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         sound_effects_enabled: true,
         pe_app_active: false,
         pe_modifier_tool_restore: None,
+        pe_palette_shows_center: false,
         map_shortcut_menu: None,
         pe_skip_next_view_click: false,
         pe_scrollbar_press: None,

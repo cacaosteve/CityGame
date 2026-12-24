@@ -6127,6 +6127,46 @@ fn mac_pickers_play_zzap_and_arco2_on_open_like_code11() {
 }
 
 #[test]
+fn win95_arcology_cancel_shows_center_on_the_palette_like_421ffb() {
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.select_tool_state(EditTool::Road);
+        let win95 = fidelity == EngineFidelity::Win95;
+        let shown = if win95 { EditTool::Center } else { EditTool::Road };
+
+        state.open_arcology_dialog();
+        state.apply_arcology_dialog_mouse_down(ArcologyDialogAction::Cancel);
+        assert!(state.arcology_dialog.is_none());
+        assert_eq!(state.tool, EditTool::Road, "{fidelity:?}");
+        assert_eq!(state.displayed_tool(), EditTool::Road, "{fidelity:?}");
+        assert_eq!(state.palette_tool(), shown, "{fidelity:?}");
+        assert_eq!(
+            state
+                .checked_palette_actions()
+                .contains(&UiAction::CenterMap),
+            win95,
+            "{fidelity:?}"
+        );
+
+        state.select_tool_state(EditTool::Road);
+        assert!(
+            !state
+                .checked_palette_actions()
+                .contains(&UiAction::CenterMap)
+        );
+        assert_eq!(state.palette_tool(), EditTool::Road, "{fidelity:?}");
+
+        state.open_arcology_dialog();
+        assert!(state.cancel_picker_from_key(false));
+        assert_eq!(state.palette_tool(), shown, "{fidelity:?}");
+        state.select_tool_state(EditTool::Rail);
+        assert_eq!(state.palette_tool(), EditTool::Rail, "{fidelity:?}");
+    }
+}
+
+#[test]
 fn pickers_select_unaffordable_plants_like_41de80_and_mac_4f4() {
     for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
         let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");

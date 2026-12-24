@@ -414,6 +414,10 @@ impl ViewerState {
         {
             checked.push(action);
         }
+        // PE toolbar button `0x15` belongs to the tool group (`0x423484`).
+        if self.engine_fidelity.uses_win95() && self.palette_tool() == EditTool::Center {
+            checked.push(UiAction::CenterMap);
+        }
         checked
     }
 
@@ -577,6 +581,14 @@ impl ViewerState {
         self.pe_modifier_tool_restore.unwrap_or(self.tool)
     }
 
+    pub(super) fn palette_tool(&self) -> EditTool {
+        if self.pe_palette_shows_center {
+            EditTool::Center
+        } else {
+            self.displayed_tool()
+        }
+    }
+
     pub(super) fn restore_pe_modifier_tool(&mut self) {
         if let Some(tool) = self.pe_modifier_tool_restore.take() {
             self.tool = tool;
@@ -619,6 +631,7 @@ impl ViewerState {
     }
 
     pub(super) fn apply_selected_tool(&mut self, tool: EditTool) {
+        self.pe_palette_shows_center = false;
         self.tool = tool;
         if self.mode != AppMode::CityView {
             return;

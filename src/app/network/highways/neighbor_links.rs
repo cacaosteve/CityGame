@@ -6,9 +6,6 @@
 use super::super::HighwayNeighborLinkCandidate;
 use super::{ViewerState, is_highway_tile};
 use crate::city::{CITY_HEIGHT, CITY_WIDTH, City};
-use sdl3::messagebox::{
-    ButtonData, ClickedButton, MessageBoxButtonFlag, MessageBoxFlag, show_message_box,
-};
 
 pub(in crate::app) fn pe_highway_neighbor_link_origin_at(city: &City, x: usize, y: usize) -> bool {
     x & 1 == 0
@@ -64,32 +61,9 @@ pub(in crate::app) fn show_highway_neighbor_link_confirmation(
     if !highway_neighbor_link_is_available(state, candidate) {
         return;
     }
-    let buttons = [
-        ButtonData {
-            flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT,
-            button_id: 6,
-            text: "Yes",
-        },
-        ButtonData {
-            flags: MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
-            button_id: 7,
-            text: "No",
-        },
-    ];
-    let accepted = match show_message_box(
-        MessageBoxFlag::empty(),
-        &buttons,
-        "Neighbor Connection",
-        "Do you want to build a connection to your neighbor for $1500?",
+    let accepted = crate::app::map_interaction::ask_win95_yes_no(
         window,
-        None,
-    ) {
-        Ok(ClickedButton::CustomButton(button)) => button.button_id == 6,
-        Ok(ClickedButton::CloseButton) => false,
-        Err(error) => {
-            log::warn!("could not show highway neighbor-link prompt: {error}");
-            false
-        }
-    };
+        crate::app::network::strokes::NEIGHBOR_LINK_1500_TEXT,
+    );
     apply_highway_neighbor_link_confirmation(state, candidate, accepted);
 }

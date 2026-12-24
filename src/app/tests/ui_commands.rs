@@ -6549,6 +6549,24 @@ fn win95_bridge_refusals_raise_the_engineers_report_message_box() {
 }
 
 #[test]
+fn neighbor_link_prompts_keep_the_original_line_break() {
+    use crate::app::network::{NEIGHBOR_LINK_1000_TEXT, NEIGHBOR_LINK_1500_TEXT};
+    // PE strings 0x6d and 0x6e/0xf6 with the CRLF folded to one newline.
+    for (text, native) in [
+        (
+            NEIGHBOR_LINK_1000_TEXT,
+            "Do you want to build a connection\r\nto your neighbor for $1000?\n",
+        ),
+        (
+            NEIGHBOR_LINK_1500_TEXT,
+            "Do you want to build a connection\r\nto your neighbor for $1500?\n",
+        ),
+    ] {
+        assert_eq!(text, native.replace("\r\n", "\n").trim_end());
+    }
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

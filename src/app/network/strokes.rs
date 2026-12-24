@@ -35,9 +35,6 @@ use crate::engine_fidelity::EngineFidelity;
 use crate::renderer::{RenderSprite, Renderer};
 use crate::ui::EditTool;
 use glam::Vec2;
-use sdl3::messagebox::{
-    ButtonData, ClickedButton, MessageBoxButtonFlag, MessageBoxFlag, show_message_box,
-};
 use std::collections::HashSet;
 
 pub(in crate::app) fn pe_network_surface_terrain_result_448e20(

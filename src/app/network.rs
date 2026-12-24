@@ -54,6 +54,8 @@ pub(super) use highways::{
 };
 use strokes::sub_to_rail_surface_side;
 #[cfg(test)]
+pub(super) use strokes::{NEIGHBOR_LINK_1000_TEXT, NEIGHBOR_LINK_1500_TEXT};
+#[cfg(test)]
 pub(super) use strokes::{
     apply_rail_neighbor_link_confirmation, apply_road_neighbor_link_confirmation,
     network_commit_path_for_kind, network_drag_path_for_kind, network_preview_path_for_kind,

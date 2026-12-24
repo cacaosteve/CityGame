@@ -1,5 +1,11 @@
 use super::*;
 
+/// PE strings `0x6d`/`0x6e`/`0xf6` and Mac STRS 0's two-line pair.
+pub(in crate::app) const NEIGHBOR_LINK_1000_TEXT: &str =
+    "Do you want to build a connection\nto your neighbor for $1000?";
+pub(in crate::app) const NEIGHBOR_LINK_1500_TEXT: &str =
+    "Do you want to build a connection\nto your neighbor for $1500?";
+
 pub(in crate::app) fn road_neighbor_link_is_available(
     state: &ViewerState,
     candidate: RoadNeighborLinkCandidate,
@@ -54,33 +60,7 @@ pub(in crate::app) fn show_road_neighbor_link_confirmation(
     if !road_neighbor_link_is_available(state, candidate) {
         return;
     }
-    let buttons = [
-        ButtonData {
-            flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT,
-            button_id: 6,
-            text: "Yes",
-        },
-        ButtonData {
-            flags: MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
-            button_id: 7,
-            text: "No",
-        },
-    ];
-    let accepted = match show_message_box(
-        MessageBoxFlag::empty(),
-        &buttons,
-        "Neighbor Connection",
-        "Do you want to build a connection to your neighbor for $1000?",
-        window,
-        None,
-    ) {
-        Ok(ClickedButton::CustomButton(button)) => button.button_id == 6,
-        Ok(ClickedButton::CloseButton) => false,
-        Err(error) => {
-            log::warn!("could not show road neighbor-link prompt: {error}");
-            false
-        }
-    };
+    let accepted = crate::app::map_interaction::ask_win95_yes_no(window, NEIGHBOR_LINK_1000_TEXT);
     apply_road_neighbor_link_confirmation(state, candidate, accepted);
 }
 
@@ -138,32 +118,6 @@ pub(in crate::app) fn show_rail_neighbor_link_confirmation(
     if !rail_neighbor_link_is_available(state, candidate) {
         return;
     }
-    let buttons = [
-        ButtonData {
-            flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT,
-            button_id: 6,
-            text: "Yes",
-        },
-        ButtonData {
-            flags: MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
-            button_id: 7,
-            text: "No",
-        },
-    ];
-    let accepted = match show_message_box(
-        MessageBoxFlag::empty(),
-        &buttons,
-        "Neighbor Connection",
-        "Do you want to build a connection to your neighbor for $1500?",
-        window,
-        None,
-    ) {
-        Ok(ClickedButton::CustomButton(button)) => button.button_id == 6,
-        Ok(ClickedButton::CloseButton) => false,
-        Err(error) => {
-            log::warn!("could not show Rail neighbor-link prompt: {error}");
-            false
-        }
-    };
+    let accepted = crate::app::map_interaction::ask_win95_yes_no(window, NEIGHBOR_LINK_1500_TEXT);
     apply_rail_neighbor_link_confirmation(state, candidate, accepted);
 }

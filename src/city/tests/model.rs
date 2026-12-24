@@ -75,6 +75,28 @@ fn mac_newspaper_poll_retains_ranked_counts_and_resets_empty_city() {
 }
 
 #[test]
+fn mac_newspaper_poll_latches_the_parade_only_when_crossing_80() {
+    let mut city = City::new_blank("/tmp/mac-parade-test.sc2", "Poll").unwrap();
+    city.set_mac_state_misc_u32_at(0x102c, 100);
+    // CODE 7 `0x2ed2`: previous approval (d3) `< 0x50`, new `>= 0x50`.
+    let draw = (0..4096u16)
+        .find(|&draw| {
+            city.mac_mayor_approval = 0;
+            city.mac_poll_for_newspaper(|| draw);
+            city.mac_mayor_approval >= 80
+        })
+        .expect("a constant draw lands in the approval bucket");
+    assert!(city.take_mac_parade_pending());
+    assert!(!city.take_mac_parade_pending());
+    city.mac_poll_for_newspaper(|| draw);
+    assert!(city.mac_mayor_approval >= 80);
+    assert!(!city.take_mac_parade_pending());
+    city.mac_mayor_approval = 79;
+    city.mac_poll_for_newspaper(|| draw);
+    assert!(city.take_mac_parade_pending());
+}
+
+#[test]
 fn mac_newspaper_open_updates_auxiliary_stories_and_retains_choices() {
     let mut city = City::new_blank("/tmp/mac-open-stories.sc2", "Paper").unwrap();
     city.set_mac_state_misc_u32_at(0x0e50 + 20 + 12, 4);

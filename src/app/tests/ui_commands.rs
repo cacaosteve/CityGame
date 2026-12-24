@@ -7920,6 +7920,55 @@ fn pe_opinion_poll_high_approval_requests_cheers_without_a_story() {
 }
 
 #[test]
+fn mac_opinion_poll_crossing_runs_the_parade_picture_first() {
+    let mut city = City::new_blank("/tmp/mac-parade.sc2", "Parade").unwrap();
+    city.set_mac_state_misc_u32_at(0x102c, 100);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.mode = AppMode::CityView;
+    let mut cross = |state: &mut ViewerState| {
+        assert!((0..4096u16).any(|draw| {
+            state.city.mac_poll_for_newspaper(|| draw);
+            state.city.mac_opinion_poll_results().0 >= 80
+        }));
+    };
+
+    // CODE 14's subscription paper: poll, then the paper, with the PICT 407
+    // picture (template `ffffca8c`) and `0x201` before it.
+    cross(&mut state);
+    let paper = CityInfoDialog::Newspaper(NewspaperEdition::MacStandard);
+    state.open_city_info_dialog(paper);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Parade));
+    assert!(CityInfoDialog::Parade.holds_mac_simulation());
+    assert!(
+        state
+            .take_pending_disaster_extra_sounds()
+            .contains(&PlacementSound::Cheers)
+    );
+    assert_eq!(
+        crate::app::dialog_content::mac_picture_dialog(CityInfoDialog::Parade)
+            .unwrap()
+            .2[1],
+        "have thrown a spontaneous parade in your honor."
+    );
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, Some(paper));
+    state.close_city_info_dialog();
+
+    // An Extra poll inside the simulation step shows it before returning.
+    assert!((0..4096u16).any(|draw| {
+        state.city.mac_poll_for_newspaper(|| draw);
+        state.city.mac_opinion_poll_results().0 < 80
+    }));
+    state.traffic.set_speed(GameSpeed::Paused);
+    cross(&mut state);
+    state.advance_mac_frame_simulation(Duration::ZERO);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Parade));
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, None);
+}
+
+#[test]
 fn query_shows_museum_attendance_and_library_books() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_city_funds(500_000);

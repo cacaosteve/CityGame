@@ -793,6 +793,25 @@ impl ViewerState {
         elapsed: Duration,
         actor_wait_ticks: u32,
         budget_pointer_down: bool,
+        since_frame_start: impl FnMut() -> Duration,
+        music_callback: &mut impl FnMut(&mut ViewerState),
+    ) -> GameClockAdvance {
+        let advance = self.finish_mac_frame_calendar_phase_step(
+            elapsed,
+            actor_wait_ticks,
+            budget_pointer_down,
+            since_frame_start,
+            music_callback,
+        );
+        self.open_pending_mac_parade();
+        advance
+    }
+
+    fn finish_mac_frame_calendar_phase_step(
+        &mut self,
+        elapsed: Duration,
+        actor_wait_ticks: u32,
+        budget_pointer_down: bool,
         mut since_frame_start: impl FnMut() -> Duration,
         music_callback: &mut impl FnMut(&mut ViewerState),
     ) -> GameClockAdvance {

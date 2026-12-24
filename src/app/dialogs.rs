@@ -520,7 +520,19 @@ impl ViewerState {
                 Some(self.mac_loop_scheduler.current_tick());
         }
         self.sync_pe_city_info_modal_state();
-        if parade {
+        if parade || self.take_mac_parade() {
+            self.open_parade_picture();
+        }
+    }
+
+    fn take_mac_parade(&mut self) -> bool {
+        !self.engine_fidelity.uses_win95() && self.city.take_mac_parade_pending()
+    }
+
+    /// Polls reached inside the Mac simulation step (Extra bulletins) run
+    /// their picture before control returns to the event loop.
+    pub(super) fn open_pending_mac_parade(&mut self) {
+        if self.take_mac_parade() {
             self.open_parade_picture();
         }
     }

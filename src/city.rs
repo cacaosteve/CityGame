@@ -760,6 +760,8 @@ pub struct City {
     mac_monthly_arrest_total: u16,
     /// Mac process approval word. The session carries it across city changes.
     mac_mayor_approval: u16,
+    /// CODE 7 `0x2ed2` crossing latch, consumed by the app's picture 407.
+    mac_parade_pending: bool,
     /// Mac process-global, descending opinion poll buckets and their source indices.
     mac_opinion_counts: [u16; 7],
     mac_opinion_order: [u16; 7],

@@ -684,15 +684,21 @@ impl City {
         );
         if total != 0 {
             // Mac DIVU.W uses the unsigned total, with signed bucket comparisons.
+            let previous = self.mac_mayor_approval;
             let (approval, counts) =
                 sample_opinion_poll(&weights, || (random_word() % total) as i16);
             self.mac_mayor_approval = approval;
+            self.mac_parade_pending |= (previous as i16) < 80 && approval >= 80;
             self.mac_opinion_order
                 .sort_by_key(|&index| std::cmp::Reverse(counts[usize::from(index)]));
             self.mac_opinion_counts = self
                 .mac_opinion_order
                 .map(|index| counts[usize::from(index)]);
         }
+    }
+
+    pub(crate) fn take_mac_parade_pending(&mut self) -> bool {
+        std::mem::take(&mut self.mac_parade_pending)
     }
 
     pub(crate) fn mac_opinion_poll_results(&self) -> (u16, [u16; 7], [u16; 7]) {

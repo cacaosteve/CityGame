@@ -6,9 +6,9 @@ use super::dialog_content::{
 };
 use super::dialogs::{
     ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W, ArcologyDialogAction,
-    CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CITY_MAP_GRID, CityInfoDialog,
-    MilitaryBaseDialogAction, POWER_PLANT_CHOICES, POWER_PLANT_DIALOG_H, POWER_PLANT_DIALOG_W,
-    PowerPlantChoice, PowerPlantDialogAction, SignDialogAction,
+    CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CityInfoDialog, MilitaryBaseDialogAction,
+    POWER_PLANT_CHOICES, POWER_PLANT_DIALOG_H, POWER_PLANT_DIALOG_W, PowerPlantChoice,
+    PowerPlantDialogAction, SignDialogAction,
 };
 use super::*;
 use sdl3::rect::Rect;
@@ -241,49 +241,12 @@ pub(super) fn city_info_close_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-pub(super) fn city_map_panel_rect_and_cell(dialog: FloatRect) -> (FloatRect, f32) {
-    let cell = ((dialog.h - 100.0) / CITY_MAP_GRID as f32)
-        .floor()
-        .clamp(3.0, 11.0);
-    let map_size = cell * CITY_MAP_GRID as f32;
-    (
-        FloatRect {
-            x: dialog.x + 24.0,
-            y: dialog.y + 64.0,
-            w: map_size,
-            h: map_size,
-        },
-        cell,
-    )
-}
-
-pub(super) fn city_map_tile_for_point(point: Vec2, dialog: FloatRect) -> Option<(usize, usize)> {
-    const TILE_BLOCK: usize = CITY_WIDTH / CITY_MAP_GRID;
-    let (map, cell) = city_map_panel_rect_and_cell(dialog);
-    if !point_in_float_rect(point, map) {
-        return None;
-    }
-    let map_x = ((point.x - map.x) / cell).floor() as usize;
-    let map_y = ((point.y - map.y) / cell).floor() as usize;
-    let tile_x = (map_x.min(CITY_MAP_GRID - 1) * TILE_BLOCK + TILE_BLOCK / 2).min(CITY_WIDTH - 1);
-    let tile_y = (map_y.min(CITY_MAP_GRID - 1) * TILE_BLOCK + TILE_BLOCK / 2).min(CITY_HEIGHT - 1);
-    Some((tile_x, tile_y))
-}
-
-pub(super) fn city_map_cell_rect_for_tile(
-    tile_x: usize,
-    tile_y: usize,
-    map: FloatRect,
-    cell: f32,
-) -> FloatRect {
-    let map_x = (tile_x.min(CITY_WIDTH - 1) * CITY_MAP_GRID / CITY_WIDTH).min(CITY_MAP_GRID - 1);
-    let map_y = (tile_y.min(CITY_HEIGHT - 1) * CITY_MAP_GRID / CITY_HEIGHT).min(CITY_MAP_GRID - 1);
-    FloatRect {
-        x: map.x + map_x as f32 * cell,
-        y: map.y + map_y as f32 * cell,
-        w: cell.max(1.0),
-        h: cell.max(1.0),
-    }
+pub(super) fn city_map_tile_for_point(
+    point: Vec2,
+    dialog: FloatRect,
+    mac: bool,
+) -> Option<(usize, usize)> {
+    city_map_tile_for_canvas_point(point, win95_population_client_rect(dialog), mac)
 }
 
 /// Dialog `0x80` client mapped into the CityGame info panel below the Close row.

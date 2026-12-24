@@ -75,6 +75,7 @@ mod calendar;
 mod calendar_dispatch;
 mod calendar_publication;
 mod city_attitude;
+mod city_map;
 mod city_options;
 mod city_publication;
 mod city_valuation;
@@ -322,6 +323,7 @@ pub(crate) fn queue_document_saved(path: std::path::PathBuf, previous_path: std:
     });
 }
 
+use city_map::*;
 use coverage::*;
 use cursors::{GameCursor, GameCursors};
 use demolition::{
@@ -358,11 +360,9 @@ use dialogs::{
     ArcologyDialogAction, CityInfoDialogAction, POWER_PLANT_CHOICES, PowerPlantDialogAction,
     arcology_cancel_rect, arcology_card_rect, arcology_dialog_rect, arcology_info_rect,
     budget_bond_button_rect, city_info_close_rect, city_info_dialog_hit_test,
-    city_info_dialog_rect, city_info_dialog_rect_for, city_map_cell_color,
-    city_map_cell_rect_for_tile, city_map_panel_rect_and_cell, city_map_tile_for_point,
-    graph_scale_rect, graph_series_checkbox_rect, point_in_arcology_dialog,
-    point_in_power_plant_dialog, population_panel_demographic_rows,
-    population_panel_demographic_rows_with_power,
+    city_info_dialog_rect, city_info_dialog_rect_for, city_map_tile_for_point, graph_scale_rect,
+    graph_series_checkbox_rect, point_in_arcology_dialog, point_in_power_plant_dialog,
+    population_panel_demographic_rows, population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,
     power_plant_cancel_rect, power_plant_card_rect, power_plant_dialog_rect, power_plant_info_rect,
     query_dialog_row_groups, query_general_rows, win95_bridge_choose_rect,
@@ -1188,6 +1188,7 @@ struct ViewerState {
     founding_newspaper_pending: bool,
     pe_founding_mode_transition_pending: bool,
     graph_series_visible: [bool; WIN95_GRAPH_SERIES],
+    city_map_window: CityMapWindowState,
     graph_scale: GraphScale,
     /// Win95 Population window `[this+0x98]`; the constructor (`0x46d570`) resets it.
     population_window_mode: u8,

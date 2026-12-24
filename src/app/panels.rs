@@ -444,205 +444,353 @@ impl ViewerState {
         solids: &mut Vec<UiSolid>,
         depth: f32,
     ) {
-        let (map, cell) = city_map_panel_rect_and_cell(rect);
-        push_ui_rect(solids, map, [0.16, 0.16, 0.16, 1.0], depth);
-        for map_y in 0..CITY_MAP_GRID {
-            for map_x in 0..CITY_MAP_GRID {
+        let client = win95_population_client_rect(rect);
+        let mac = !self.engine_fidelity.uses_win95();
+        let (center_x, center_y) = self
+            .tile_at_screen(viewport_center(window_size), window_size, pixel_scale)
+            .map(|(x, y)| (x as i32, y as i32))
+            .unwrap_or((64, 64));
+        let zoom_level = view_navigation::pe_saved_view_mode(self.zoom) as u32;
+        let view_w = (window_size.0 as f32 / pixel_scale.max(1.0)).round() as i32;
+        let view_h = (window_size.1 as f32 / pixel_scale.max(1.0)).round() as i32;
+        let tab = self.city_map_window.tab.min(CITY_MAP_TAB_COUNT - 1);
+        let sub = self.city_map_window.sub_mode();
+
+        if mac {
+            self.push_mac_city_map_panel(
+                client, tab, sub, center_x, center_y, view_w, view_h, zoom_level, solids, depth,
+            );
+        } else {
+            self.push_win95_city_map_panel(
+                client, tab, sub, center_x, center_y, view_w, view_h, zoom_level, solids, depth,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_city_map_canvas(
+        &self,
+        canvas: FloatRect,
+        tab: usize,
+        sub: usize,
+        mac: bool,
+        center_x: i32,
+        center_y: i32,
+        view_w: i32,
+        view_h: i32,
+        zoom_level: u32,
+        solids: &mut Vec<UiSolid>,
+        depth: f32,
+    ) {
+        let px_w = canvas.w / CITY_WIDTH as f32;
+        let px_h = canvas.h / CITY_HEIGHT as f32;
+        for y in 0..CITY_HEIGHT {
+            let mut x = 0;
+            while x < CITY_WIDTH {
+                let idx = city_map_tile_palette_index(&self.city, x, y, tab, sub, mac);
+                let run_start = x;
+                x += 1;
+                while x < CITY_WIDTH
+                    && city_map_tile_palette_index(&self.city, x, y, tab, sub, mac) == idx
+                {
+                    x += 1;
+                }
                 push_ui_rect(
                     solids,
                     FloatRect {
-                        x: map.x + map_x as f32 * cell,
-                        y: map.y + map_y as f32 * cell,
-                        w: cell.max(1.0),
-                        h: cell.max(1.0),
+                        x: canvas.x + run_start as f32 * px_w,
+                        y: canvas.y + y as f32 * px_h,
+                        w: (x - run_start) as f32 * px_w,
+                        h: px_h.max(1.0),
                     },
-                    city_map_cell_color(&self.city, map_x, map_y),
-                    depth + 0.1,
+                    city_map_palette_rgba(idx, mac),
+                    depth,
                 );
             }
         }
-        push_ui_bevel(solids, map, 2.0, true, depth + 0.2);
-        if let Some((x, y)) =
-            self.tile_at_screen(viewport_center(window_size), window_size, pixel_scale)
-        {
-            push_ui_bevel(
-                solids,
-                city_map_cell_rect_for_tile(x, y, map, cell),
-                1.0,
-                false,
-                depth + 0.35,
-            );
-        }
 
-        let text_x = map.x + map.w + 28.0;
-        let mut y = map.y + 4.0;
-        push_info_text(solids, "City", &self.city.name, text_x, y, depth + 0.3);
-        y += 34.0;
-        let population = self.live_population_stats_for_fidelity();
-        push_info_text(
-            solids,
-            "Population",
-            &format_number(population.total_population),
-            text_x,
-            y,
-            depth + 0.3,
+        // Viewport isometric diamond (`0x487d90` Win95 / `CODE 11 0x4966` Mac).
+        let diamond = city_map_viewport_diamond(
+            (center_x, center_y),
+            (view_w.max(0) as u32, view_h.max(0) as u32),
+            zoom_level,
         );
-        y += 42.0;
-        ui::push_pixel_text(
-            solids,
-            "Demand",
-            text_x,
-            y,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        y += 28.0;
-        let demand = rci_demand_values_for_city(
-            &self.city,
-            population,
-            self.live_city_service_outcomes_with_process_crt(),
-        );
-        for (label, color, value) in [
-            ("Residential", [0.15, 0.68, 0.18, 1.0], demand[0]),
-            ("Commercial", [0.16, 0.32, 0.86, 1.0], demand[1]),
-            ("Industrial", [0.88, 0.72, 0.08, 1.0], demand[2]),
-        ] {
-            push_demand_row(
-                solids,
-                label,
-                value,
-                FloatRect {
-                    x: text_x,
-                    y: y + 18.0,
-                    w: 252.0,
-                    h: 12.0,
-                },
-                color,
-                depth + 0.3,
-            );
-            y += 48.0;
+        for (px, py) in polyline_pixels(&diamond, true) {
+            if (0..CITY_WIDTH as i32).contains(&px) && (0..CITY_HEIGHT as i32).contains(&py) {
+                push_ui_rect(
+                    solids,
+                    FloatRect {
+                        x: canvas.x + px as f32 * px_w,
+                        y: canvas.y + py as f32 * px_h,
+                        w: px_w.max(1.0),
+                        h: px_h.max(1.0),
+                    },
+                    [1.0, 1.0, 1.0, 1.0],
+                    depth + 0.25,
+                );
+            }
         }
+    }
 
-        let service_status =
-            ServiceStatus::for_city_with_entry_seed(&self.city, self.pe_process_crt.seed());
-        let facilities = facility_census_for_city(&self.city);
-        let coverage = self.live_city_service_coverage_with_process_crt();
-        y += 4.0;
-        ui::push_pixel_text(
-            solids,
-            "Services",
-            text_x,
-            y,
-            CITY_INFO_UI_SCALE,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        y += 28.0;
-        let facility_rows = [
-            (
-                "Power",
-                format!(
-                    "{}/{}",
-                    format_number(service_status.power.served),
-                    format_number(service_status.power.demand)
-                ),
-            ),
-            (
-                "Water",
-                format!(
-                    "{}/{}",
-                    format_number(service_status.water.served),
-                    format_number(service_status.water.demand)
-                ),
-            ),
-            ("Police", coverage.police.label()),
-            ("Fire", coverage.fire.label()),
-            ("Health", coverage.health.label()),
-            ("Education", coverage.education.label()),
-            ("Parks", coverage.recreation.label()),
-            ("Transit", coverage.transit.label()),
-        ];
-        for (index, (label, value)) in facility_rows.iter().enumerate() {
-            let col = index % 2;
-            let row = index / 2;
-            push_compact_info_text(
-                solids,
-                label,
-                value,
-                text_x + col as f32 * 126.0,
-                y + row as f32 * 31.0,
-                depth + 0.3,
-            );
-        }
-        let special_y = y + 4.0 * 31.0 + 4.0;
-        let built_summary = format!(
-            "Built Pwr {} Wat {} Civic {} Edu {}",
-            format_number(facilities.power_plants),
-            format_number(facilities.water_utilities),
-            format_number(facilities.civic_services),
-            format_number(facilities.education),
-        );
-        ui::push_pixel_text(
-            solids,
-            &built_summary,
-            text_x,
-            special_y,
-            2.0,
-            [0.12, 0.12, 0.12, 1.0],
-            depth + 0.3,
-        );
-        let special_summary = format!(
-            "Parks {} Trn {} Air {}/{} Sea {}/{} Rwd {}",
-            format_number(facilities.parks),
-            format_number(facilities.transit),
-            format_number(facilities.developed_airport_tiles),
-            format_number(facilities.airport_tiles),
-            format_number(facilities.developed_seaport_tiles),
-            format_number(facilities.seaport_tiles),
-            format_number(facilities.rewards.saturating_add(facilities.arcologies))
-        );
-        ui::push_pixel_text(
-            solids,
-            &special_summary,
-            text_x,
-            special_y + 20.0,
-            2.0,
-            [0.12, 0.12, 0.12, 1.0],
-            depth + 0.3,
-        );
+    #[allow(clippy::too_many_arguments)]
+    fn push_win95_city_map_panel(
+        &self,
+        client: FloatRect,
+        tab: usize,
+        sub: usize,
+        center_x: i32,
+        center_y: i32,
+        view_w: i32,
+        view_h: i32,
+        zoom_level: u32,
+        solids: &mut Vec<UiSolid>,
+        depth: f32,
+    ) {
+        let face = [0.753, 0.753, 0.753, 1.0];
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let white = [1.0, 1.0, 1.0, 1.0];
+        let navy = [0.0, 0.0, 0.5, 1.0];
 
-        let legend_y = rect.y + rect.h - 34.0;
-        let mut legend_x = map.x;
-        for (label, color) in [
-            ("Water", [0.12, 0.28, 0.82, 1.0]),
-            ("Residential", [0.15, 0.68, 0.18, 1.0]),
-            ("Commercial", [0.16, 0.32, 0.86, 1.0]),
-            ("Industrial", [0.88, 0.72, 0.08, 1.0]),
-            ("Transport", [0.22, 0.22, 0.22, 1.0]),
-        ] {
-            push_ui_rect(
-                solids,
-                FloatRect {
-                    x: legend_x,
-                    y: legend_y,
-                    w: 12.0,
-                    h: 12.0,
-                },
-                color,
-                depth + 0.3,
-            );
+        push_ui_rect(solids, client, face, depth);
+
+        let scale = (client.w / WIN95_CITY_MAP_CLIENT.0).min(client.h / WIN95_CITY_MAP_CLIENT.1);
+        let text_scale = (scale * 0.65).clamp(1.0, 2.0);
+
+        // `id=448` SysTabControl32 body pane below the 2-row tab strip.
+        let tab_frame = win95_city_map_tab_frame_rect(client);
+        let strip_h = tab_frame.h * (46.0 / 230.0);
+        let tab_body = FloatRect {
+            x: tab_frame.x,
+            y: tab_frame.y + strip_h,
+            w: tab_frame.w,
+            h: (tab_frame.h - strip_h).max(1.0),
+        };
+        push_ui_rect(solids, tab_body, face, depth + 0.05);
+        push_ui_bevel(solids, tab_body, 1.5, false, depth + 0.08);
+
+        for (index, label) in CITY_MAP_TAB_SHORT_LABELS.iter().enumerate() {
+            let r = win95_city_map_tab_rect(client, index);
+            let active = tab == index;
+            let fill = if active {
+                [0.84, 0.84, 0.84, 1.0]
+            } else {
+                [0.68, 0.68, 0.68, 1.0]
+            };
+            push_ui_rect(solids, r, fill, depth + 0.1);
+            push_ui_bevel(solids, r, 1.5, !active, depth + 0.14);
+            let tw = ui::pixel_text_width(label, text_scale);
             ui::push_pixel_text(
                 solids,
                 label,
-                legend_x + 17.0,
-                legend_y,
-                2.0,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.4,
+                r.x + ((r.w - tw) * 0.5).max(2.0),
+                r.y + ((r.h - 7.0 * text_scale) * 0.5).max(2.0),
+                text_scale,
+                black,
+                depth + 0.18,
             );
-            legend_x += ui::pixel_text_width(label, 2.0) + 34.0;
         }
+
+        // `id=445` 128x128 City Map canvas inside sunken bevel.
+        let canvas = city_map_canvas_rect(client, false);
+        let frame = FloatRect {
+            x: canvas.x - 2.0,
+            y: canvas.y - 2.0,
+            w: canvas.w + 4.0,
+            h: canvas.h + 4.0,
+        };
+        push_ui_rect(solids, frame, black, depth + 0.15);
+        self.push_city_map_canvas(
+            canvas,
+            tab,
+            sub,
+            false,
+            center_x,
+            center_y,
+            view_w,
+            view_h,
+            zoom_level,
+            solids,
+            depth + 0.2,
+        );
+        push_ui_bevel(solids, frame, 2.0, true, depth + 0.5);
+
+        // `id=449` sub-mode listbox `(40, 190, 80, 36)`.
+        let listbox = win95_city_map_listbox_rect(client);
+        push_ui_rect(solids, listbox, white, depth + 0.15);
+        push_ui_bevel(solids, listbox, 1.5, true, depth + 0.2);
+        let modes = CITY_MAP_TABS[tab];
+        for (row, mode_label) in modes.iter().enumerate() {
+            let row_rect = win95_city_map_listbox_row_rect(client, row);
+            let is_sel = row == sub;
+            if is_sel {
+                push_ui_rect(solids, row_rect, navy, depth + 0.22);
+            }
+            ui::push_pixel_text(
+                solids,
+                mode_label,
+                row_rect.x + 4.0,
+                row_rect.y + ((row_rect.h - 7.0 * text_scale) * 0.5).max(1.0),
+                text_scale,
+                if is_sel { white } else { black },
+                depth + 0.26,
+            );
+        }
+
+        // `id=457` checkbox `(10, 240, 85, 10)` "Show City In Window".
+        let check_row = win95_city_map_show_in_window_rect(client);
+        let box_size = (check_row.h * 0.85).clamp(10.0, 16.0);
+        let box_rect = FloatRect {
+            x: check_row.x,
+            y: check_row.y + (check_row.h - box_size) * 0.5,
+            w: box_size,
+            h: box_size,
+        };
+        push_ui_rect(solids, box_rect, white, depth + 0.2);
+        push_ui_bevel(solids, box_rect, 1.5, true, depth + 0.24);
+        if self.city_map_window.show_in_window {
+            let inset = (box_size * 0.22).max(2.0);
+            push_ui_rect(
+                solids,
+                FloatRect {
+                    x: box_rect.x + inset,
+                    y: box_rect.y + inset,
+                    w: (box_rect.w - inset * 2.0).max(2.0),
+                    h: (box_rect.h - inset * 2.0).max(2.0),
+                },
+                black,
+                depth + 0.28,
+            );
+        }
+        ui::push_pixel_text(
+            solids,
+            "Show City In Window",
+            box_rect.x + box_rect.w + 6.0,
+            check_row.y + ((check_row.h - 7.0 * text_scale) * 0.5).max(1.0),
+            text_scale,
+            black,
+            depth + 0.26,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_mac_city_map_panel(
+        &self,
+        client: FloatRect,
+        tab: usize,
+        sub: usize,
+        center_x: i32,
+        center_y: i32,
+        view_w: i32,
+        view_h: i32,
+        zoom_level: u32,
+        solids: &mut Vec<UiSolid>,
+        depth: f32,
+    ) {
+        let face = [0.75, 0.75, 0.75, 1.0];
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let white = [1.0, 1.0, 1.0, 1.0];
+
+        push_ui_rect(solids, client, face, depth);
+
+        let scale = (client.w / MAC_CITY_MAP_CLIENT.0).min(client.h / MAC_CITY_MAP_CLIENT.1);
+        let text_scale = (scale * 0.85).clamp(1.0, 2.0);
+
+        // Left 32px tool strip: buttons `0..=8` categories + button `9` ("Win" / `ColorTile`).
+        for button in 0..MAC_CITY_MAP_BUTTON_COUNT {
+            let r = mac_city_map_button_rect(client, button);
+            let inverted = if button < CITY_MAP_TAB_COUNT {
+                tab == button
+            } else {
+                self.city_map_window.show_in_window
+            };
+            push_ui_rect(solids, r, if inverted { black } else { face }, depth + 0.1);
+            push_ui_bevel(solids, r, 1.5, inverted, depth + 0.14);
+            let label = if button < CITY_MAP_TAB_COUNT {
+                CITY_MAP_TAB_SHORT_LABELS[button]
+            } else {
+                "Win"
+            };
+            let tw = ui::pixel_text_width(label, text_scale);
+            ui::push_pixel_text(
+                solids,
+                label,
+                r.x + ((r.w - tw) * 0.5).max(2.0),
+                r.y + ((r.h - 7.0 * text_scale) * 0.5).max(2.0),
+                text_scale,
+                if inverted { white } else { black },
+                depth + 0.18,
+            );
+        }
+
+        // Right 256x256 2x map canvas.
+        let canvas = city_map_canvas_rect(client, true);
+        self.push_city_map_canvas(
+            canvas,
+            tab,
+            sub,
+            true,
+            center_x,
+            center_y,
+            view_w,
+            view_h,
+            zoom_level,
+            solids,
+            depth + 0.2,
+        );
+        push_ui_bevel(solids, canvas, 1.5, true, depth + 0.5);
+
+        // `CODE 11 0x4846..0x488a`: Land Value (`tab == 7`) draws a `+` cross at city center.
+        if tab == 7 {
+            let (cx, cy) = self.city.pe_city_center();
+            let px_w = canvas.w / CITY_WIDTH as f32;
+            let px_h = canvas.h / CITY_HEIGHT as f32;
+            let mx = canvas.x + cx.clamp(0, 127) as f32 * px_w;
+            let my = canvas.y + cy.clamp(0, 127) as f32 * px_h;
+            let arm = (4.0 * scale).max(4.0);
+            push_ui_rect(
+                solids,
+                FloatRect {
+                    x: mx - arm,
+                    y: my - 1.0,
+                    w: arm * 2.0 + 2.0,
+                    h: 2.0,
+                },
+                black,
+                depth + 0.55,
+            );
+            push_ui_rect(
+                solids,
+                FloatRect {
+                    x: mx - 1.0,
+                    y: my - arm,
+                    w: 2.0,
+                    h: arm * 2.0 + 2.0,
+                },
+                black,
+                depth + 0.55,
+            );
+        }
+
+        // `CODE 11 0x4824..0x4844`: active mode label centered at top (`center_y >= 64`) or bottom (`center_y < 64`).
+        let label = self.city_map_window.mode_label();
+        let label_scale = (scale * 1.1).clamp(1.2, 2.2);
+        let tw = ui::pixel_text_width(label, label_scale);
+        let lx = canvas.x + ((canvas.w - tw) * 0.5).max(4.0);
+        let ly = if center_y >= 64 {
+            canvas.y + canvas.h * (6.0 / 128.0)
+        } else {
+            canvas.y + canvas.h * (114.0 / 128.0)
+        };
+        ui::push_pixel_text(
+            solids,
+            label,
+            lx + 1.0,
+            ly + 1.0,
+            label_scale,
+            black,
+            depth + 0.58,
+        );
+        ui::push_pixel_text(solids, label, lx, ly, label_scale, white, depth + 0.6);
     }
 
     pub(super) fn push_population_panel(

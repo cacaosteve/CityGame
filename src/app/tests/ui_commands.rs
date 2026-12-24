@@ -3118,30 +3118,92 @@ fn mac_budget_help_returns_to_review_without_finishing_it() {
 fn city_map_dialog_hit_tests_overview_cells_as_city_tiles() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
-    let (map, cell) = city_map_panel_rect_and_cell(dialog);
-    let point = Vec2::new(map.x + cell * 7.5, map.y + cell * 10.5);
+    let client = dialogs::win95_population_client_rect(dialog);
 
-    assert_eq!(city_map_tile_for_point(point, dialog), Some((30, 42)));
+    // Win95 DIALOG 0xf6 (`0x487830`): 128x128 canvas maps 1-to-1 to city tiles.
+    let win_canvas = city_map_canvas_rect(client, false);
+    let px = win_canvas.x + (30.5 / CITY_WIDTH as f32) * win_canvas.w;
+    let py = win_canvas.y + (42.5 / CITY_HEIGHT as f32) * win_canvas.h;
+    let point = Vec2::new(px, py);
     assert_eq!(
-        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Map),
+        city_map_tile_for_point(point, dialog, false),
+        Some((30, 42))
+    );
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            point,
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Win95,
+        ),
         Some(CityInfoDialogAction::CenterMapOn { x: 30, y: 42 })
     );
+    let bottom_right = Vec2::new(
+        win_canvas.x + win_canvas.w - 0.5,
+        win_canvas.y + win_canvas.h - 0.5,
+    );
     assert_eq!(
-        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Graphs),
-        None
+        city_map_tile_for_point(bottom_right, dialog, false),
+        Some((CITY_WIDTH - 1, CITY_HEIGHT - 1))
     );
 
-    let bottom_right = Vec2::new(map.x + map.w - 0.5, map.y + map.h - 0.5);
+    // Win95 tabs, listbox rows, and "Show City In Window" checkbox.
+    let tab4 = win95_city_map_tab_rect(client, 4);
     assert_eq!(
-        city_map_tile_for_point(bottom_right, dialog),
-        Some((CITY_WIDTH - 2, CITY_HEIGHT - 2))
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(tab4.x + tab4.w * 0.5, tab4.y + tab4.h * 0.5),
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Win95,
+        ),
+        Some(CityInfoDialogAction::SelectCityMapTab(4))
+    );
+    let row1 = win95_city_map_listbox_row_rect(client, 1);
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(row1.x + row1.w * 0.5, row1.y + row1.h * 0.5),
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Win95,
+        ),
+        Some(CityInfoDialogAction::SelectCityMapSubMode(1))
+    );
+    let show = win95_city_map_show_in_window_rect(client);
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(show.x + show.w * 0.5, show.y + show.h * 0.5),
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Win95,
+        ),
+        Some(CityInfoDialogAction::ToggleCityMapShowInWindow)
     );
 
-    let marker = city_map_cell_rect_for_tile(30, 42, map, cell);
-    assert_eq!(marker.x, map.x + cell * 7.0);
-    assert_eq!(marker.y, map.y + cell * 10.0);
-    assert_eq!(marker.w, cell);
-    assert_eq!(marker.h, cell);
+    // Mac WIND 129 (`CODE 5 mapConte 0x2da4..0x305e`): 256x256 2x canvas + 10 left buttons.
+    let mac_canvas = city_map_canvas_rect(client, true);
+    let mac_pt = Vec2::new(
+        mac_canvas.x + (30.5 / CITY_WIDTH as f32) * mac_canvas.w,
+        mac_canvas.y + (42.5 / CITY_HEIGHT as f32) * mac_canvas.h,
+    );
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            mac_pt,
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Mac68k,
+        ),
+        Some(CityInfoDialogAction::CenterMapOn { x: 30, y: 42 })
+    );
+    let mac_btn9 = mac_city_map_button_rect(client, 9);
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(mac_btn9.x + mac_btn9.w * 0.5, mac_btn9.y + mac_btn9.h * 0.5),
+            window_size,
+            CityInfoDialog::Map,
+            EngineFidelity::Mac68k,
+        ),
+        Some(CityInfoDialogAction::ClickMacCityMapButton(9))
+    );
 }
 
 #[test]

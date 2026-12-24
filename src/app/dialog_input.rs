@@ -631,6 +631,20 @@ pub(super) fn apply_city_info_dialog_action(
                 }
             }
         }
+        CityInfoDialogAction::SelectCityMapTab(tab) => {
+            state.city_map_window.select_win95_tab(tab);
+        }
+        CityInfoDialogAction::SelectCityMapSubMode(sub_mode) => {
+            state.city_map_window.select_win95_sub_mode(sub_mode);
+        }
+        CityInfoDialogAction::ToggleCityMapShowInWindow => {
+            state.city_map_window.show_in_window = !state.city_map_window.show_in_window;
+        }
+        CityInfoDialogAction::ClickMacCityMapButton(button) => {
+            if state.city_map_window.click_mac_button(button) {
+                state.play_click_sound(sound);
+            }
+        }
     }
 }
 
@@ -771,10 +785,33 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     if point_in_float_rect(screen, close) {
         return Some(CityInfoDialogAction::Close);
     }
-    if active_dialog == CityInfoDialog::Map
-        && let Some((x, y)) = city_map_tile_for_point(screen, dialog)
-    {
-        return Some(CityInfoDialogAction::CenterMapOn { x, y });
+    if active_dialog == CityInfoDialog::Map {
+        let mac = !fidelity.uses_win95();
+        let client = win95_population_client_rect(dialog);
+        if let Some((x, y)) = city_map_tile_for_point(screen, dialog, mac) {
+            return Some(CityInfoDialogAction::CenterMapOn { x, y });
+        }
+        if mac {
+            for button in 0..MAC_CITY_MAP_BUTTON_COUNT {
+                if point_in_float_rect(screen, mac_city_map_button_rect(client, button)) {
+                    return Some(CityInfoDialogAction::ClickMacCityMapButton(button));
+                }
+            }
+        } else {
+            for tab in 0..CITY_MAP_TAB_COUNT {
+                if point_in_float_rect(screen, win95_city_map_tab_rect(client, tab)) {
+                    return Some(CityInfoDialogAction::SelectCityMapTab(tab));
+                }
+            }
+            for row in 0..CITY_MAP_LISTBOX_ROWS {
+                if point_in_float_rect(screen, win95_city_map_listbox_row_rect(client, row)) {
+                    return Some(CityInfoDialogAction::SelectCityMapSubMode(row));
+                }
+            }
+            if point_in_float_rect(screen, win95_city_map_show_in_window_rect(client)) {
+                return Some(CityInfoDialogAction::ToggleCityMapShowInWindow);
+            }
+        }
     }
     if active_dialog == CityInfoDialog::Population {
         for mode in 0..WIN95_POPULATION_MODES.len() as u8 {

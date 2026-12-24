@@ -610,6 +610,10 @@ impl ViewerState {
         if closed == Some(CityInfoDialog::Budget) {
             self.mac_loop_scheduler.january_budget_review_started_at = None;
         }
+        if closed == Some(CityInfoDialog::Map) && self.engine_fidelity.uses_win95() {
+            // Win95 `0x489800` clears `[0x4e7624]` ("Show City In Window") on close.
+            self.city_map_window.show_in_window = false;
+        }
         if matches!(closed, Some(CityInfoDialog::Newspaper(_))) {
             self.pe_newspaper_article = None;
             self.pe_newspaper_paint = None;

@@ -2127,18 +2127,17 @@ fn mac_transit_power_gate_preserves_native_low_edge_neighbor_guard() {
 #[test]
 fn city_map_cells_prioritize_zone_and_transport_categories() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    for x in 0..4 {
-        for y in 0..4 {
-            city.set_zone(x, y, 1);
-        }
-    }
-    assert_eq!(city_map_cell_color(&city, 0, 0), [0.15, 0.68, 0.18, 1.0]);
-    for x in 0..4 {
-        for y in 0..4 {
-            city.set_building(x, y, 29);
-        }
-    }
-    assert_eq!(city_map_cell_color(&city, 0, 0), [0.22, 0.22, 0.22, 1.0]);
+    city.set_zone(0, 0, 1);
+    // (0, 1) Zones: R zone -> Mac pltt 0x2b / Win95 0x3b.
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 0, 1, true), 0x2b);
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 0, 1, false), 0x3b);
+    // (0, 0) Structures: road tile (29) -> black (Mac 0xff, Win95 0x00).
+    city.set_building(0, 0, 29);
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 0, 0, true), 0xff);
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 0, 0, false), 0x00);
+    // (1, 0) Roads: road tile -> white (Mac 0x00, Win95 0xff).
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 1, 0, true), 0x00);
+    assert_eq!(city_map_tile_palette_index(&city, 0, 0, 1, 0, false), 0xff);
 }
 
 #[test]
@@ -12389,6 +12388,7 @@ fn static_traffic_epoch_only_changes_on_dirty_traffic_redraw() {
         founding_newspaper_pending: false,
         pe_founding_mode_transition_pending: false,
         graph_series_visible: WIN95_GRAPH_DEFAULT_VISIBLE,
+        city_map_window: CityMapWindowState::default(),
         graph_scale: GraphScale::Year1,
         population_window_mode: 0,
         industry_window_mode: 0,
@@ -12583,6 +12583,7 @@ fn static_traffic_epoch_does_not_advance_on_speed_clock_only() {
         founding_newspaper_pending: false,
         pe_founding_mode_transition_pending: false,
         graph_series_visible: WIN95_GRAPH_DEFAULT_VISIBLE,
+        city_map_window: CityMapWindowState::default(),
         graph_scale: GraphScale::Year1,
         population_window_mode: 0,
         industry_window_mode: 0,

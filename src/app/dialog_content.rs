@@ -582,6 +582,10 @@ pub(super) enum CityInfoDialogAction {
     /// Win95 Select Bridge INFO for a DIALOG 153 type.
     ShowBridgeInfo(u8),
     SelectStadiumTeam(u8),
+    SelectCityMapTab(usize),
+    SelectCityMapSubMode(usize),
+    ToggleCityMapShowInWindow,
+    ClickMacCityMapButton(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -936,8 +940,6 @@ pub(super) const CITY_INFO_DIALOG_H: f32 = 500.0;
 
 pub(super) const CITY_INFO_UI_SCALE: f32 = 3.0;
 
-pub(super) const CITY_MAP_GRID: usize = 32;
-
 pub(super) const POWER_PLANT_CHOICES: &[PowerPlantChoice] = &[
     PowerPlantChoice {
         tool: EditTool::PowerPlantCoal,
@@ -1060,49 +1062,6 @@ pub(super) fn arcology_choice_for_tool(tool: EditTool) -> Option<&'static Arcolo
 
 /// Modal overlays (budget / graphs / sign / plant pickers). Shared by mouse and finger.
 /// Returns true when the pointer event should not fall through to map/tools.
-pub(super) fn city_map_cell_color(city: &City, map_x: usize, map_y: usize) -> [f32; 4] {
-    const TILE_BLOCK: usize = CITY_WIDTH / CITY_MAP_GRID;
-    let mut counts = [0u16; 7];
-    for x in map_x * TILE_BLOCK..(map_x + 1) * TILE_BLOCK {
-        for y in map_y * TILE_BLOCK..(map_y + 1) * TILE_BLOCK {
-            let building = city.building_at(x, y);
-            if is_surface_infrastructure_tile(building) {
-                counts[5] += 1;
-                continue;
-            }
-            match city.zone_at(x, y).map(|zone| zone.zone_id()).unwrap_or(0) {
-                1..=3 => counts[2] += 1,
-                4..=6 => counts[3] += 1,
-                7..=9 => counts[4] += 1,
-                _ if building != 0 => counts[6] += 1,
-                _ if city
-                    .tile_bits_at(x, y)
-                    .is_some_and(|bits| bits.water_tile())
-                    || city.terrain_at(x, y) >= 0x10 =>
-                {
-                    counts[1] += 1
-                }
-                _ => counts[0] += 1,
-            }
-        }
-    }
-    let category = counts
-        .iter()
-        .enumerate()
-        .max_by_key(|(index, count)| (**count, *index))
-        .map(|(index, _)| index)
-        .unwrap_or(0);
-    match category {
-        1 => [0.12, 0.28, 0.82, 1.0],
-        2 => [0.15, 0.68, 0.18, 1.0],
-        3 => [0.16, 0.32, 0.86, 1.0],
-        4 => [0.88, 0.72, 0.08, 1.0],
-        5 => [0.22, 0.22, 0.22, 1.0],
-        6 => [0.48, 0.48, 0.48, 1.0],
-        _ => [0.60, 0.50, 0.28, 1.0],
-    }
-}
-
 pub(super) fn population_panel_demographic_rows(
     city: &City,
     population: PopulationStats,

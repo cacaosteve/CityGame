@@ -615,10 +615,15 @@ fn finish_map_left_pointer_up(
 }
 
 /// Sounds for one run of a one-click command at the pointer tile.
-fn one_click_sounds(state: &ViewerState, placed: bool) -> Option<Vec<PlacementSound>> {
+pub(super) fn one_click_sounds(state: &ViewerState, placed: bool) -> Option<Vec<PlacementSound>> {
     let on_map = state.hover_tile.is_some();
     if state.engine_fidelity.uses_win95() {
         let effect = one_click_placement_sound(state.tool)?;
+        if state.pending_win95_tunnel_quote.is_some() {
+            // The tunnel worker returns to the dispatcher only after its
+            // Yes/No quote; the runtime plays the result's sound then.
+            return Some(Vec::new());
+        }
         // PE commands 2-7 and 12-14 play `0x1f5` when their worker fails.
         return Some(match (placed, on_map) {
             (true, _) => vec![effect],

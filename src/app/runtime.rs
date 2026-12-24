@@ -609,7 +609,14 @@ pub fn run() -> Result<()> {
             state.expire_mac_engineers_notice();
             if let Some(quote) = state.pending_win95_tunnel_quote {
                 let accepted = super::map_interaction::ask_win95_yes_no(&window, &quote.text());
-                state.resolve_win95_tunnel_quote(accepted);
+                // Dispatcher 0x43f51e sounds the tunnel worker's result
+                // (0x1f4 or 0x1f5) once the quote has been answered.
+                let effect = if state.resolve_win95_tunnel_quote(accepted) > 0 {
+                    PlacementSound::Build
+                } else {
+                    PlacementSound::PlaceFailed
+                };
+                play_placement_sound(state.sound_effects_player(sound.as_ref()), effect);
             }
             if let Some(message) = state.pending_win95_message.take() {
                 super::map_interaction::show_win95_message(&window, &message);

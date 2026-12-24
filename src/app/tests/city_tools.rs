@@ -13845,7 +13845,17 @@ fn tunnel_tool_scans_hillside_and_stamps_depths_and_opposite_entrances() {
     assert!(placement.invalid_tiles.is_empty());
 
     assert!(!state.apply_tool_at_tile(20, 20));
+    // Dispatcher 0x43f51e sounds nothing until the quote returns.
+    state.hover_tile = Some((20, 20));
+    assert_eq!(
+        crate::app::map_interaction::one_click_sounds(&state, false),
+        Some(Vec::new())
+    );
     assert_eq!(state.resolve_win95_tunnel_quote(true), 4);
+    assert_eq!(
+        crate::app::map_interaction::one_click_sounds(&state, false),
+        Some(vec![PlacementSound::PlaceFailed])
+    );
     assert_eq!(state.city.building_at(20, 20), 63);
     assert_eq!(state.city.building_at(17, 20), 65);
     assert_eq!(state.city.building_at(19, 20), 112);

@@ -1199,6 +1199,8 @@ struct ViewerState {
     pe_founding_mode_transition_pending: bool,
     graph_series_visible: [bool; GRAPH_HISTORY_TOTAL_SERIES],
     graph_scale: GraphScale,
+    /// Win95 Population window `[this+0x98]`; the constructor (`0x46d570`) resets it.
+    population_window_mode: u8,
     query_line: String,
     query_is_inspect: bool,
     /// Win95 Alt (`GetKeyState(VK_MENU)`, `0x42b480`) / Mac Command (export 76

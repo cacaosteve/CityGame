@@ -335,6 +335,12 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::SetPopulationWindowMode(mode) => {
+            if state.population_window_mode != mode {
+                state.population_window_mode = mode;
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::ToggleOrdinance(index) => {
             state.toggle_ordinance(index);
             state.play_click_sound(sound);
@@ -754,6 +760,13 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         && let Some((x, y)) = city_map_tile_for_point(screen, dialog)
     {
         return Some(CityInfoDialogAction::CenterMapOn { x, y });
+    }
+    if active_dialog == CityInfoDialog::Population && fidelity.uses_win95() {
+        for mode in 0..WIN95_POPULATION_MODES.len() as u8 {
+            if point_in_float_rect(screen, win95_population_mode_rect(dialog, mode)) {
+                return Some(CityInfoDialogAction::SetPopulationWindowMode(mode));
+            }
+        }
     }
     if active_dialog == CityInfoDialog::Graphs {
         for (index, scale) in GraphScale::ALL.into_iter().enumerate() {

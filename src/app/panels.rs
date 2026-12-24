@@ -642,6 +642,10 @@ impl ViewerState {
         solids: &mut Vec<UiSolid>,
         depth: f32,
     ) {
+        if self.engine_fidelity.uses_win95() {
+            self.push_win95_population_panel(rect, solids, depth);
+            return;
+        }
         let population = self.live_population_stats_for_fidelity();
         let values = [
             ("Total Population", population.total_population),
@@ -691,6 +695,84 @@ impl ViewerState {
                 depth,
             );
             transit_x += 200.0;
+        }
+    }
+
+    fn push_win95_population_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let client = win95_population_client_rect(rect);
+        let sx = client.w / WIN95_POPULATION_CLIENT.0;
+        let sy = client.h / WIN95_POPULATION_CLIENT.1;
+        let px = |x: f32| client.x + x * sx;
+        let py = |y: f32| client.y + y * sy;
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let (l, t, r, b) = WIN95_POPULATION_FRAME;
+        let frame = FloatRect {
+            x: px(l as f32),
+            y: py(t as f32),
+            w: (r - l) as f32 * sx,
+            h: (b - t) as f32 * sy,
+        };
+        push_ui_rect(solids, frame, [1.0, 1.0, 1.0, 1.0], depth);
+        push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
+
+        let mode = self.population_window_mode;
+        let (bins, headline) = win95_population_window_bins(&self.city, mode);
+        for (left, top, right, bottom) in win95_population_window_bars(&bins, mode, (l, t, r, b)) {
+            let bar = FloatRect {
+                x: px(left as f32),
+                y: py(top as f32),
+                w: ((right - left) as f32 * sx).max(1.0),
+                h: (bottom - top) as f32 * sy,
+            };
+            push_ui_rect(solids, bar, [0.0, 0.0, 0.25, 1.0], depth + 0.2);
+        }
+
+        let text = |solids: &mut Vec<UiSolid>, label: &str, x: f32, y: f32| {
+            ui::push_pixel_text(solids, label, x, y, CITY_INFO_UI_SCALE, black, depth + 0.3);
+        };
+        let tick_w = (r - l - 2) as f32 * 0.1;
+        for tick in 0..10 {
+            let x = px(l as f32 + 1.0 + tick as f32 * tick_w);
+            let label = (tick * 10).to_string();
+            let w = ui::pixel_text_width(&label, CITY_INFO_UI_SCALE);
+            text(solids, &label, x - w * 0.5, py(b as f32 + 4.0));
+        }
+        let age = "Resident Age";
+        let w = ui::pixel_text_width(age, CITY_INFO_UI_SCALE);
+        text(
+            solids,
+            age,
+            frame.x + (frame.w - w) * 0.5,
+            py(b as f32 + 16.0),
+        );
+
+        let y_step = (b - t - 2) as f32 / 6.0;
+        for (tick, label) in win95_population_window_y_labels(mode) {
+            let y = py(b as f32 - 1.0 - tick as f32 * y_step);
+            let w = ui::pixel_text_width(&label, CITY_INFO_UI_SCALE);
+            text(
+                solids,
+                &label,
+                frame.x - w - 4.0,
+                y - 4.0 * CITY_INFO_UI_SCALE,
+            );
+        }
+        let headline = win95_population_window_headline(mode, headline);
+        text(
+            solids,
+            &headline,
+            frame.x,
+            py(t as f32 * 0.5) - 4.0 * CITY_INFO_UI_SCALE,
+        );
+
+        for (index, label) in WIN95_POPULATION_MODES.into_iter().enumerate() {
+            push_dialog_button(
+                solids,
+                win95_population_mode_rect(rect, index as u8),
+                label,
+                index == usize::from(mode),
+                depth + 0.2,
+            );
         }
     }
 
@@ -2053,5 +2135,79 @@ mod neighbors_window_tests {
         assert_eq!(mac[4], (40.0, 100.0, lines(&["Lister", "50"])));
         assert_eq!(mac[3], (160.0, 100.0, lines(&["Eubanks", "1234"])));
         assert_eq!(mac[5], (100.0, 133.0, lines(&["SimNation", "42000"])));
+    }
+}
+
+#[cfg(test)]
+mod population_window_tests {
+    use super::*;
+
+    #[test]
+    fn win95_population_window_bins_follow_the_46db70_paint_routine() {
+        let mut city =
+            City::new_blank("/tmp/sc2000-population-window.sc2", "Riverton").expect("blank city");
+        assert_eq!(win95_population_window_bins(&city, 0), ([0; 20], 0));
+        city.test_add_pe_eq_cohort(0, 100);
+        city.test_add_pe_eq_cohort(5, 1);
+        city.test_add_pe_eq_cohort(10, 300);
+        city.set_pe_dw_city_population(1_000);
+        city.set_misc_u32_at(MISC_WORK_FORCE_PERCENT_OFFSET, 47);
+        city.set_misc_u32_at(MISC_CITY_LIFE_EXPECTANCY_OFFSET, 61);
+        city.set_misc_u32_at(MISC_CITY_EDUCATION_QUOTIENT_OFFSET, 0x1_0005);
+
+        let (population, workforce) = win95_population_window_bins(&city, 0);
+        // pop * 600 / dwCityPopulation, with nonzero cohorts floored at 1.
+        assert_eq!((population[0], population[5], population[10]), (60, 1, 180));
+        assert_eq!(population.iter().filter(|&&v| v != 0).count(), 3);
+        assert_eq!(workforce, 47);
+
+        let life_per = city.pe_eq_life_points_at(10) / 300;
+        let (health, life) = win95_population_window_bins(&city, 1);
+        assert_eq!((health[0], health[10]), (life_per as i16, life_per as i16));
+        assert_eq!(life, 61);
+
+        // aux * 15 / (pop * 25); the headline is the low word of the EQ dword.
+        let (education, eq) = win95_population_window_bins(&city, 2);
+        assert_eq!((education[0], education[5], education[10]), (0, 0, 0));
+        assert_eq!(eq, 5);
+        assert_eq!(
+            win95_population_window_headline(0, 47),
+            "Work Force % =  47"
+        );
+        assert_eq!(
+            win95_population_window_headline(1, 61),
+            "Work Force LE =  61"
+        );
+        assert_eq!(
+            win95_population_window_headline(2, -3),
+            "Work Force EQ =  -3"
+        );
+    }
+
+    #[test]
+    fn win95_population_window_bars_collapse_empty_bins_and_label_axes() {
+        let mut bins = [0_i16; 20];
+        bins[0] = 46;
+        bins[3] = 2;
+        bins[4] = 30_000;
+        let bars = win95_population_window_bars(&bins, 0, (45, 24, 290, 163));
+        // w = 243 / 80 = 3.0375; bars start at l + w + 1 and step 4w.
+        assert_eq!(
+            bars,
+            [(49, 93, 55, 163), (61, 159, 67, 163), (73, 4, 79, 163)]
+        );
+        assert_eq!(
+            win95_population_window_y_labels(0),
+            [(0, "0%"), (2, "5%"), (4, "10%"), (6, "15%")]
+                .map(|(tick, label)| (tick, label.to_string()))
+        );
+        assert_eq!(
+            win95_population_window_y_labels(1)[6],
+            (6, "90yrs".to_string())
+        );
+        assert_eq!(
+            win95_population_window_y_labels(2)[6],
+            (6, "150eq".to_string())
+        );
     }
 }

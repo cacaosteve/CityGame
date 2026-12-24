@@ -602,7 +602,6 @@ impl City {
         self.seed_pe_age_cohorts_from_pop(pop_load);
     }
 
-    #[cfg(test)]
     pub fn pe_eq_life_points_at(&self, index: usize) -> u32 {
         self.pe_eq_life_points.get(index).copied().unwrap_or(0)
     }
@@ -621,7 +620,6 @@ impl City {
         self.pe_eq_aux_points[index] = self.pe_eq_aux_points[index].saturating_add(pop);
     }
 
-    #[cfg(test)]
     pub fn pe_eq_aux_points_at(&self, index: usize) -> u32 {
         self.pe_eq_aux_points.get(index).copied().unwrap_or(0)
     }

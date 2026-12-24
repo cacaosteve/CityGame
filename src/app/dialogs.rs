@@ -464,6 +464,9 @@ impl ViewerState {
         if next_dialog == Some(CityInfoDialog::Ordinances) {
             self.win95_ordinance_touched = 0;
         }
+        if next_dialog == Some(CityInfoDialog::Population) {
+            self.population_window_mode = 0;
+        }
         if next_dialog == Some(CityInfoDialog::Budget) {
             self.info_panel_origin = None;
             self.info_panel_scale = 1.0;

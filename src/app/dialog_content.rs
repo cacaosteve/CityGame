@@ -532,6 +532,7 @@ pub(super) enum CityInfoDialogAction {
     ToggleAutoBudget,
     ToggleGraphSeries(usize),
     SetGraphScale(GraphScale),
+    SetPopulationWindowMode(u8),
     ToggleOrdinance(usize),
     AdjustIndustryTax {
         industry_index: usize,
@@ -1177,6 +1178,96 @@ pub(super) fn population_panel_demographic_rows_with_power_and_fidelity(
         ("City Value", outcomes.city_value),
         ("Land Value", outcomes.land_value),
     ]
+}
+
+/// Win95 Population window (dialog `0x80`) radio buttons 252..254; `[this+0x98]`.
+pub(super) const WIN95_POPULATION_MODES: [&str; 3] = ["Population", "Health", "Education"];
+/// Dialog `0x80` client size and frame control 289 rect, in dialog pixels.
+pub(super) const WIN95_POPULATION_CLIENT: (f32, f32) = (296.0, 224.0);
+pub(super) const WIN95_POPULATION_FRAME: (i32, i32, i32, i32) = (45, 24, 290, 163);
+
+/// Win95 `0x46dca8..0x46ddcd`: the 20 bar words and the headline word. Both
+/// are signed when drawn (`movsx`).
+pub(super) fn win95_population_window_bins(city: &City, mode: u8) -> ([i16; 20], i16) {
+    let mut bins = [0_i16; 20];
+    let total = city.pe_dw_city_population();
+    if total == 0 {
+        return (bins, 0);
+    }
+    for (index, bin) in bins.iter_mut().enumerate() {
+        let pop = city.pe_age_cohort_at(index);
+        let value = match mode {
+            0 => {
+                let value = (pop.wrapping_mul(600) / total) as u16;
+                if pop != 0 && value == 0 { 1 } else { value }
+            }
+            1 if pop != 0 => (city.pe_eq_life_points_at(index) / pop) as u16,
+            2 if pop != 0 => {
+                let divisor = pop.wrapping_mul(25);
+                if divisor == 0 {
+                    0
+                } else {
+                    (city.pe_eq_aux_points_at(index).wrapping_mul(15) / divisor) as u16
+                }
+            }
+            _ => 0,
+        };
+        *bin = value as i16;
+    }
+    let headline = match mode {
+        0 => city.pe_eq_workforce_percent(),
+        1 => city.pe_eq_life_average(),
+        _ => city.pe_eq_education_average(),
+    };
+    (bins, headline as u16 as i16)
+}
+
+/// Win95 `0x46e1f2`: `sprintf("Work Force %s %d", {"% = ", "LE = ", "EQ = "}[mode], word)`.
+pub(super) fn win95_population_window_headline(mode: u8, value: i16) -> String {
+    let label = ["% = ", "LE = ", "EQ = "][usize::from(mode.min(2))];
+    format!("Work Force {label} {value}")
+}
+
+/// Win95 `0x46ddd1..0x46dfe7` bar rectangles `(left, top, right, bottom)` for
+/// frame `(l, t, r, b)`: width `2w`, pitch `4w` with `w = (r-l-2)/80`, height
+/// `v*(b-t)/92`, top clamped to `>= 4`; zero bins take no slot.
+pub(super) fn win95_population_window_bars(
+    bins: &[i16; 20],
+    mode: u8,
+    (l, t, r, b): (i32, i32, i32, i32),
+) -> Vec<(i32, i32, i32, i32)> {
+    let w = (r - l - 2) as f32 * 0.0125;
+    let y_scale = ((b - t) as f64 * (1.0 / 92.0)) as f32;
+    let mut left = l as f32 + w + 1.0;
+    let mut right = left + w * 2.0;
+    let step = w * 4.0;
+    let mut bars = Vec::new();
+    for &value in bins {
+        if value == 0 {
+            continue;
+        }
+        let mut height = f32::from(value) * y_scale;
+        if height <= 0.0 {
+            height = if mode == 0 { 1.0 } else { 0.0 };
+        }
+        let top = (b as f32 - height).max(4.0);
+        bars.push((left as i32, top as i32, right as i32, b));
+        left += step;
+        right += step;
+    }
+    bars
+}
+
+/// Win95 `0x46e3b4` / `0x46e4bd` / `0x46e5af`: seven Y ticks from `b-1` up in
+/// `(b-t-2)/6` steps; Population labels only even ticks.
+pub(super) fn win95_population_window_y_labels(mode: u8) -> Vec<(usize, String)> {
+    (0..7)
+        .filter_map(|tick| match mode {
+            0 => (tick % 2 == 0).then(|| (tick, format!("{}%", tick * 5 / 2))),
+            1 => Some((tick, format!("{}yrs", tick * 15))),
+            _ => Some((tick, format!("{}eq", tick * 25))),
+        })
+        .collect()
 }
 
 pub(super) fn push_info_text(

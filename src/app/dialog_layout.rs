@@ -249,6 +249,27 @@ pub(super) fn city_map_cell_rect_for_tile(
     }
 }
 
+/// Dialog `0x80` client mapped into the CityGame info panel below the Close row.
+pub(super) fn win95_population_client_rect(dialog: FloatRect) -> FloatRect {
+    FloatRect {
+        x: dialog.x + 24.0,
+        y: dialog.y + 52.0,
+        w: dialog.w - 48.0,
+        h: dialog.h - 68.0,
+    }
+}
+
+/// Dialog `0x80` radio buttons 252..254 at DLU (32/84/136, 124, 52x12) of 197x138.
+pub(super) fn win95_population_mode_rect(dialog: FloatRect, mode: u8) -> FloatRect {
+    let client = win95_population_client_rect(dialog);
+    FloatRect {
+        x: client.x + (32.0 + 52.0 * f32::from(mode)) * client.w / 197.0,
+        y: client.y + 124.0 * client.h / 138.0,
+        w: 52.0 * client.w / 197.0,
+        h: 12.0 * client.h / 138.0,
+    }
+}
+
 pub(super) fn graph_legend_rect(dialog: FloatRect, series_index: usize) -> FloatRect {
     let col = series_index % 3;
     let row = series_index / 3;

@@ -18564,3 +18564,46 @@ fn marina_and_dam_refusals_show_the_native_messages() {
         assert!(state.pending_win95_message.take().is_some() || take(&mut state).is_some());
     }
 }
+
+#[test]
+fn dispatch_refusals_show_the_native_messages() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    use crate::win95_overlay::DispatchKind;
+    let mut city = City::new_blank("/tmp/sc2000-dispatch-refuse.sc2", "Disp").expect("blank");
+    city.pe_dw_tile_count[211] = 0;
+    city.pe_dw_tile_count[210] = 9;
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+
+    // PE 0x44fd6e: no fire stations.
+    assert!(state.refuse_dispatch(30, 30, DispatchKind::Firefighters));
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Sorry,\nYou have no firetrucks to dispatch.")
+    );
+    // PE 0x44fcbe: occupied tiles answer once per disaster entry.
+    assert!(!state.refuse_dispatch(30, 30, DispatchKind::Police));
+    state.city.set_text_overlay(31, 31, 0x40);
+    assert!(state.refuse_dispatch(31, 31, DispatchKind::Police));
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Sorry,\nYou can't send police here.")
+    );
+    assert!(state.refuse_dispatch(31, 31, DispatchKind::Police));
+    assert_eq!(state.pending_win95_message, None);
+
+    // Mac CODE 3 0x2582: the 0x12fe text box.
+    let mut city = City::new_blank("/tmp/sc2000-dispatch-mac.sc2", "Disp").expect("blank");
+    city.pe_dw_tile_count[210] = 0;
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    assert!(state.refuse_dispatch(30, 30, DispatchKind::Police));
+    assert_eq!(
+        state.mac_loop_scheduler.notice.map(|notice| notice.text),
+        Some(MacNoticeText::Template(&[
+            "Sorry, ",
+            "You have no police to dispatch."
+        ]))
+    );
+    assert_eq!(state.pending_win95_message, None);
+}

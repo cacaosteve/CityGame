@@ -1135,6 +1135,60 @@ impl ViewerState {
         self.apply_tool_at_tile_with_shift(x, y, false)
     }
 
+    /// PE `0x44fb50` / `0x44fd60` / `0x44ff70` and Mac CODE 3 `0x254c` /
+    /// `0x26c0` / `0x2836`: with no units the PE shows `0x78` / `0x7a` /
+    /// `0x7c` and the Mac the `0x12fe` templates `ffffaa52` / `aa6a` /
+    /// `aa82`. A water or occupied tile plays `0x1f5` and shows `0x79` /
+    /// `0x7b` / `0x7d` once per disaster on the PE.
+    pub(super) fn refuse_dispatch(&mut self, x: usize, y: usize, kind: DispatchKind) -> bool {
+        const NO_UNITS: [(&str, &[&str]); 3] = [
+            (
+                "Sorry,\nYou have no police to dispatch.",
+                &["Sorry, ", "You have no police to dispatch."],
+            ),
+            (
+                "Sorry,\nYou have no firetrucks to dispatch.",
+                &["Sorry, ", "You have no firetrucks to dispatch."],
+            ),
+            (
+                "Sorry,\nYou have no military to dispatch.",
+                &["Sorry, ", "You have no military to dispatch."],
+            ),
+        ];
+        const CANT_SEND: [&str; 3] = [
+            "Sorry,\nYou can't send police here.",
+            "Sorry,\nYou can't send firetrucks here.",
+            "Sorry,\nYou can't send units here.",
+        ];
+        let index = kind.index();
+        if self
+            .city
+            .dispatch_capacity_for_engine(kind, self.engine_fidelity)
+            == 0
+        {
+            let (win95, mac) = NO_UNITS[index];
+            if self.engine_fidelity.uses_win95() {
+                self.pending_win95_message = Some(win95.to_owned());
+            } else {
+                self.open_mac_text_notice(super::mac_loop_scheduler::MacNoticeText::Template(mac));
+            }
+            return true;
+        }
+        let blocked = self
+            .city
+            .tile_bits_at(x, y)
+            .is_some_and(crate::city::TileBits::water_tile)
+            || self.city.text_overlay_at(x, y).unwrap_or(0) != 0
+            || self.city.dispatch_actor_at(x, y).is_some();
+        if blocked
+            && self.engine_fidelity.uses_win95()
+            && !std::mem::replace(&mut self.win95_dispatch_refusal_shown[index], true)
+        {
+            self.pending_win95_message = Some(CANT_SEND[index].to_owned());
+        }
+        blocked
+    }
+
     pub(super) fn apply_tool_at_tile_with_shift(
         &mut self,
         x: usize,
@@ -1342,6 +1396,9 @@ impl ViewerState {
             }
             (AppMode::CityView, tool) if dispatch_kind_for_tool(tool).is_some() => {
                 let kind = dispatch_kind_for_tool(tool).expect("dispatch tool");
+                if self.refuse_dispatch(x, y, kind) {
+                    return false;
+                }
                 let placed =
                     self.city
                         .place_dispatch_actor_for_engine(x, y, kind, self.engine_fidelity);

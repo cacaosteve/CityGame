@@ -73,6 +73,7 @@ impl ViewerState {
         }
         persist_pe_disaster_misc(&mut self.city, Some(kind), self.mode, self.engine_fidelity);
         if !was_active {
+            self.win95_dispatch_refusal_shown = [false; 3];
             self.reduce_fastest_speed_on_pe_disaster_entry();
         }
         // PE `0x45d066` after siren: DECLINED + RandomAnd3 → sole `FUN_00452FA0` caller.

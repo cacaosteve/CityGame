@@ -1072,6 +1072,7 @@ impl ViewerState {
             bankruptcy_dialog_pending: false,
             game_over_leaves_city: false,
             win95_game_over_elapsed: std::time::Duration::ZERO,
+            win95_dispatch_refusal_shown: [false; 3],
             edit_map_generation_seed: MacToolboxRng::DEFAULT_SEED,
             edit_map_sliders: ui::EditMapSliderValues::default(),
             edit_map_slider_drag: None,

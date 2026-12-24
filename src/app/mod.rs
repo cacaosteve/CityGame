@@ -1152,6 +1152,9 @@ struct ViewerState {
     bankruptcy_dialog_pending: bool,
     game_over_leaves_city: bool,
     win95_game_over_elapsed: Duration,
+    /// PE `0x4e7fc4` / `0x4e7fc8` / `0x4e7fcc`: each "can't send" box shows
+    /// once per disaster entry (`0x44f910` clears them).
+    win95_dispatch_refusal_shown: [bool; 3],
     edit_map_generation_seed: u32,
     edit_map_sliders: ui::EditMapSliderValues,
     edit_map_slider_drag: Option<ui::EditMapSlider>,

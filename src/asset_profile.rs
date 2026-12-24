@@ -783,6 +783,13 @@ impl AssetProfile {
             .find(|path| path.is_file())
     }
 
+    pub(crate) fn mac_picker_geneva_path(&self) -> Option<PathBuf> {
+        self.ordered_sources(OriginalMedia::Graphics)
+            .into_iter()
+            .map(|root| root.join("catalog/mac-system/geneva.bin"))
+            .find(|path| path.is_file())
+    }
+
     pub(crate) fn mac_newspaper_strings_path(&self) -> Option<PathBuf> {
         self.ordered_sources(OriginalMedia::Graphics)
             .into_iter()

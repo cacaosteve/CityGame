@@ -450,7 +450,16 @@ impl ViewerState {
                     (choice.label, 0.0, 4.0),
                 ] {
                     push_mac_picker_card_text(
-                        solids, card, u, text_scale, text, dx, rise, text_color, depth,
+                        solids,
+                        self.mac_picker_font.as_deref(),
+                        card,
+                        u,
+                        text_scale,
+                        text,
+                        dx,
+                        rise,
+                        text_color,
+                        depth,
                     );
                 }
             } else {
@@ -640,7 +649,16 @@ impl ViewerState {
                     (capacity.as_str(), 4.0),
                 ] {
                     push_mac_picker_card_text(
-                        solids, card, u, text_scale, text, 0.0, rise, text_color, depth,
+                        solids,
+                        self.mac_picker_font.as_deref(),
+                        card,
+                        u,
+                        text_scale,
+                        text,
+                        0.0,
+                        rise,
+                        text_color,
+                        depth,
                     );
                 }
                 continue;
@@ -1271,6 +1289,7 @@ fn push_mac_bridge_button(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn push_mac_picker_card_text(
     solids: &mut Vec<UiSolid>,
+    font: Option<&crate::mac_font_metrics::MacBitmapFontMetrics>,
     card: FloatRect,
     u: f32,
     text_scale: f32,
@@ -1280,6 +1299,38 @@ pub(super) fn push_mac_picker_card_text(
     color: [f32; 4],
     depth: f32,
 ) {
+    if let Some(font) = font {
+        let glyphs = text
+            .bytes()
+            .map(|byte| font.glyph(byte))
+            .collect::<Result<Vec<_>, _>>();
+        if let (Ok(glyphs), Some(width)) = (glyphs, font.width(text.as_bytes())) {
+            let mut x = card.x + card.w * 0.5 + dx * u - width as f32 * u * 0.5;
+            let baseline = card.y + card.h - rise * u;
+            for glyph in glyphs {
+                let top = baseline - f32::from(font.ascent()) * u;
+                for row in 0..glyph.height {
+                    for col in 0..glyph.width {
+                        if glyph.pixels[row * glyph.width + col] != 0 {
+                            push_ui_rect(
+                                solids,
+                                FloatRect {
+                                    x: x + f32::from(glyph.left_bearing) * u + col as f32 * u,
+                                    y: top + row as f32 * u,
+                                    w: u,
+                                    h: u,
+                                },
+                                color,
+                                depth + 0.4,
+                            );
+                        }
+                    }
+                }
+                x += f32::from(glyph.advance) * u;
+            }
+            return;
+        }
+    }
     ui::push_pixel_text(
         solids,
         text,
@@ -1331,7 +1382,18 @@ mod tests {
         );
 
         let mut solids = Vec::new();
-        push_mac_picker_card_text(&mut solids, card, 2.0, 3.0, "I", -24.0, 14.0, [0.0; 4], 0.0);
+        push_mac_picker_card_text(
+            &mut solids,
+            None,
+            card,
+            2.0,
+            3.0,
+            "I",
+            -24.0,
+            14.0,
+            [0.0; 4],
+            0.0,
+        );
         let top = solids.iter().map(|solid| solid.y).fold(f32::MAX, f32::min);
         let bottom = solids
             .iter()

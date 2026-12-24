@@ -213,6 +213,7 @@ fn resource_from_fork<'a>(fork: &'a [u8], kind: &[u8; 4], id: i16) -> Result<&'a
 pub(crate) struct MacBitmapFontMetrics {
     first: u16,
     last: u16,
+    ascent: u16,
     // Includes the final missing-character entry.
     advances: Vec<Option<u8>>,
     resource: Vec<u8>,
@@ -242,6 +243,7 @@ impl MacBitmapFontMetrics {
         };
         let first = word(2)?;
         let last = word(4)?;
+        let ascent = word(18)?;
         ensure!(first <= last && last <= 255, "invalid NFNT character range");
         // owTLoc counts words from the address of the owTLoc field itself.
         let table = 16usize
@@ -262,9 +264,14 @@ impl MacBitmapFontMetrics {
         Ok(Self {
             first,
             last,
+            ascent,
             advances,
             resource: data.to_vec(),
         })
+    }
+
+    pub(crate) fn ascent(&self) -> u16 {
+        self.ascent
     }
 
     /// Read the original NFNT bitmap and location table for a Mac Roman byte.

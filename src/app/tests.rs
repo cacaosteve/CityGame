@@ -144,6 +144,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         pe_about: Default::default(),
         mac_newspaper: newspaper_state::MacPaperRuntime::default(),
         mac_system_font: None,
+        mac_picker_font: None,
         mac_process_rng: MacToolboxRng::new(MacToolboxRng::QUICKDRAW_INIT_GRAF_SEED),
         mac_app_lfsr: crate::mac_random::MacAppLfsrRng::new(
             crate::mac_random::MacAppLfsrRng::INITIAL_STATE,

@@ -53,6 +53,21 @@ impl ViewerState {
                 }
             }
         });
+        self.mac_picker_font = profile.mac_picker_geneva_path().and_then(|path| {
+            let result = std::fs::read(&path)
+                .map_err(anyhow::Error::from)
+                .and_then(|bytes| crate::mac_font_metrics::MacFontFamily::from_suitcase(&bytes, 3));
+            match result {
+                Ok(mut family) => family.bitmap.remove(&9).map(std::sync::Arc::new),
+                Err(error) => {
+                    log::warn!(
+                        "could not load Macintosh Geneva font {}: {error:#}",
+                        path.display()
+                    );
+                    None
+                }
+            }
+        });
         self.pe_registered_mayor_name = profile.win95_mayor_name().to_owned();
         self.pe_about.credits = profile.win95_text_data_paths().and_then(|(data, index)| {
             match crate::win95_text::load_pe_about_credits(&data, &index) {

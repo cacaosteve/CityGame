@@ -1008,6 +1008,7 @@ impl ViewerState {
             pe_about: Default::default(),
             mac_newspaper: super::newspaper_state::MacPaperRuntime::default(),
             mac_system_font: None,
+            mac_picker_font: None,
             picker_help: Default::default(),
             bridge_info: None,
             pending_win95_message: None,

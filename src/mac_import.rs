@@ -52,6 +52,7 @@ pub fn import(source: &Path, output: &Path) -> Result<()> {
     import_newspaper_picture_index(source, output)?;
     import_newspaper_font(source, output)?;
     import_system_chicago_font(source, output)?;
+    import_system_geneva_font(source, output)?;
     import_terrain_shape_map(source, output)?;
     let sprite_count = convert_sprites(source, output, &palette)?;
     ensure!(
@@ -239,6 +240,40 @@ fn import_system_chicago_font(source: &Path, output: &Path) -> Result<()> {
     let dest = output.join("catalog/mac-system");
     fs::create_dir_all(&dest)?;
     fs::write(dest.join("chicago.bin"), bytes)?;
+    Ok(())
+}
+
+/// The Mac power and arcology picker cards use the 9-point Geneva bitmap face.
+/// Keep the user's original suitcase in the local asset pack; it is not bundled.
+fn import_system_geneva_font(source: &Path, output: &Path) -> Result<()> {
+    let Some(dir) = find_dir(source, "mac-system") else {
+        return Ok(());
+    };
+    let path = fs::read_dir(dir)?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.is_file()
+                && path.file_name().is_some_and(|name| {
+                    let name = name.to_string_lossy();
+                    name.eq_ignore_ascii_case("Geneva")
+                        || name.eq_ignore_ascii_case("Geneva.bin")
+                        || name.eq_ignore_ascii_case("Geneva.macbin")
+                })
+        });
+    let Some(path) = path else {
+        return Ok(());
+    };
+    let bytes = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    let family = crate::mac_font_metrics::MacFontFamily::from_suitcase(&bytes, 3)
+        .with_context(|| format!("reading Geneva font suitcase {}", path.display()))?;
+    ensure!(
+        family.bitmap.contains_key(&9),
+        "Geneva font has no 9-point bitmap"
+    );
+    let dest = output.join("catalog/mac-system");
+    fs::create_dir_all(&dest)?;
+    fs::write(dest.join("geneva.bin"), bytes)?;
     Ok(())
 }
 

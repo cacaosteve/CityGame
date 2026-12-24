@@ -1052,6 +1052,8 @@ struct ViewerState {
     mac_status_title_keys: cursors::HeldCursorKeys,
     mac_newspaper: newspaper_state::MacPaperRuntime,
     mac_system_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
+    /// Geneva 9 bitmap face for Mac power and arcology picker cards.
+    mac_picker_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
     /// QuickDraw process `_Random` stream. Starts at InitGraf's seed; each
     /// recovered Mac caller must share this state instead of reseeding locally.
     mac_process_rng: MacToolboxRng,

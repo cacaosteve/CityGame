@@ -872,8 +872,8 @@ fn pe_highway_water_selector_transaction_charges_and_stamps_native_choices() {
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(
-                road_bridge_choice_rect(rect, 1).x + 4.0,
-                road_bridge_choice_rect(rect, 1).y + 4.0,
+                win95_bridge_choose_rect(rect, 2, 1).x + 4.0,
+                win95_bridge_choose_rect(rect, 2, 1).y + 4.0,
             ),
             (1000, 700),
             dialog,
@@ -15509,6 +15509,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         pe_modifier_tool_restore: None,
         pe_palette_shows_center: false,
         picker_help: Default::default(),
+        bridge_info: None,
         map_shortcut_menu: None,
         pe_skip_next_view_click: false,
         pe_scrollbar_press: None,
@@ -15906,8 +15907,8 @@ fn pe_power_direct_water_stroke_uses_selector_zero_bridge_transaction() {
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(
-                road_bridge_choice_rect(rect, 0).x + 4.0,
-                road_bridge_choice_rect(rect, 0).y + 4.0,
+                win95_bridge_choose_rect(rect, 1, 0).x + 4.0,
+                win95_bridge_choose_rect(rect, 1, 0).y + 4.0,
             ),
             (1000, 700),
             dialog,

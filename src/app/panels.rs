@@ -221,6 +221,14 @@ impl ViewerState {
             self.push_budget_panel(renderer, rect, solids, images, depth);
             return;
         }
+        if self.engine_fidelity.uses_win95()
+            && let Some((span_count, types)) = bridge_dialog_offer(dialog)
+        {
+            self.push_win95_bridge_dialog(
+                renderer, rect, solids, images, depth, span_count, &types,
+            );
+            return;
+        }
         if let CityInfoDialog::RoadBridge {
             span_count,
             selector_mask,

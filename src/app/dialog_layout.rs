@@ -118,6 +118,11 @@ pub(super) fn city_info_dialog_rect_for_engine(
     window_size: (u32, u32),
     fidelity: EngineFidelity,
 ) -> FloatRect {
+    if fidelity.uses_win95()
+        && let Some((_, types)) = bridge_dialog_offer(dialog)
+    {
+        return win95_bridge_dialog_rect(window_size, types.len());
+    }
     if dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
         let w = 620.0_f32.min((window_size.0 as f32 - 24.0).max(310.0));
         let h = w * 240.0 / 300.0;
@@ -673,6 +678,156 @@ pub(super) fn arcology_info_panel_rect(dialog: FloatRect, cards: PickerCards) ->
         w: dialog.w - 2.0 * inset,
         h,
     }
+}
+
+/// The DIALOG 153 types a bridge chooser offers (Win95 `0x45b7f0(span, mask)`
+/// fills its slots in bit order) and the span its costs are multiplied by.
+pub(super) fn bridge_dialog_offer(dialog: CityInfoDialog) -> Option<(usize, Vec<u8>)> {
+    match dialog {
+        CityInfoDialog::RoadBridge {
+            span_count,
+            selector_mask,
+            ..
+        } => Some((span_count, pe_road_bridge_selectors(selector_mask))),
+        CityInfoDialog::RailBridge { span_count, .. } => Some((span_count, vec![1])),
+        CityInfoDialog::PowerBridge { span_count, .. } => Some((span_count, vec![0])),
+        CityInfoDialog::HighwayWaterBridge { candidate } => Some((
+            candidate.span_count,
+            pe_highway_water_selectors_45c1e0(candidate.selector_mask),
+        )),
+        _ => None,
+    }
+}
+
+/// Win95 DIALOG 153 (`Select Bridge`, 232 x 277 DU): seven 72 x 85 group
+/// boxes, three per row, each with Info (17 x 14) and a 52 x 11 name button,
+/// and Cancel at the client origin. `0x4263c0` fills the first `N` slots and
+/// sizes the window to `N` group widths plus 0x22 px (the full width once
+/// `N >= 3`) by `ceil(N / 3)` group heights plus 0x40 px; with 8 pt dialog
+/// units and the Win95 frame that leaves a `72N + 19` x `85 rows + 25` DU
+/// client under an 11 DU caption. One DU is 3 base pixels.
+const BRIDGE_DU: f32 = 3.0;
+const BRIDGE_CAPTION_DU: f32 = 11.0;
+const BRIDGE_GROUPS_DU: [(f32, f32); 7] = [
+    (3.0, 12.0),
+    (80.0, 12.0),
+    (157.0, 12.0),
+    (3.0, 100.0),
+    (80.0, 100.0),
+    (157.0, 100.0),
+    (3.0, 187.0),
+];
+const BRIDGE_INFO_DU: [(f32, f32); 7] = [
+    (32.0, 20.0),
+    (109.0, 20.0),
+    (185.0, 20.0),
+    (32.0, 108.0),
+    (109.0, 108.0),
+    (185.0, 108.0),
+    (31.0, 195.0),
+];
+
+fn win95_bridge_base_size(count: usize) -> (f32, f32) {
+    let count = count.clamp(1, 7);
+    let w = if count < 3 {
+        72.0 * count as f32 + 19.0
+    } else {
+        232.0
+    };
+    let h = 85.0 * count.div_ceil(3) as f32 + 25.0 + BRIDGE_CAPTION_DU;
+    (w * BRIDGE_DU, h * BRIDGE_DU)
+}
+
+pub(super) fn win95_bridge_dialog_rect(window_size: (u32, u32), count: usize) -> FloatRect {
+    let (w, h) = win95_bridge_base_size(count);
+    responsive_picker_rect(window_size, w, h)
+}
+
+pub(super) fn win95_bridge_dialog_scale(dialog: FloatRect, count: usize) -> f32 {
+    dialog.w / win95_bridge_base_size(count).0
+}
+
+/// A client-area rectangle in DIALOG 153 units.
+fn win95_bridge_units(
+    dialog: FloatRect,
+    count: usize,
+    (x, y): (f32, f32),
+    (w, h): (f32, f32),
+) -> FloatRect {
+    let u = win95_bridge_dialog_scale(dialog, count) * BRIDGE_DU;
+    FloatRect {
+        x: dialog.x + x * u,
+        y: dialog.y + (BRIDGE_CAPTION_DU + y) * u,
+        w: w * u,
+        h: h * u,
+    }
+}
+
+pub(super) fn win95_bridge_cancel_rect(dialog: FloatRect, count: usize) -> FloatRect {
+    win95_bridge_units(dialog, count, (0.0, 0.0), (30.0, 14.0))
+}
+
+pub(super) fn win95_bridge_group_rect(dialog: FloatRect, count: usize, slot: usize) -> FloatRect {
+    win95_bridge_units(dialog, count, BRIDGE_GROUPS_DU[slot.min(6)], (72.0, 85.0))
+}
+
+pub(super) fn win95_bridge_info_rect(dialog: FloatRect, count: usize, slot: usize) -> FloatRect {
+    win95_bridge_units(dialog, count, BRIDGE_INFO_DU[slot.min(6)], (17.0, 14.0))
+}
+
+pub(super) fn win95_bridge_choose_rect(dialog: FloatRect, count: usize, slot: usize) -> FloatRect {
+    let (x, y) = BRIDGE_GROUPS_DU[slot.min(6)];
+    win95_bridge_units(dialog, count, (x + 12.0, y + 71.0), (52.0, 11.0))
+}
+
+/// Native-pixel point inside a group's preview bitmap (8 pt DU are 1.5 x
+/// 1.625 px).
+pub(super) fn win95_bridge_group_point(
+    dialog: FloatRect,
+    count: usize,
+    slot: usize,
+    (x, y): (f32, f32),
+) -> Vec2 {
+    let group = win95_bridge_group_rect(dialog, count, slot);
+    let u = win95_bridge_dialog_scale(dialog, count) * BRIDGE_DU;
+    Vec2::new(group.x + x / 1.5 * u, group.y + y / 1.625 * u)
+}
+
+pub(super) fn win95_bridge_info_panel_rect(dialog: FloatRect, count: usize) -> FloatRect {
+    let caption = BRIDGE_CAPTION_DU * win95_bridge_dialog_scale(dialog, count) * BRIDGE_DU;
+    FloatRect {
+        x: dialog.x,
+        y: dialog.y + caption,
+        w: dialog.w,
+        h: dialog.h - caption,
+    }
+}
+
+pub(super) enum Win95BridgeHit {
+    Cancel,
+    Info(u8),
+    Choose(u8),
+}
+
+/// Only Cancel, Info and the name buttons are controls; the cards are inert.
+pub(super) fn win95_bridge_dialog_hit_test(
+    screen: Vec2,
+    dialog: FloatRect,
+    types: &[u8],
+) -> Option<Win95BridgeHit> {
+    let count = types.len();
+    if point_in_float_rect(screen, win95_bridge_cancel_rect(dialog, count)) {
+        return Some(Win95BridgeHit::Cancel);
+    }
+    types.iter().enumerate().find_map(|(slot, &bridge_type)| {
+        if point_in_float_rect(screen, win95_bridge_info_rect(dialog, count, slot)) {
+            Some(Win95BridgeHit::Info(bridge_type))
+        } else if point_in_float_rect(screen, win95_bridge_choose_rect(dialog, count, slot)) {
+            Some(Win95BridgeHit::Choose(bridge_type))
+        } else {
+            None
+        }
+    })
 }
 
 pub(super) fn sign_dialog_rect(window_size: (u32, u32)) -> FloatRect {

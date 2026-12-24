@@ -17423,8 +17423,8 @@ fn pe_rail_bridge_selector_transaction_builds_centered_span_and_preserves_xtrf()
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(
-                road_bridge_choice_rect(rect, 0).x + 4.0,
-                road_bridge_choice_rect(rect, 0).y + 4.0,
+                win95_bridge_choose_rect(rect, 1, 0).x + 4.0,
+                win95_bridge_choose_rect(rect, 1, 0).y + 4.0,
             ),
             (1000, 700),
             dialog,
@@ -17514,8 +17514,8 @@ fn pe_road_bridge_selector_transaction_builds_span_and_charges_native_rate() {
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(
-                road_bridge_choice_rect(rect, 2).x + 4.0,
-                road_bridge_choice_rect(rect, 2).y + 4.0,
+                win95_bridge_choose_rect(rect, 3, 2).x + 4.0,
+                win95_bridge_choose_rect(rect, 3, 2).y + 4.0,
             ),
             (1000, 700),
             state.city_info_dialog.expect("bridge chooser"),

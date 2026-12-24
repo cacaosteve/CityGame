@@ -526,6 +526,7 @@ impl ViewerState {
     pub(super) fn close_city_info_dialog(&mut self) {
         let closed = self.city_info_dialog.take();
         self.budget_book_open = None;
+        self.bridge_info = None;
         let resume_mac_annual_story = (closed
             == Some(CityInfoDialog::Newspaper(NewspaperEdition::MacStoryWindow)))
         .then(|| self.mac_loop_scheduler.mac_annual_story_continuation.take())

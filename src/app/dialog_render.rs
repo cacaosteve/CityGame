@@ -691,6 +691,233 @@ impl ViewerState {
     }
 }
 
+impl ViewerState {
+    /// Win95 DIALOG 153 `Select Bridge` (`0x4263c0` init, `0x426c80` paint).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn push_win95_bridge_dialog(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+        span_count: usize,
+        types: &[u8],
+    ) {
+        let count = types.len();
+        let s = win95_bridge_dialog_scale(rect, count);
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.75, 0.75, 0.75, 1.0], depth);
+        push_ui_bevel(solids, rect, 3.0 * s, false, depth + 0.1);
+        let caption = FloatRect {
+            h: win95_bridge_info_panel_rect(rect, count).y - rect.y,
+            ..rect
+        };
+        push_ui_rect(solids, caption, [0.0, 0.0, 0.5, 1.0], depth + 0.2);
+        let title_scale = 2.0 * s;
+        ui::push_pixel_text(
+            solids,
+            "Select Bridge",
+            caption.x + 6.0 * s,
+            caption.y + (caption.h - 5.0 * title_scale) * 0.5,
+            title_scale,
+            [1.0, 1.0, 1.0, 1.0],
+            depth + 0.3,
+        );
+        push_win95_bridge_button(
+            solids,
+            win95_bridge_cancel_rect(rect, count),
+            "Cancel",
+            s,
+            depth + 0.2,
+        );
+        for (slot, &bridge_type) in types.iter().enumerate() {
+            let kind = usize::from(bridge_type).min(6);
+            let group = win95_bridge_group_rect(rect, count, slot);
+            push_ui_bevel(solids, group, 1.0 * s, true, depth + 0.2);
+            if let Some(renderer) = renderer {
+                self.push_win95_bridge_preview(
+                    renderer,
+                    rect,
+                    count,
+                    slot,
+                    bridge_type,
+                    images,
+                    depth + 1.0,
+                );
+            }
+            let cost = PE_BRIDGE_TYPE_COSTS[kind] as usize * span_count;
+            let cost_at = win95_bridge_group_point(rect, count, slot, (8.0, 40.0));
+            ui::push_pixel_text(
+                solids,
+                &format!("${}", format_number(cost as u32)),
+                cost_at.x,
+                cost_at.y,
+                2.0 * s,
+                black,
+                depth + 2.0,
+            );
+            push_win95_bridge_button(
+                solids,
+                win95_bridge_info_rect(rect, count, slot),
+                "Info",
+                s,
+                depth + 2.0,
+            );
+            push_win95_bridge_button(
+                solids,
+                win95_bridge_choose_rect(rect, count, slot),
+                PE_BRIDGE_TYPE_NAMES[kind],
+                s,
+                depth + 2.0,
+            );
+        }
+
+        if let Some(bridge_type) = self.bridge_info {
+            let panel = win95_bridge_info_panel_rect(rect, count);
+            push_ui_rect(solids, panel, [1.0, 1.0, 0.88, 1.0], depth + 30.0);
+            push_ui_bevel(solids, panel, 2.0 * s, false, depth + 30.1);
+            let name = PE_BRIDGE_TYPE_NAMES[usize::from(bridge_type).min(6)];
+            let text_scale = 2.0 * s;
+            let max_chars = ((panel.w - 24.0 * s) / (6.0 * text_scale)).max(1.0) as usize;
+            let mut y = panel.y + 10.0 * s;
+            let text = self.picker_help.bridge_text(bridge_type).unwrap_or(name);
+            for line in wrap_dialog_paragraphs(text, max_chars) {
+                ui::push_pixel_text(
+                    solids,
+                    &line,
+                    panel.x + 12.0 * s,
+                    y,
+                    text_scale,
+                    black,
+                    depth + 30.3,
+                );
+                y += 9.0 * text_scale;
+            }
+        }
+    }
+
+    /// `0x426f00(x, y, sprite)` draws water sprite `0x302` and then `sprite`,
+    /// both bottom-aligned on `y`; native sprite `n` is atlas id `n + 500`.
+    /// The previews use the half-size tiles, so pieces step by (8, 4) px.
+    #[allow(clippy::too_many_arguments)]
+    fn push_win95_bridge_preview(
+        &self,
+        renderer: &Renderer<'_>,
+        rect: FloatRect,
+        count: usize,
+        slot: usize,
+        bridge_type: u8,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+    ) {
+        const WATER_SPRITE: u32 = 0x302 + 500;
+        let s = win95_bridge_dialog_scale(rect, count);
+        // A 72 x 85 DU group is a 108 x 138 px bitmap rounded up to 112 x 144.
+        let anchor = (112.0 / 2.0 + 12.0, 144.0 - 70.0);
+        let (pieces, over_water) = win95_bridge_preview_pieces(bridge_type);
+        let mut order = 0.0;
+        for &(dx, dy, building) in pieces {
+            let sprites = over_water
+                .then_some(WATER_SPRITE)
+                .into_iter()
+                .chain(building_sprite_id(building));
+            for sprite_id in sprites {
+                let Some(atlas) = renderer.atlas_for_sprite(sprite_id) else {
+                    continue;
+                };
+                let (atlas, id) =
+                    renderer.resolve_sprite_frame(atlas, sprite_id, self.animation_frame());
+                let Some([src_x, src_y, src_w, src_h]) = renderer.sprite_frame_rect(atlas, id)
+                else {
+                    continue;
+                };
+                let origin = win95_bridge_group_point(
+                    rect,
+                    count,
+                    slot,
+                    (anchor.0 + f32::from(dx), anchor.1 + f32::from(dy)),
+                );
+                let (w, h) = (src_w as f32 * s, src_h as f32 * s);
+                images.push(UiImage {
+                    atlas,
+                    src_x,
+                    src_y,
+                    src_w,
+                    src_h,
+                    x: origin.x,
+                    y: origin.y - h,
+                    w,
+                    h,
+                    depth: depth + order,
+                    tint: [1.0, 1.0, 1.0, 1.0],
+                });
+                order += 0.001;
+            }
+        }
+    }
+}
+
+/// `0x4263c0` per-type compositions as `(dx, dy, building)` tile origins from
+/// the preview anchor; all but the Reinforced girders sit on water.
+pub(super) fn win95_bridge_preview_pieces(bridge_type: u8) -> (&'static [(i8, i8, u8)], bool) {
+    const fn diagonal(buildings: [u8; 5]) -> [(i8, i8, u8); 5] {
+        [
+            (0, 0, buildings[0]),
+            (-8, 4, buildings[1]),
+            (-16, 8, buildings[2]),
+            (-24, 12, buildings[3]),
+            (-32, 16, buildings[4]),
+        ]
+    }
+    const WIRES: [(i8, i8, u8); 5] = diagonal([20, 92, 92, 92, 17]);
+    const RAIL: [(i8, i8, u8); 5] = diagonal([91, 90, 91, 90, 91]);
+    const CAUSEWAY: [(i8, i8, u8); 5] = diagonal([88, 87, 88, 87, 88]);
+    const RAISING: [(i8, i8, u8); 5] = diagonal([88, 86, 89, 86, 88]);
+    const SUSPENSION: [(i8, i8, u8); 5] = diagonal([85, 84, 83, 82, 81]);
+    const HIWAY: [(i8, i8, u8); 8] = [
+        (0, 0, 73),
+        (8, 4, 73),
+        (-8, 4, 73),
+        (0, 8, 73),
+        (-16, 8, 73),
+        (-8, 12, 73),
+        (-24, 12, 73),
+        (-16, 16, 73),
+    ];
+    const GIRDERS: [(i8, i8, u8); 3] = [(-8, 0, 106), (-24, 8, 107), (-40, 16, 106)];
+    match bridge_type {
+        0 => (&WIRES, true),
+        1 => (&RAIL, true),
+        2 => (&CAUSEWAY, true),
+        3 => (&RAISING, true),
+        4 => (&SUSPENSION, true),
+        5 => (&HIWAY, true),
+        _ => (&GIRDERS, false),
+    }
+}
+
+fn push_win95_bridge_button(
+    solids: &mut Vec<UiSolid>,
+    rect: FloatRect,
+    label: &str,
+    s: f32,
+    depth: f32,
+) {
+    push_ui_rect(solids, rect, [0.75, 0.75, 0.75, 1.0], depth);
+    push_ui_bevel(solids, rect, 1.5 * s, false, depth + 0.1);
+    let scale = (2.0 * s).min((rect.w - 4.0 * s) / (ui::pixel_text_width(label, 1.0)).max(1.0));
+    ui::push_pixel_text(
+        solids,
+        label,
+        rect.x + (rect.w - ui::pixel_text_width(label, scale)) * 0.5,
+        rect.y + (rect.h - 5.0 * scale) * 0.5,
+        scale,
+        [0.0, 0.0, 0.0, 1.0],
+        depth + 0.2,
+    );
+}
+
 /// Centres `text` at `dx` Mac pixels from the card centre with its baseline
 /// `rise` Mac pixels above the card bottom; capitals fill five glyph rows.
 #[allow(clippy::too_many_arguments)]

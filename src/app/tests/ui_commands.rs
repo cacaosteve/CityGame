@@ -6102,13 +6102,21 @@ fn picker_info_uses_the_original_text_records_per_engine() {
     use crate::app::dialogs::PickerHelpTexts;
     let records = |prefix: &str| {
         Some(std::sync::Arc::new(
-            (1000..=1012).map(|id| format!("{prefix}{id}")).collect::<Vec<_>>(),
+            (1000..=1012)
+                .map(|id| format!("{prefix}{id}"))
+                .collect::<Vec<_>>(),
         ))
     };
     let help = PickerHelpTexts {
         mac: records("mac"),
         pe: records("pe"),
+        pe_bridges: Some(std::sync::Arc::new(
+            (2000..=2006).map(|id| format!("pe{id}")).collect(),
+        )),
     };
+    assert_eq!(help.bridge_text(0), Some("pe2000"));
+    assert_eq!(help.bridge_text(6), Some("pe2006"));
+    assert_eq!(PickerHelpTexts::default().bridge_text(3), None);
     assert_eq!(help.text(true, EditTool::PowerPlantCoal), Some("mac1000"));
     assert_eq!(help.text(false, EditTool::PowerPlantFusion), Some("pe1008"));
     assert_eq!(help.text(true, EditTool::ArcologyPlymouth), Some("mac1009"));
@@ -6126,6 +6134,93 @@ fn picker_info_uses_the_original_text_records_per_engine() {
         crate::app::dialogs::wrap_dialog_paragraphs("one two\nthree", 40),
         ["one two", "three"]
     );
+}
+
+#[test]
+fn win95_bridge_choosers_use_dialog_153_cards_like_4263c0() {
+    use crate::app::dialog_content::{PE_BRIDGE_TYPE_COSTS, PE_BRIDGE_TYPE_NAMES};
+    use crate::app::dialog_layout::*;
+    let window = (1000, 700);
+    let centre = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    let road = CityInfoDialog::RoadBridge {
+        seed_x: 10,
+        seed_y: 10,
+        direction: 1,
+        span_count: 7,
+        selector_mask: 0x1c,
+        mac_neighbor_link: None,
+    };
+    assert_eq!(bridge_dialog_offer(road), Some((7, vec![2, 3, 4])));
+    let rect = city_info_dialog_rect_for_engine(road, window, EngineFidelity::Win95);
+    // Three cards keep the 232 DU template width; one 85 DU row + 25 + caption.
+    assert!((rect.w / rect.h - 232.0 / 121.0).abs() < 1e-4);
+    let hit = |rect, point, dialog| {
+        city_info_dialog_hit_test_for_engine(point, window, dialog, EngineFidelity::Win95).filter(
+            |_| rect == city_info_dialog_rect_for_engine(dialog, window, EngineFidelity::Win95),
+        )
+    };
+    assert_eq!(
+        hit(rect, centre(win95_bridge_cancel_rect(rect, 3)), road),
+        Some(CityInfoDialogAction::Close)
+    );
+    assert_eq!(
+        hit(rect, centre(win95_bridge_info_rect(rect, 3, 1)), road),
+        Some(CityInfoDialogAction::ShowBridgeInfo(3))
+    );
+    assert_eq!(
+        hit(rect, centre(win95_bridge_choose_rect(rect, 3, 2)), road),
+        Some(CityInfoDialogAction::SelectRoadBridge(4))
+    );
+    // Only the buttons are controls; the preview area of a card is inert.
+    let group = win95_bridge_group_rect(rect, 3, 0);
+    assert_eq!(
+        hit(
+            rect,
+            Vec2::new(group.x + group.w * 0.5, group.y + group.h * 0.6),
+            road
+        ),
+        None
+    );
+
+    let highway = CityInfoDialog::HighwayWaterBridge {
+        candidate: crate::app::network::HighwayWaterBridgeCandidate {
+            seed: (10, 10),
+            direction: 1,
+            span_count: 4,
+            selector_mask: 0x60,
+            mode: 0,
+        },
+    };
+    let rect = city_info_dialog_rect_for_engine(highway, window, EngineFidelity::Win95);
+    // Two cards: 72 * 2 + 19 DU wide.
+    assert!((rect.w / rect.h - 163.0 / 121.0).abs() < 1e-4);
+    assert_eq!(
+        hit(rect, centre(win95_bridge_choose_rect(rect, 2, 1)), highway),
+        Some(CityInfoDialogAction::SelectHighwayWaterBridge(6))
+    );
+    let mac = city_info_dialog_rect_for_engine(highway, window, EngineFidelity::Mac68k);
+    assert_ne!(mac, rect, "the Mac keeps its own bridge chooser");
+
+    assert_eq!(PE_BRIDGE_TYPE_NAMES[3], "Raising Bridge");
+    for selector in 2..=4 {
+        assert_eq!(
+            PE_BRIDGE_TYPE_COSTS[usize::from(selector)],
+            crate::app::network::pe_road_bridge_selector_cost(selector)
+        );
+    }
+    for selector in 5..=6 {
+        assert_eq!(
+            Some(PE_BRIDGE_TYPE_COSTS[usize::from(selector)]),
+            crate::app::network::pe_highway_water_selector_cost_45c1e0(selector)
+        );
+    }
+    let (suspension, water) = crate::app::dialog_render::win95_bridge_preview_pieces(4);
+    assert!(water);
+    assert_eq!(
+        suspension.iter().map(|piece| piece.2).collect::<Vec<_>>(),
+        [85, 84, 83, 82, 81]
+    );
+    assert!(!crate::app::dialog_render::win95_bridge_preview_pieces(6).1);
 }
 
 #[test]
@@ -6165,7 +6260,11 @@ fn win95_arcology_cancel_shows_center_on_the_palette_like_421ffb() {
         state.engine_fidelity = fidelity;
         state.select_tool_state(EditTool::Road);
         let win95 = fidelity == EngineFidelity::Win95;
-        let shown = if win95 { EditTool::Center } else { EditTool::Road };
+        let shown = if win95 {
+            EditTool::Center
+        } else {
+            EditTool::Road
+        };
 
         state.open_arcology_dialog();
         state.apply_arcology_dialog_mouse_down(ArcologyDialogAction::Cancel);

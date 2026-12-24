@@ -364,7 +364,7 @@ use dialogs::{
     population_panel_demographic_rows, population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,
     power_plant_cancel_rect, power_plant_card_rect, power_plant_dialog_rect, power_plant_info_rect,
-    query_dialog_row_groups, query_general_rows, road_bridge_choice_rect,
+    query_dialog_row_groups, query_general_rows, road_bridge_choice_rect, win95_bridge_choose_rect,
 };
 use disaster_actors::*;
 use disaster_model::*;
@@ -1047,6 +1047,8 @@ struct ViewerState {
     pe_about: about_dialog::PeAboutState,
     /// Original power plant and arcology INFO texts (`TEXT` 1000..=1012).
     picker_help: dialogs::PickerHelpTexts,
+    /// DIALOG 153 type whose Select Bridge INFO text is showing.
+    bridge_info: Option<u8>,
     mac_newspaper: newspaper_state::MacPaperRuntime,
     mac_system_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
     /// QuickDraw process `_Random` stream. Starts at InitGraf's seed; each

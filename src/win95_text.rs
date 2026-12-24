@@ -49,11 +49,27 @@ pub(crate) fn pe_text_lines(record: &[u8]) -> Vec<String> {
     text.split("\r\n").map(str::to_owned).collect()
 }
 
+/// Select Bridge INFO (`0x427020`...) shows `TEXT` `2000 + type` for the
+/// DIALOG 153 types 0..=6 (Raised Wires through Reinforced).
+pub(crate) const BRIDGE_HELP_RECORDS: std::ops::RangeInclusive<u32> = 2000..=2006;
+
 /// Picker help paragraphs, with CR/LF breaks as `\n` and no trailing break.
 pub(crate) fn load_pe_picker_help(data: &Path, index: &Path) -> Result<Vec<String>> {
+    load_pe_help_records(data, index, PICKER_HELP_RECORDS)
+}
+
+pub(crate) fn load_pe_bridge_help(data: &Path, index: &Path) -> Result<Vec<String>> {
+    load_pe_help_records(data, index, BRIDGE_HELP_RECORDS)
+}
+
+fn load_pe_help_records(
+    data: &Path,
+    index: &Path,
+    records: std::ops::RangeInclusive<u32>,
+) -> Result<Vec<String>> {
     let bytes = std::fs::read(data).with_context(|| format!("reading {}", data.display()))?;
     let rows = std::fs::read(index).with_context(|| format!("reading {}", index.display()))?;
-    PICKER_HELP_RECORDS
+    records
         .map(|id| Ok(pe_text_lines(pe_text_record(&bytes, &rows, id)?).join("\n")))
         .collect()
 }
@@ -116,6 +132,17 @@ mod tests {
             load_pe_picker_help(&dir.join("TEXT_USA.DAT"), &dir.join("TEXT_USA.IDX")).unwrap();
         assert!(texts[5].starts_with("WIND POWER - very clean and relatively reliable"));
         assert!(texts[9].contains("pollution.Plymouth Arcos cost $100,000"));
+    }
+
+    #[test]
+    #[ignore = "requires user-supplied Win95 TEXT_USA archive"]
+    fn original_bridge_help_is_records_2000_through_2006() {
+        let dir = std::path::PathBuf::from(std::env::var_os("CITYGAME_WIN95_DATA_DIR").unwrap());
+        let texts =
+            load_pe_bridge_help(&dir.join("TEXT_USA.DAT"), &dir.join("TEXT_USA.IDX")).unwrap();
+        assert_eq!(texts.len(), 7);
+        assert!(texts[0].starts_with("Raised Wires are the only method"));
+        assert!(texts[6].starts_with("Girder bridges are more expensive"));
     }
 
     #[test]

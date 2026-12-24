@@ -72,6 +72,15 @@ impl ViewerState {
                 }
             }
         });
+        self.picker_help.pe_bridges = profile.win95_text_data_paths().and_then(|(data, index)| {
+            match crate::win95_text::load_pe_bridge_help(&data, &index) {
+                Ok(texts) => Some(std::sync::Arc::new(texts)),
+                Err(error) => {
+                    log::warn!("could not load Win95 bridge help: {error:#}");
+                    None
+                }
+            }
+        });
         self.picker_help.mac = profile.mac_picker_help_paths().and_then(|paths| {
             let texts: std::io::Result<Vec<String>> = paths
                 .iter()

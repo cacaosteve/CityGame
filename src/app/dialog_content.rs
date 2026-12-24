@@ -395,6 +395,8 @@ pub(super) enum CityInfoDialogAction {
     SelectPowerBridge,
     ConfirmTunnel,
     SelectHighwayWaterBridge(u8),
+    /// Win95 Select Bridge INFO for a DIALOG 153 type.
+    ShowBridgeInfo(u8),
     SelectStadiumTeam(u8),
 }
 
@@ -416,9 +418,31 @@ pub(super) enum PowerPlantDialogAction {
 pub(super) struct PickerHelpTexts {
     pub(super) mac: Option<std::sync::Arc<Vec<String>>>,
     pub(super) pe: Option<std::sync::Arc<Vec<String>>>,
+    /// Win95 Select Bridge INFO texts, indexed by DIALOG 153 type.
+    pub(super) pe_bridges: Option<std::sync::Arc<Vec<String>>>,
 }
 
+/// Win95 `0x426d9d`: DIALOG 153 labels type `t`'s button with string
+/// `247 + t` and prints `[0x4e6fb8 + 4t] * span` dollars on its card.
+pub(super) const PE_BRIDGE_TYPE_NAMES: [&str; 7] = [
+    "Raised Wires",
+    "Rail Bridge",
+    "Causeway",
+    "Raising Bridge",
+    "Suspension",
+    "Hiway",
+    "Reinforced",
+];
+pub(super) const PE_BRIDGE_TYPE_COSTS: [u32; 7] = [10, 75, 25, 50, 75, 200, 300];
+
 impl PickerHelpTexts {
+    pub(super) fn bridge_text(&self, bridge_type: u8) -> Option<&str> {
+        self.pe_bridges
+            .as_deref()?
+            .get(usize::from(bridge_type))
+            .map(String::as_str)
+    }
+
     /// The original record for `tool`, else the built-in fallback.
     pub(super) fn text(&self, mac: bool, tool: EditTool) -> Option<&str> {
         let (record, fallback) = if let Some(index) = POWER_PLANT_CHOICES

@@ -106,6 +106,9 @@ pub(super) fn handle_modal_pointer_down(
         {
             return true;
         }
+        if state.bridge_info.take().is_some() {
+            return true;
+        }
         if let Some(action) =
             city_info_dialog_hit_test_for_engine(screen, window_size, dialog, state.engine_fidelity)
         {
@@ -524,6 +527,10 @@ pub(super) fn apply_city_info_dialog_action(
                 }
             }
         }
+        CityInfoDialogAction::ShowBridgeInfo(bridge_type) => {
+            state.bridge_info = Some(bridge_type);
+            state.play_click_sound(sound);
+        }
         CityInfoDialogAction::SelectStadiumTeam(team) => {
             if state.finish_mac_stadium_team(team) {
                 state.play_click_sound(sound);
@@ -636,6 +643,24 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                     && point_in_float_rect(screen, stadium_team_choice_rect(dialog, team))
             })
             .map(CityInfoDialogAction::SelectStadiumTeam);
+    }
+    if fidelity.uses_win95()
+        && let Some((_, types)) = bridge_dialog_offer(active_dialog)
+    {
+        return match win95_bridge_dialog_hit_test(screen, dialog, &types)? {
+            Win95BridgeHit::Cancel => Some(CityInfoDialogAction::Close),
+            Win95BridgeHit::Info(bridge_type) => {
+                Some(CityInfoDialogAction::ShowBridgeInfo(bridge_type))
+            }
+            Win95BridgeHit::Choose(bridge_type) => Some(match active_dialog {
+                CityInfoDialog::RailBridge { .. } => CityInfoDialogAction::SelectRailBridge,
+                CityInfoDialog::PowerBridge { .. } => CityInfoDialogAction::SelectPowerBridge,
+                CityInfoDialog::HighwayWaterBridge { .. } => {
+                    CityInfoDialogAction::SelectHighwayWaterBridge(bridge_type)
+                }
+                _ => CityInfoDialogAction::SelectRoadBridge(bridge_type),
+            }),
+        };
     }
     let close = if active_dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
         win95_ordinance_ok_rect(dialog)

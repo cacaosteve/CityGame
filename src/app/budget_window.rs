@@ -135,7 +135,8 @@ fn win95_rows(entries: &[Entry; BUDGET_TOTAL_COUNT]) -> [Win95Row; 8] {
     };
     [
         combine("Property Taxes", 0..3, 1),
-        combine("City Ordinances", 3..4, 0),
+        // The Win95 dialog template's static text is misspelled.
+        combine("City Ordances", 3..4, 0),
         combine("Bond Payments", 4..5, 0),
         combine("Police Department", 5..6, 0),
         combine("Fire Department", 6..7, 0),
@@ -2300,7 +2301,7 @@ mod tests {
             rows.map(|row| row.label),
             [
                 "Property Taxes",
-                "City Ordinances",
+                "City Ordances",
                 "Bond Payments",
                 "Police Department",
                 "Fire Department",

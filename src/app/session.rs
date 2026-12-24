@@ -1264,7 +1264,7 @@ impl ViewerState {
         command: &AppCommand,
     ) -> Option<AppCommandStateEffect> {
         let mut effect = AppCommandStateEffect::default();
-        if self.mac_loop_scheduler.fiscal_notice.is_some() {
+        if self.mac_loop_scheduler.notice.is_some() {
             return Some(effect);
         }
         match command {
@@ -1896,7 +1896,7 @@ impl ViewerState {
         self.city = city;
         self.mac_loop_scheduler.january_budget_review_pending = false;
         self.mac_loop_scheduler.january_budget_review_started_at = None;
-        self.mac_loop_scheduler.fiscal_notice = None;
+        self.mac_loop_scheduler.notice = None;
         // A new city resets its compass. Reset the camera with it: inheriting the
         // previous city's camera would rotate positions but leave wire art and
         // picking/placement orientation on the new city's zero compass.
@@ -2445,7 +2445,7 @@ impl ViewerState {
         self.mac_loop_scheduler.pending_action_point = None;
         self.mac_loop_scheduler.january_budget_review_pending = false;
         self.mac_loop_scheduler.january_budget_review_started_at = None;
-        self.mac_loop_scheduler.fiscal_notice = None;
+        self.mac_loop_scheduler.notice = None;
         self.mac_loop_scheduler.set_viewport_size(window_size);
         self.auto_goto_enabled = auto_goto_enabled_for_engine(&city, self.engine_fidelity);
         self.pending_disaster_auto_goto = None;

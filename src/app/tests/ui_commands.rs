@@ -6375,6 +6375,96 @@ fn win95_bridge_choosers_use_dialog_153_cards_like_4263c0() {
 }
 
 #[test]
+fn mac_bridge_refusals_open_the_code13_engineers_report() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    use crate::app::underground::pe_pipe_step_coordinate_44f50;
+    let step = |to| {
+        (0..4u8)
+            .find(|&d| pe_pipe_step_coordinate_44f50((11, 10), d) == Some(to))
+            .unwrap()
+    };
+    let (east, west) = (step((12, 10)), step((10, 10)));
+    let mut city = City::new_blank("/tmp/citygame-mac-bridge-refusal.sc2", "Bridge").unwrap();
+    city.kind = CityFileKind::MacCity;
+    city.set_city_funds(5);
+    for (x, y) in (0..=12).map(|x| (x, 10)).chain([(14, 20), (15, 20)]) {
+        city.set_terrain(x, y, 0x21);
+        city.set_tile_bits(x, y, TileBits::new(0).with_water_tile(true));
+    }
+    city.set_building(12, 10, NetworkKind::Power.base_tile());
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    let report = |state: &ViewerState| state.mac_loop_scheduler.notice.map(|notice| notice.text);
+
+    // A stroke continuing onto water passes 0x912 a clear show flag.
+    assert!(!state.begin_mac_road_bridge((11, 10), east, None, false));
+    assert!(!state.begin_power_bridge((11, 10), west, true));
+    assert_eq!(report(&state), None);
+
+    assert!(!state.begin_mac_rail_bridge((11, 10), east, None, true));
+    assert_eq!(
+        report(&state),
+        Some(MacNoticeText::EngineersReport(
+            "Blocked by Another Crossing"
+        ))
+    );
+    assert_eq!(state.city_info_dialog, None);
+    let mut solids = Vec::new();
+    state.push_city_info_dialog(None, (640, 480), 1.0, &mut solids, &mut Vec::new());
+    assert_eq!(solids[0].h, 2.0 * 15.0 + 22.0);
+    assert!(solids[0].w > 22.0 && solids[0].w < 640.0);
+    state.mac_loop_scheduler.notice.as_mut().unwrap().dismissed = true;
+    state.expire_mac_engineers_notice();
+    assert_eq!(report(&state), None);
+
+    assert!(!state.begin_power_bridge((11, 10), west, false));
+    assert_eq!(
+        report(&state),
+        Some(MacNoticeText::EngineersReport("Needs an Opposite Shore"))
+    );
+    state.mac_loop_scheduler.notice = None;
+
+    let east = step((12, 10));
+    assert!(state.begin_mac_road_bridge((14, 20), east, None, true));
+    let Some(CityInfoDialog::RoadBridge {
+        span_count,
+        selector_mask,
+        ..
+    }) = state.city_info_dialog
+    else {
+        panic!("expected the road bridge chooser");
+    };
+    assert_eq!(report(&state), None);
+    let selector = selector_mask.trailing_zeros() as u8;
+    assert_eq!(
+        state.finish_road_bridge((14, 20), east, span_count, selector),
+        0
+    );
+    assert_eq!(
+        report(&state),
+        Some(MacNoticeText::EngineersReport(
+            "Costs Exceed Operating Funds"
+        ))
+    );
+    assert_eq!(state.city.city_funds(), 5);
+    state.mac_loop_scheduler.notice = None;
+    assert_eq!(state.finish_rail_bridge((14, 20), east, span_count), 0);
+    assert_eq!(
+        report(&state),
+        Some(MacNoticeText::EngineersReport(
+            "Costs Exceed Operating Funds"
+        ))
+    );
+
+    // The fiscal notice resumes CODE 4, so only the scheduler may close it.
+    state.mac_loop_scheduler.notice = None;
+    state.open_mac_fiscal_crisis_notice();
+    state.mac_loop_scheduler.notice.as_mut().unwrap().dismissed = true;
+    state.expire_mac_engineers_notice();
+    assert_eq!(report(&state), Some(MacNoticeText::FiscalCrisis));
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

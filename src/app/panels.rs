@@ -3,15 +3,33 @@
 use super::dialogs::*;
 use super::*;
 
-fn draw_mac_fiscal_notice(
+fn draw_mac_notice(
     solids: &mut Vec<UiSolid>,
     window_size: (u32, u32),
     font: Option<&crate::mac_font_metrics::MacBitmapFontMetrics>,
     output_is_srgb: bool,
     depth: f32,
+    text: super::mac_loop_scheduler::MacNoticeText,
 ) {
-    let w = 226.0_f32.min(window_size.0 as f32);
-    let h = 82.0_f32.min(window_size.1 as f32);
+    let lines = text.lines();
+    let line_width = |line: &str| {
+        font.and_then(|font| font.width(line.as_bytes()))
+            .map(|width| width as f32)
+            .unwrap_or_else(|| ui::pixel_text_width(line, 1.75))
+    };
+    let natural_w = match text {
+        super::mac_loop_scheduler::MacNoticeText::FiscalCrisis => 226.0,
+        super::mac_loop_scheduler::MacNoticeText::EngineersReport(_) => {
+            lines
+                .iter()
+                .map(|line| line_width(line))
+                .fold(0.0, f32::max)
+                .ceil()
+                + 22.0
+        }
+    };
+    let w = natural_w.min(window_size.0 as f32);
+    let h = (lines.len() as f32 * 15.0 + 22.0).min(window_size.1 as f32);
     let rect = FloatRect {
         x: ((window_size.0 as f32 - w) * 0.5).floor(),
         y: ((window_size.1 as f32 - h) * 0.5).floor(),
@@ -133,15 +151,7 @@ fn draw_mac_fiscal_notice(
             }
         }
     }
-    for (index, line) in [
-        "Due to the current fiscal crisis,",
-        "the city council urges you to",
-        "cut back drastically on city",
-        "expenditures.",
-    ]
-    .iter()
-    .enumerate()
-    {
+    for (index, line) in lines.iter().enumerate() {
         let y = rect.y + 11.0 + index as f32 * 15.0;
         let glyphs = font.and_then(|font| {
             let glyphs: Vec<_> = line
@@ -197,22 +207,25 @@ impl ViewerState {
         solids: &mut Vec<UiSolid>,
         images: &mut Vec<UiImage>,
     ) {
-        let Some(dialog) = self.city_info_dialog else {
-            return;
-        };
-        let rect = city_info_dialog_rect_for_engine(dialog, window_size, self.engine_fidelity);
         let depth = ui::UI_DEPTH + 300.0;
-        if dialog == CityInfoDialog::FiscalCrisis && self.mac_loop_scheduler.fiscal_notice.is_some()
+        if let Some(notice) = self.mac_loop_scheduler.notice
+            && (notice.text != super::mac_loop_scheduler::MacNoticeText::FiscalCrisis
+                || self.city_info_dialog == Some(CityInfoDialog::FiscalCrisis))
         {
-            draw_mac_fiscal_notice(
+            draw_mac_notice(
                 solids,
                 window_size,
                 self.mac_system_font.as_deref(),
                 renderer.is_some_and(Renderer::output_is_srgb),
                 depth,
+                notice.text,
             );
             return;
         }
+        let Some(dialog) = self.city_info_dialog else {
+            return;
+        };
+        let rect = city_info_dialog_rect_for_engine(dialog, window_size, self.engine_fidelity);
         if let CityInfoDialog::Newspaper(edition) = dialog {
             self.push_newspaper_panel(renderer, rect, solids, images, depth, edition);
             return;
@@ -1932,12 +1945,13 @@ mod fiscal_notice_tests {
         let mut solids = Vec::new();
         state.push_city_info_dialog(None, (640, 480), 1.0, &mut solids, &mut Vec::new());
         let mut srgb_solids = Vec::new();
-        draw_mac_fiscal_notice(
+        draw_mac_notice(
             &mut srgb_solids,
             (640, 480),
             state.mac_system_font.as_deref(),
             true,
             0.0,
+            super::super::mac_loop_scheduler::MacNoticeText::FiscalCrisis,
         );
         for (solids, srgb) in [(solids, false), (srgb_solids, true)] {
             let mut actual = vec![0u8; 226 * 82];

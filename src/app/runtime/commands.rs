@@ -39,7 +39,7 @@ pub(super) fn drain_commands(
         if input.blocking_file_dialog() && matches!(command, AppCommand::Quit) {
             continue;
         }
-        if state.mac_loop_scheduler.fiscal_notice.is_some()
+        if state.mac_loop_scheduler.notice.is_some()
             && input::mac_fiscal_notice_defers_command(&command)
         {
             deferred.push_back(command);

@@ -194,33 +194,66 @@ fn water_bridge_span_plan(
     selector_mask: u8,
     check_seed_direction: bool,
 ) -> Option<PeRoadBridgeSpanPlan> {
-    if seed.0 >= CITY_WIDTH || seed.1 >= CITY_HEIGHT {
-        return None;
+    water_bridge_span_walk(city, seed, direction, selector_mask, check_seed_direction).ok()
+}
+
+/// The span walk's refusal; CODE 13 @ `0x912` names the last two in an
+/// "Engineers Report:" box when its show flag is set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BridgeSpanRefusal {
+    NotShore,
+    Blocked,
+    NoOppositeShore,
+}
+
+const MAC_BRIDGE_COSTS_EXCEED: &str = "Costs Exceed Operating Funds";
+
+impl BridgeSpanRefusal {
+    fn mac_message(self) -> Option<&'static str> {
+        match self {
+            Self::NotShore => None,
+            Self::Blocked => Some("Blocked by Another Crossing"),
+            Self::NoOppositeShore => Some("Needs an Opposite Shore"),
+        }
     }
-    let direction_mask = pe_road_bridge_direction_mask(city.terrain_at(seed.0, seed.1))?;
+}
+
+fn water_bridge_span_walk(
+    city: &City,
+    seed: (usize, usize),
+    direction: u8,
+    selector_mask: u8,
+    check_seed_direction: bool,
+) -> Result<PeRoadBridgeSpanPlan, BridgeSpanRefusal> {
+    if seed.0 >= CITY_WIDTH || seed.1 >= CITY_HEIGHT {
+        return Err(BridgeSpanRefusal::NotShore);
+    }
+    let direction_mask = pe_road_bridge_direction_mask(city.terrain_at(seed.0, seed.1))
+        .ok_or(BridgeSpanRefusal::NotShore)?;
     if check_seed_direction && direction_mask & (1u8 << (direction & 3)) == 0 {
-        return None;
+        return Err(BridgeSpanRefusal::NotShore);
     }
 
     let mut cells = vec![seed];
     let mut current = seed;
     let mut terminal = None;
     for _ in 0..(CITY_WIDTH + CITY_HEIGHT) {
-        let next = pe_pipe_step_coordinate_44f50(current, direction)?;
+        let next = pe_pipe_step_coordinate_44f50(current, direction)
+            .ok_or(BridgeSpanRefusal::NoOppositeShore)?;
         let xter = city.terrain_at(next.0, next.1);
         if !(0x10..=0x3f).contains(&xter) {
             terminal = Some(next);
             break;
         }
         if city.building_at(next.0, next.1) != 0 {
-            return None;
+            return Err(BridgeSpanRefusal::Blocked);
         }
         cells.push(next);
         current = next;
     }
-    let terminal = terminal?;
+    let terminal = terminal.ok_or(BridgeSpanRefusal::NoOppositeShore)?;
     let span_count = cells.len();
-    Some(PeRoadBridgeSpanPlan {
+    Ok(PeRoadBridgeSpanPlan {
         cells,
         terminal,
         span_count,
@@ -303,12 +336,12 @@ impl ViewerState {
         direction: u8,
         dry_stroke: bool,
     ) -> bool {
-        let Some(plan) = power_bridge_span_plan(
-            &self.city,
-            seed,
-            direction,
-            self.engine_fidelity.uses_win95() && !dry_stroke,
-        ) else {
+        let plan = if self.engine_fidelity.uses_win95() {
+            power_bridge_span_plan(&self.city, seed, direction, !dry_stroke)
+        } else {
+            self.mac_bridge_span_plan(seed, direction, PE_POWER_BRIDGE_SELECTOR_MASK, !dry_stroke)
+        };
+        let Some(plan) = plan else {
             return false;
         };
         if plan.selector_mask & PE_POWER_BRIDGE_SELECTOR_MASK == 0 {
@@ -436,13 +469,14 @@ impl ViewerState {
         true
     }
 
-    pub(super) fn begin_mac_rail_bridge(
+    pub(in crate::app) fn begin_mac_rail_bridge(
         &mut self,
         seed: (usize, usize),
         direction: u8,
         mac_neighbor_link: Option<RailNeighborLinkCandidate>,
+        show: bool,
     ) -> bool {
-        let Some(plan) = water_bridge_span_plan(&self.city, seed, direction, 0x02, false) else {
+        let Some(plan) = self.mac_bridge_span_plan(seed, direction, 0x02, show) else {
             return false;
         };
         self.open_city_info_dialog(CityInfoDialog::RailBridge {
@@ -568,21 +602,18 @@ impl ViewerState {
         0
     }
 
-    pub(super) fn begin_mac_road_bridge(
+    pub(in crate::app) fn begin_mac_road_bridge(
         &mut self,
         seed: (usize, usize),
         direction: u8,
         mac_neighbor_link: Option<RoadNeighborLinkCandidate>,
+        show: bool,
     ) -> bool {
         // CODE 13 @ 0x1f5cc uses the land approach direction directly. The
         // direct-water caller has already selected a direction from the mask.
-        let Some(plan) = water_bridge_span_plan(
-            &self.city,
-            seed,
-            direction,
-            PE_ROAD_BRIDGE_SELECTOR_MASK,
-            false,
-        ) else {
+        let Some(plan) =
+            self.mac_bridge_span_plan(seed, direction, PE_ROAD_BRIDGE_SELECTOR_MASK, show)
+        else {
             return false;
         };
         self.open_city_info_dialog(CityInfoDialog::RoadBridge {
@@ -629,7 +660,14 @@ impl ViewerState {
         } else {
             self.can_afford_build_cost(cost)
         };
-        if plan != expected || plan.selector_mask & (1 << selector) == 0 || !affordable {
+        if plan != expected || plan.selector_mask & (1 << selector) == 0 {
+            return 0;
+        }
+        if !affordable {
+            if mac {
+                // The CODE 13 highway preflight reports this without its show flag.
+                self.open_mac_engineers_notice(MAC_BRIDGE_COSTS_EXCEED);
+            }
             return 0;
         }
 
@@ -826,6 +864,26 @@ impl ViewerState {
             self.refresh_road_neighbors_like_pe_44acc0(x, y);
         }
     }
+    /// CODE 13 @ `0x912`: only the direct-on-water start (show flag set)
+    /// reports a blocked or shoreless span.
+    fn mac_bridge_span_plan(
+        &mut self,
+        seed: (usize, usize),
+        direction: u8,
+        selector_mask: u8,
+        show: bool,
+    ) -> Option<PeRoadBridgeSpanPlan> {
+        match water_bridge_span_walk(&self.city, seed, direction, selector_mask, false) {
+            Ok(plan) => Some(plan),
+            Err(refusal) => {
+                if show && let Some(message) = refusal.mac_message() {
+                    self.open_mac_engineers_notice(message);
+                }
+                None
+            }
+        }
+    }
+
     fn charge_water_bridge(&mut self, cost: u32) -> bool {
         let funds = self.city.city_funds();
         if self.engine_fidelity.uses_win95() {
@@ -834,8 +892,10 @@ impl ViewerState {
             }
             self.debit_build_cost(cost);
         } else {
-            // CODE 13 @ 0x1f724 compares the funds DWORD as unsigned.
+            // CODE 13 @ 0x1f724 compares the funds DWORD as unsigned and
+            // reports the refusal regardless of the show flag.
             if cost > funds as u32 {
+                self.open_mac_engineers_notice(MAC_BRIDGE_COSTS_EXCEED);
                 return false;
             }
             self.city.set_city_funds(funds.wrapping_sub(cost as i32));

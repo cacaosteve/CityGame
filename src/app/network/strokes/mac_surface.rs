@@ -170,10 +170,10 @@ impl ViewerState {
             if let Some(direction) = mac_water_bridge_origin_direction(&self.city, drag.start) {
                 match drag.kind {
                     NetworkKind::Road => {
-                        self.begin_mac_road_bridge(drag.start, direction, None);
+                        self.begin_mac_road_bridge(drag.start, direction, None, true);
                     }
                     NetworkKind::Rail => {
-                        self.begin_mac_rail_bridge(drag.start, direction, None);
+                        self.begin_mac_rail_bridge(drag.start, direction, None, true);
                     }
                     NetworkKind::Power => {
                         self.begin_power_bridge(drag.start, direction, false);
@@ -240,7 +240,7 @@ impl ViewerState {
         if drag.kind == NetworkKind::Rail {
             let link = link_endpoint.map(|endpoint| RailNeighborLinkCandidate { endpoint });
             if let Some(seed) = water_seed
-                && self.begin_mac_rail_bridge(seed, walk.direction, link)
+                && self.begin_mac_rail_bridge(seed, walk.direction, link, false)
             {
                 return (written.len(), None, None);
             }
@@ -253,7 +253,7 @@ impl ViewerState {
 
         let link = link_endpoint.map(|endpoint| RoadNeighborLinkCandidate { endpoint });
         if let Some(seed) = water_seed
-            && self.begin_mac_road_bridge(seed, walk.direction, link)
+            && self.begin_mac_road_bridge(seed, walk.direction, link, false)
         {
             return (written.len(), None, None);
         }

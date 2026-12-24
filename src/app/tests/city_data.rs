@@ -6146,7 +6146,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                         .is_some(),
                     state.mac_loop_scheduler.january_budget_review_pending,
                     state.mac_loop_scheduler.january_budget_review_open_pending,
-                    state.mac_loop_scheduler.fiscal_notice.is_some(),
+                    state.mac_loop_scheduler.notice.is_some(),
                     state
                         .city
                         .mac_state_misc_u32_at(crate::app::MISC_CITY_MODE_OFFSET)
@@ -6396,7 +6396,7 @@ fn mac_r20_flint_captured_events_reach_january_1975_review_boundary() {
                 state.city_info_dialog,
                 state.mac_loop_scheduler.january_budget_review_pending,
                 state.mac_loop_scheduler.january_budget_review_open_pending,
-                state.mac_loop_scheduler.fiscal_notice.is_some(),
+                state.mac_loop_scheduler.notice.is_some(),
                 state.mac_process_rng.seed(),
                 state.mac_game_rng.state(),
                 state.mac_app_lfsr.state(),

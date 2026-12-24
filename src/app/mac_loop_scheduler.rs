@@ -70,7 +70,9 @@ pub(super) struct MacLoopScheduler {
     pub(super) mac_annual_story_continuation: Option<u8>,
     /// Suspended CODE 8 phase-21 technology/story call, resumed after CODE 7 returns.
     pub(super) mac_phase21_event_continuation: Option<super::rci::MacPhase21EventContinuation>,
-    pub(super) fiscal_notice: Option<MacFiscalNotice>,
+    /// The CODE 2 `0x12fe` message box: centred lines held up to 30 s
+    /// (`0xe86(0x1e)`) or until a click or key.
+    pub(super) notice: Option<MacNotice>,
     /// A Mac SCEN resource or a point-bearing menu arm supplies the active point.
     pub(super) pending_action_point: Option<(i16, i16)>,
     /// CODE 10's synchronous 24-frame Earthquake prelude, advanced by TickCount.
@@ -99,13 +101,37 @@ pub(super) enum MacStatusMessage {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct MacFiscalNotice {
+pub(super) struct MacNotice {
+    pub(super) text: MacNoticeText,
     start_tick: u32,
     pub(super) dismissed: bool,
     pub(super) button_down: bool,
 }
 
-impl MacFiscalNotice {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MacNoticeText {
+    /// The monthly-budget fiscal-crisis warning, which suspends CODE 4.
+    FiscalCrisis,
+    /// CODE 13's bridge refusals: template `ffffb38c` ("Engineers Report:")
+    /// with the message in its second slot.
+    EngineersReport(&'static str),
+}
+
+impl MacNoticeText {
+    pub(super) fn lines(self) -> Vec<&'static str> {
+        match self {
+            Self::FiscalCrisis => vec![
+                "Due to the current fiscal crisis,",
+                "the city council urges you to",
+                "cut back drastically on city",
+                "expenditures.",
+            ],
+            Self::EngineersReport(message) => vec!["Engineers Report:", message],
+        }
+    }
+}
+
+impl MacNotice {
     fn holds_dispatch(self, now: u32) -> bool {
         // CODE 2 export 66 compares the absolute wrapping deadline with
         // the current unsigned TickCount (BLS), before waiting for _Button.
@@ -380,12 +406,35 @@ impl ViewerState {
     }
 
     pub(super) fn open_mac_fiscal_crisis_notice(&mut self) {
-        self.mac_loop_scheduler.fiscal_notice = Some(MacFiscalNotice {
+        self.mac_loop_scheduler.notice = Some(MacNotice {
+            text: MacNoticeText::FiscalCrisis,
             start_tick: self.mac_loop_scheduler.current_tick(),
             dismissed: false,
             button_down: false,
         });
         self.open_city_info_dialog(CityInfoDialog::FiscalCrisis);
+    }
+
+    /// A tool action's CODE 13 refusal; the scheduler is not running, so the
+    /// box only holds input until it is dismissed or times out.
+    pub(super) fn open_mac_engineers_notice(&mut self, message: &'static str) {
+        self.mac_loop_scheduler.notice = Some(MacNotice {
+            text: MacNoticeText::EngineersReport(message),
+            start_tick: self.mac_loop_scheduler.current_tick(),
+            dismissed: false,
+            button_down: false,
+        });
+    }
+
+    /// Closes a dismissed or timed-out notice that has no scheduler
+    /// continuation.
+    pub(super) fn expire_mac_engineers_notice(&mut self) {
+        let now = self.mac_loop_scheduler.current_tick();
+        if self.mac_loop_scheduler.notice.is_some_and(|notice| {
+            matches!(notice.text, MacNoticeText::EngineersReport(_)) && !notice.holds_dispatch(now)
+        }) {
+            self.mac_loop_scheduler.notice = None;
+        }
     }
 
     pub(super) fn redraw_mac_map(&mut self) {
@@ -573,7 +622,7 @@ impl ViewerState {
                 .is_some_and(CityInfoDialog::holds_mac_simulation)
             || (self.mac_loop_scheduler.january_budget_review_pending
                 && !self.mac_loop_scheduler.january_budget_review_open_pending)
-            || self.mac_loop_scheduler.fiscal_notice.is_some()
+            || self.mac_loop_scheduler.notice.is_some()
         {
             return 0;
         }
@@ -720,7 +769,7 @@ impl ViewerState {
         }
         let fiscal_notice_resumable = self
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .is_some_and(|notice| !notice.holds_dispatch(now));
         if self.mode != AppMode::CityView
             || self.mac_modal_loop_open()
@@ -783,12 +832,17 @@ impl ViewerState {
         {
             self.close_city_info_dialog();
         }
-        let resumed_notice = if let Some(notice) = self.mac_loop_scheduler.fiscal_notice {
+        let resumed_notice = if let Some(notice) = self.mac_loop_scheduler.notice {
             if notice.holds_dispatch(now) {
                 return GameClockAdvance::default();
             }
-            self.resume_mac_fiscal_notice_continuation();
-            true
+            if notice.text == MacNoticeText::FiscalCrisis {
+                self.resume_mac_fiscal_notice_continuation();
+                true
+            } else {
+                self.mac_loop_scheduler.notice = None;
+                false
+            }
         } else {
             false
         };
@@ -812,7 +866,7 @@ impl ViewerState {
             self.mac_loop_scheduler.january_budget_review_open_pending = false;
             self.mac_loop_scheduler.january_budget_review_started_at = None;
             self.finish_mac_january_budget_review();
-            if let Some(notice) = self.mac_loop_scheduler.fiscal_notice.as_mut() {
+            if let Some(notice) = self.mac_loop_scheduler.notice.as_mut() {
                 notice.start_tick = MacLoopScheduler::sample_tick(
                     self.mac_loop_scheduler.live_clock,
                     self.mac_loop_scheduler.clock_origin,
@@ -898,7 +952,7 @@ impl ViewerState {
                         return advance;
                     }
                     self.apply_game_clock_advance(start, advance);
-                    if let Some(notice) = self.mac_loop_scheduler.fiscal_notice.as_mut() {
+                    if let Some(notice) = self.mac_loop_scheduler.notice.as_mut() {
                         notice.start_tick = MacLoopScheduler::sample_tick(
                             self.mac_loop_scheduler.live_clock,
                             self.mac_loop_scheduler.clock_origin,
@@ -942,7 +996,7 @@ impl ViewerState {
     }
 
     fn resume_mac_fiscal_notice_continuation(&mut self) {
-        self.mac_loop_scheduler.fiscal_notice = None;
+        self.mac_loop_scheduler.notice = None;
         self.close_city_info_dialog();
         self.finish_mac_monthly_budget_publication(self.game_clock.month());
         self.mac_loop_scheduler.finish_dispatch();

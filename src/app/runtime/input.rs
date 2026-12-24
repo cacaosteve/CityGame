@@ -392,7 +392,7 @@ mod preview_tests {
 /// Feed one SDL input to the native-style fiscal notice. Returns true for
 /// input events consumed by the notice, including events it does not dismiss.
 pub(super) fn handle_mac_fiscal_notice_input(state: &mut ViewerState, event: &Event) -> bool {
-    let Some(notice) = state.mac_loop_scheduler.fiscal_notice.as_mut() else {
+    let Some(notice) = state.mac_loop_scheduler.notice.as_mut() else {
         return false;
     };
     match event {
@@ -436,7 +436,7 @@ fn handle_mac_fiscal_notice_touch(state: &mut ViewerState, input: &mut InputStat
         }
         _ => return,
     }
-    if let Some(notice) = state.mac_loop_scheduler.fiscal_notice.as_mut() {
+    if let Some(notice) = state.mac_loop_scheduler.notice.as_mut() {
         notice.button_down = input.fiscal_notice_mouse_down || input.touch.finger_count() != 0;
     }
 }
@@ -465,7 +465,7 @@ pub(super) fn consume_mac_fiscal_notice_event(
     if matches!(
         event,
         Event::MouseButtonDown { .. } | Event::MouseButtonUp { .. }
-    ) && let Some(notice) = state.mac_loop_scheduler.fiscal_notice.as_mut()
+    ) && let Some(notice) = state.mac_loop_scheduler.notice.as_mut()
     {
         notice.button_down = input.fiscal_notice_mouse_down || input.touch.finger_count() != 0;
     }
@@ -478,7 +478,7 @@ pub(super) fn handle_mac_fiscal_notice_command(
     state: &mut ViewerState,
     command: &AppCommand,
 ) -> bool {
-    let Some(notice) = state.mac_loop_scheduler.fiscal_notice.as_mut() else {
+    let Some(notice) = state.mac_loop_scheduler.notice.as_mut() else {
         return false;
     };
     let _ = command;
@@ -556,7 +556,7 @@ pub(super) fn handle_event(
     // CODE 2 export 66 consumes events while its temporary message is up.
     // Keep the notice until the frame dispatcher resumes the suspended worker,
     // so the rest of this event batch is discarded as the native flush does.
-    if state.mac_loop_scheduler.fiscal_notice.is_some() {
+    if state.mac_loop_scheduler.notice.is_some() {
         if consume_mac_fiscal_notice_event(state, input, &event) {
             return Ok(());
         }
@@ -2392,7 +2392,7 @@ pub(super) fn tick_held_touch(
     input: &mut InputState,
     sound: &Option<crate::audio::SoundPlayer>,
 ) {
-    if state.mac_loop_scheduler.fiscal_notice.is_some() {
+    if state.mac_loop_scheduler.notice.is_some() {
         return;
     }
     let video = windows.video;
@@ -2437,7 +2437,7 @@ mod mac_fiscal_notice_input_tests {
         state.open_mac_fiscal_crisis_notice();
         state
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .as_mut()
             .unwrap()
             .button_down = true;
@@ -2472,7 +2472,7 @@ mod mac_fiscal_notice_input_tests {
             &up(7)
         ));
         assert_eq!(input.touch.finger_count(), 1);
-        assert!(state.mac_loop_scheduler.fiscal_notice.unwrap().button_down);
+        assert!(state.mac_loop_scheduler.notice.unwrap().button_down);
         let synthetic_up = Event::MouseButtonUp {
             timestamp: 0,
             window_id: 0,
@@ -2487,7 +2487,7 @@ mod mac_fiscal_notice_input_tests {
             &mut input,
             &synthetic_up
         ));
-        assert!(state.mac_loop_scheduler.fiscal_notice.unwrap().button_down);
+        assert!(state.mac_loop_scheduler.notice.unwrap().button_down);
         let waits = state.begin_mac_frame_actor_phase(std::time::Duration::ZERO);
         assert_eq!(
             state
@@ -2518,7 +2518,7 @@ mod mac_fiscal_notice_input_tests {
         assert!(!input.map_touch.is_active());
         assert!(!input.painting);
         assert_eq!(input.paint_tile, None);
-        assert!(state.mac_loop_scheduler.fiscal_notice.unwrap().button_down);
+        assert!(state.mac_loop_scheduler.notice.unwrap().button_down);
         let mouse_up = Event::MouseButtonUp {
             timestamp: 0,
             window_id: 0,
@@ -2556,10 +2556,10 @@ mod mac_fiscal_notice_input_tests {
             raw: 0,
         };
         assert!(handle_mac_fiscal_notice_input(&mut state, &key(true)));
-        assert!(!state.mac_loop_scheduler.fiscal_notice.unwrap().dismissed);
+        assert!(!state.mac_loop_scheduler.notice.unwrap().dismissed);
         assert!(handle_mac_fiscal_notice_input(&mut state, &key(false)));
-        assert!(state.mac_loop_scheduler.fiscal_notice.unwrap().dismissed);
-        state.mac_loop_scheduler.fiscal_notice = None;
+        assert!(state.mac_loop_scheduler.notice.unwrap().dismissed);
+        state.mac_loop_scheduler.notice = None;
         state.city_info_dialog = None;
         state.open_mac_fiscal_crisis_notice();
         let down = Event::MouseButtonDown {
@@ -2581,19 +2581,19 @@ mod mac_fiscal_notice_input_tests {
             y: 0.0,
         };
         assert!(handle_mac_fiscal_notice_input(&mut state, &down));
-        assert!(state.mac_loop_scheduler.fiscal_notice.unwrap().button_down);
+        assert!(state.mac_loop_scheduler.notice.unwrap().button_down);
         assert!(handle_mac_fiscal_notice_input(&mut state, &up));
-        let notice = state.mac_loop_scheduler.fiscal_notice.unwrap();
+        let notice = state.mac_loop_scheduler.notice.unwrap();
         assert!(notice.dismissed && !notice.button_down);
 
         // A key can dismiss the notice while a prior mouse press is still
         // held, but the native _Button wait does not return until release.
-        state.mac_loop_scheduler.fiscal_notice = None;
+        state.mac_loop_scheduler.notice = None;
         state.city_info_dialog = None;
         state.open_mac_fiscal_crisis_notice();
         state
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .as_mut()
             .unwrap()
             .button_down = true;
@@ -2630,7 +2630,7 @@ mod mac_fiscal_notice_input_tests {
         state.open_mac_fiscal_crisis_notice();
         state
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .as_mut()
             .unwrap()
             .button_down = true;
@@ -2638,7 +2638,7 @@ mod mac_fiscal_notice_input_tests {
         if !handle_mac_fiscal_notice_command(&mut state, &command) {
             state.apply_state_app_command(&command);
         }
-        let notice = state.mac_loop_scheduler.fiscal_notice.unwrap();
+        let notice = state.mac_loop_scheduler.notice.unwrap();
         assert!(notice.dismissed && notice.button_down);
         assert_eq!(state.traffic.speed(), initial_speed);
         let waits = state.begin_mac_frame_actor_phase(std::time::Duration::ZERO);
@@ -2650,7 +2650,7 @@ mod mac_fiscal_notice_input_tests {
         );
         state
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .as_mut()
             .unwrap()
             .button_down = false;

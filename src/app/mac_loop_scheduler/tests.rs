@@ -8827,7 +8827,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         if captured_notice_dismissals.contains(&tick) {
             let notice = state
                 .mac_loop_scheduler
-                .fiscal_notice
+                .notice
                 .as_mut()
                 .expect("captured R19 MouseDown dismisses the pending fiscal notice");
             notice.dismissed = true;
@@ -9272,7 +9272,7 @@ fn mac_r19_autodebt_title_seeded_city_open_replays_captured_inputs() {
         state.city.city_funds(),
         super::super::budget::mac_auto_budget_enabled_for_city(&state.city),
         state.city_info_dialog,
-        state.mac_loop_scheduler.fiscal_notice.is_some(),
+        state.mac_loop_scheduler.notice.is_some(),
         state.mac_loop_scheduler.january_budget_review_pending,
         state.mac_loop_scheduler.mac_annual_story_continuation,
         state.mode,
@@ -13851,12 +13851,7 @@ fn mac_fiscal_notice_holds_dispatch_until_timeout_or_dismissal() {
         assert_eq!(state.mac_loop_scheduler.dispatch_counter, counter);
         assert_eq!(state.city_info_dialog, Some(CityInfoDialog::FiscalCrisis));
         if early_key {
-            state
-                .mac_loop_scheduler
-                .fiscal_notice
-                .as_mut()
-                .unwrap()
-                .dismissed = true;
+            state.mac_loop_scheduler.notice.as_mut().unwrap().dismissed = true;
         }
         let waits = state.begin_mac_frame_actor_phase(if early_key {
             Duration::ZERO
@@ -13910,25 +13905,14 @@ fn mac_actor_phase_runs_after_fiscal_notice_continuation_returns() {
         state.mac_loop_scheduler.actor_deadline = 0;
         state.open_mac_fiscal_crisis_notice();
         if dismissed {
-            state
-                .mac_loop_scheduler
-                .fiscal_notice
-                .as_mut()
-                .unwrap()
-                .dismissed = true;
+            state.mac_loop_scheduler.notice.as_mut().unwrap().dismissed = true;
         }
         assert_eq!(
             mac_actor_sweep_history_inputs(&state.city),
             Some((41, 0, 0))
         );
         assert_eq!(state.mac_loop_scheduler.current_tick(), 0);
-        assert!(
-            !state
-                .mac_loop_scheduler
-                .fiscal_notice
-                .unwrap()
-                .holds_dispatch(now)
-        );
+        assert!(!state.mac_loop_scheduler.notice.unwrap().holds_dispatch(now));
 
         let initial_rng = state.mac_process_rng;
         let mut expected_rng = state.mac_process_rng;
@@ -13968,7 +13952,8 @@ fn mac_actor_phase_runs_after_fiscal_notice_continuation_returns() {
 
 #[test]
 fn mac_fiscal_notice_uses_original_unsigned_absolute_deadline() {
-    let notice = |start_tick, dismissed, button_down| MacFiscalNotice {
+    let notice = |start_tick, dismissed, button_down| MacNotice {
+        text: MacNoticeText::FiscalCrisis,
         start_tick,
         dismissed,
         button_down,
@@ -13994,7 +13979,8 @@ fn mac_fiscal_notice_matches_original_68k_wait_boundaries() {
         let now = case["now"].as_u64().unwrap() as u32;
         let event = case["event"].as_u64().unwrap();
         let dismissed = matches!(event, 1 | 3);
-        let mut notice = MacFiscalNotice {
+        let mut notice = MacNotice {
+            text: MacNoticeText::FiscalCrisis,
             start_tick,
             dismissed,
             button_down: false,

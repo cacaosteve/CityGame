@@ -12252,7 +12252,7 @@ fn mac_native_auto_budget_turns_off_after_negative_annual_settlement() {
         );
         assert_eq!(state.city.budget_misc_u32_at(expense), held_book);
         // A press dismisses the notice, but native waits for button release.
-        let notice = state.mac_loop_scheduler.fiscal_notice.as_mut().unwrap();
+        let notice = state.mac_loop_scheduler.notice.as_mut().unwrap();
         notice.dismissed = true;
         notice.button_down = true;
         let waits = state.begin_mac_frame_actor_phase(Duration::from_secs(2));
@@ -12265,7 +12265,7 @@ fn mac_native_auto_budget_turns_off_after_negative_annual_settlement() {
         assert_eq!(state.city_info_dialog, Some(CityInfoDialog::FiscalCrisis));
         state
             .mac_loop_scheduler
-            .fiscal_notice
+            .notice
             .as_mut()
             .unwrap()
             .button_down = false;
@@ -12277,7 +12277,7 @@ fn mac_native_auto_budget_turns_off_after_negative_annual_settlement() {
             1
         );
         assert_eq!(state.city_info_dialog, None);
-        assert!(state.mac_loop_scheduler.fiscal_notice.is_none());
+        assert!(state.mac_loop_scheduler.notice.is_none());
     }
 }
 

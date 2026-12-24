@@ -576,7 +576,7 @@ pub fn run() -> Result<()> {
             }
             let mac_budget_review_was_pending =
                 state.mac_loop_scheduler.january_budget_review_pending;
-            let mac_fiscal_notice_was_pending = state.mac_loop_scheduler.fiscal_notice.is_some();
+            let mac_fiscal_notice_was_pending = state.mac_loop_scheduler.notice.is_some();
             state.advance_pe_joke_dialog(elapsed);
             state.advance_pe_about_dialog(
                 elapsed,
@@ -606,8 +606,9 @@ pub fn run() -> Result<()> {
             } else {
                 state.advance_frame_simulation(elapsed)
             };
+            state.expire_mac_engineers_notice();
             if !mac_fiscal_notice_was_pending
-                && let Some(notice) = state.mac_loop_scheduler.fiscal_notice.as_mut()
+                && let Some(notice) = state.mac_loop_scheduler.notice.as_mut()
             {
                 // The native helper polls _Button even when the press happened
                 // before the notice began; it must wait for that release too.
@@ -618,8 +619,7 @@ pub fn run() -> Result<()> {
             if clock_advance.days > 0
                 || (!mac_budget_review_was_pending
                     && state.mac_loop_scheduler.january_budget_review_pending)
-                || (!mac_fiscal_notice_was_pending
-                    && state.mac_loop_scheduler.fiscal_notice.is_some())
+                || (!mac_fiscal_notice_was_pending && state.mac_loop_scheduler.notice.is_some())
             {
                 state.update_window_title(&video, window.id());
             }

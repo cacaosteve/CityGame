@@ -10,6 +10,58 @@ pub(super) const PE_NEIGHBOR_POP_FIELD: usize = 4;
 pub(super) const PE_NEIGHBOR_VALUE_FIELD: usize = 8;
 pub(super) const PE_NEIGHBOR_FAME_FIELD: usize = 12;
 
+/// Neighbor names: Mac STR# 1000 and the Win95 string block `0x224..=0x247`
+/// read by `0x42b538(1000, index)`. Entry 9 is spelled differently in the PE.
+const NEIGHBOR_CITY_NAMES: [&str; 36] = [
+    "Oak Creek",
+    "Denmont",
+    "Fort Verdegris",
+    "Schwinton",
+    "Mill Valley",
+    "Petaluma",
+    "PortVille",
+    "Ashland",
+    "Eubanks",
+    "Aurac",
+    "Tent Pegs",
+    "Cherryton",
+    "Blake",
+    "Pioneers",
+    "Fortune",
+    "Phippsville",
+    "Jeromi",
+    "Harpersville",
+    "Washers Grove",
+    "Stars County",
+    "Villa",
+    "Serviland",
+    "Newton",
+    "Avon",
+    "Dexter",
+    "Sinistrel",
+    "Jenna",
+    "Yestonia",
+    "New Boots",
+    "Hoek Creek",
+    "Stimpleton",
+    "Little Rouge",
+    "Krighton",
+    "Cats Corner",
+    "Rimmer",
+    "Lister",
+];
+
+/// Name row for a stored neighbor index. Index 0 is the coastal neighbor:
+/// Win95 load `0x4316bc` and Mac CODE 4 `0x49e6` / CODE 11 `0x2464` copy
+/// "Ocean" instead of indexing the list.
+pub(crate) fn neighbor_city_name(index: u32, mac: bool) -> Option<&'static str> {
+    match index {
+        0 => Some("Ocean"),
+        9 if !mac => Some("Eubancs"),
+        _ => NEIGHBOR_CITY_NAMES.get(index as usize - 1).copied(),
+    }
+}
+
 /// Win95 industry triples packed by `FUN_0043153a` (`0x4CA3F4` / `0x4CB3E0` / `0x4CB3F0`).
 pub(super) const MISC_INDUSTRY_TABLE_OFFSET: usize = 0x016c;
 pub(super) const PE_INDUSTRY_COUNT: usize = 11;
@@ -698,6 +750,18 @@ impl City {
         ] {
             self.set_mac_state_misc_u32_at(pe_neighbor_field_offset(0, field), 0);
         }
+    }
+
+    /// The 32-byte name row the Neighbors window draws (PE `0x4cad58`,
+    /// Mac `fffff046`) for neighbor `index`.
+    pub fn neighbor_name(&self, index: usize, mac: bool) -> Option<&'static str> {
+        let offset = pe_neighbor_field_offset(index, PE_NEIGHBOR_NAME_FIELD);
+        let stored = if mac {
+            self.mac_state_misc_u32_at(offset)
+        } else {
+            self.misc_u32_at(offset)
+        };
+        neighbor_city_name(stored?, mac)
     }
 
     /// Mac CODE 8 export 238's industry update (0x39770..0x39dea).

@@ -2103,6 +2103,34 @@ fn pe_new_city_neighbor_initialization_matches_reset_draws() {
     }
     // Seed 2 forces the fourth name to retry once against an earlier row.
     assert_eq!(crt.seed(), 723_476_577);
+    let names: Vec<_> = (0..4).map(|i| city.neighbor_name(i, false)).collect();
+    assert_eq!(
+        names,
+        [
+            Some("Aurac"),
+            Some("Stimpleton"),
+            Some("Pioneers"),
+            Some("Petaluma")
+        ]
+    );
+}
+
+#[test]
+fn neighbor_names_follow_the_native_lists_and_coastal_ocean() {
+    let mut city = City::new_blank("/tmp/sc2000-neighbor-names.sc2", "Names").expect("blank city");
+    let base = pe_neighbor_field_offset(1, PE_NEIGHBOR_NAME_FIELD);
+    city.set_misc_u32_at(base, 9);
+    assert_eq!(city.neighbor_name(1, false), Some("Eubancs"));
+    city.set_mac_state_misc_u32_at(base, 9);
+    assert_eq!(city.neighbor_name(1, true), Some("Eubanks"));
+    city.set_mac_state_misc_u32_at(base, 36);
+    assert_eq!(city.neighbor_name(1, true), Some("Lister"));
+    city.set_mac_state_misc_u32_at(base, 37);
+    assert_eq!(city.neighbor_name(1, true), None);
+
+    city.set_mac_state_misc_u32_at(pe_neighbor_field_offset(0, PE_NEIGHBOR_NAME_FIELD), 5);
+    city.mac_clear_coastal_neighbor();
+    assert_eq!(city.neighbor_name(0, true), Some("Ocean"));
 }
 
 #[test]

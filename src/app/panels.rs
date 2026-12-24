@@ -713,11 +713,13 @@ impl ViewerState {
             push_ui_rect(solids, card, [0.70, 0.70, 0.70, 1.0], depth);
             push_ui_bevel(solids, card, 2.0, false, depth + 0.1);
             let base = index * 4;
-            let neighbor_id = values.get(base).copied().unwrap_or(index as u32);
-            let title = format!("Neighbor {}", neighbor_id.saturating_add(1));
+            let title = self
+                .city
+                .neighbor_name(index, self.engine_fidelity == EngineFidelity::Mac68k)
+                .unwrap_or("");
             ui::push_pixel_text(
                 solids,
-                &title,
+                title,
                 card.x + 14.0,
                 card.y + 14.0,
                 CITY_INFO_UI_SCALE,

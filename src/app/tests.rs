@@ -239,6 +239,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         graph_scale: GraphScale::Year1,
         population_window_mode: 0,
         industry_window_mode: 0,
+        industry_window_drag_row: None,
         query_line: String::new(),
         query_is_inspect: false,
         query_debug_key_down: false,

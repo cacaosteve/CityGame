@@ -1325,6 +1325,16 @@ pub(super) fn win95_industry_window_click_rate(
         .map(|row| (row, rate.clamp(0, 20)))
 }
 
+/// Win95 OnMouseMove `0x471800`: `(x-l)*max / _ftol(w)` with `idiv`
+/// truncation, clamped to `0..=20`.
+pub(super) fn win95_industry_window_drag_rate(
+    max: i32,
+    (l, _, r, _): (i32, i32, i32, i32),
+    x: i32,
+) -> i32 {
+    ((x - l).wrapping_mul(max) / (r - l)).clamp(0, 20)
+}
+
 /// Mac Population window `0x82` (210x154): CODE 15 `0xedc` frame, CODE 11
 /// `0x2fc4` paint. Rects are `(left, top, right, bottom)`.
 pub(super) const MAC_POPULATION_CLIENT: (f32, f32) = (210.0, 154.0);

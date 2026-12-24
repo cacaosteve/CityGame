@@ -44,6 +44,26 @@ impl ViewerState {
         Some((base, origin, scale))
     }
 
+    /// Mouse motion while the Win95 City Industry window holds the capture.
+    pub(in crate::app) fn drag_win95_industry_window(
+        &mut self,
+        screen: Vec2,
+        size: (u32, u32),
+    ) -> bool {
+        if self.industry_window_drag_row.is_none()
+            || self.city_info_dialog != Some(CityInfoDialog::Industry)
+            || !self.engine_fidelity.uses_win95()
+        {
+            return false;
+        }
+        let point = self.info_panel_input_point(screen, size);
+        let dialog =
+            city_info_dialog_rect_for_engine(CityInfoDialog::Industry, size, self.engine_fidelity);
+        let (x, _) = win95_industry_dialog_point(dialog, point);
+        self.win95_industry_window_drag(x);
+        true
+    }
+
     pub(super) fn info_panel_input_point(&self, point: Vec2, size: (u32, u32)) -> Vec2 {
         if let Some((base, origin, scale)) = self.info_panel_transform(size) {
             (point - origin) / scale + Vec2::new(base.x, base.y)

@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::dialog_content::{
     WIN95_INDUSTRY_FRAME, win95_industry_window_bars, win95_industry_window_click_rate,
-    win95_industry_window_values,
+    win95_industry_window_drag_rate, win95_industry_window_values,
 };
 use crate::app::dialog_layout::{
     city_info_dialog_rect_for_engine, win95_industry_mode_rect, win95_industry_rect,
@@ -1854,6 +1854,37 @@ fn win95_industry_window_tax_click_sets_row_and_publishes_average() {
             .all(|row| row.tax == 10)
     );
     assert_eq!(tax_rate_for_city(&state.city, 2), 10);
+}
+
+#[test]
+fn win95_industry_window_drag_moves_only_the_captured_row() {
+    let frame = WIN95_INDUSTRY_FRAME;
+    // 0x471800 uses integer (x-l)*max/trunc(w), clamped and y-independent.
+    assert_eq!(win95_industry_window_drag_rate(30, frame, 136 + 51), 15);
+    assert_eq!(win95_industry_window_drag_rate(30, frame, 136 + 50), 14);
+    assert_eq!(win95_industry_window_drag_rate(30, frame, 100), 0);
+    assert_eq!(win95_industry_window_drag_rate(30, frame, 400), 20);
+
+    let city = City::new_blank("/tmp/sc2000-industry-drag.sc2", "test").expect("blank city");
+    let mut state = test_state(city);
+    state.industry_window_mode = 1;
+    assert!(!state.win95_industry_window_drag(136 + 51));
+    let before = industry_stats_for_city(&state.city);
+    state.win95_industry_window_click(136 + 68, 82);
+    assert_eq!(state.industry_window_drag_row, Some(4));
+    assert!(state.win95_industry_window_drag(136 + 51));
+    let after = industry_stats_for_city(&state.city);
+    assert_eq!(after[4].tax, 15);
+    assert_eq!(after[3].tax, before[3].tax);
+    assert!(!state.win95_industry_window_drag(136 + 51));
+    assert!(state.end_win95_industry_window_drag());
+    assert!(!state.win95_industry_window_drag(136 + 10));
+    assert_eq!(industry_stats_for_city(&state.city)[4].tax, 15);
+
+    // A press outside the frame or outside Tax Rates mode releases capture.
+    state.win95_industry_window_click(136 + 68, 82);
+    state.win95_industry_window_click(20, 82);
+    assert_eq!(state.industry_window_drag_row, None);
 }
 
 #[test]

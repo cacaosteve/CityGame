@@ -1886,6 +1886,11 @@ fn handle_mouse_event(
                 return Ok(());
             }
             state.end_status_panel_drag();
+            if state.end_win95_industry_window_drag() {
+                input.painting = false;
+                input.dragging = false;
+                return Ok(());
+            }
             if state.end_pe_scrollbar_press(renderer.size(), pixel_scale(window, renderer.size())) {
                 input.painting = false;
                 input.dragging = false;
@@ -1983,6 +1988,10 @@ fn handle_mouse_event(
                 return Ok(());
             }
             if state.drag_info_panel(input.mouse_pos, renderer.size()) {
+                return Ok(());
+            }
+            if state.drag_win95_industry_window(input.mouse_pos, renderer.size()) {
+                state.update_window_title(video, window.id());
                 return Ok(());
             }
             if state.drag_status_panel(input.mouse_pos) {

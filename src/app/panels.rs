@@ -793,7 +793,7 @@ impl ViewerState {
                 ui::push_pixel_text(
                     solids,
                     &label,
-                    frame.x + frame.w - w - 2.0,
+                    frame.x + frame.w - w,
                     y,
                     CITY_INFO_UI_SCALE,
                     black,

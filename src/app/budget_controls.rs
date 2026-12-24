@@ -5,7 +5,8 @@
 //! accounting retain their existing owners.
 
 use super::dialog_content::{
-    WIN95_INDUSTRY_FRAME, win95_industry_window_click_rate, win95_industry_window_values,
+    WIN95_INDUSTRY_FRAME, win95_industry_window_click_rate, win95_industry_window_drag_rate,
+    win95_industry_window_values,
 };
 use super::{
     BOND_DATA_MAX_COUNT, BOND_RATE_SCALE, BUDGET_BOND_AMOUNT, BUDGET_SERVICE_CURRENT_FIELD,
@@ -21,6 +22,7 @@ use super::{
     pe_bond_issue_city_value_allows_41b270, remove_oldest_bond_rate_for_city,
     sync_bond_budget_row_for_city, tax_rate_for_city, tax_rate_misc_offset_for_city,
 };
+use super::{INDUSTRY_COUNT, IndustryStats};
 
 impl ViewerState {
     /// The Mac budget window has one property-tax control. Its action steps
@@ -349,6 +351,7 @@ impl ViewerState {
     /// clicked row (every row while Alt is held, `0x42b480`), then `0x473d80(0)`
     /// clamps all rows and publishes `(sum + 6) / 11` as the industrial rate.
     pub(super) fn win95_industry_window_click(&mut self, x: i32, y: i32) -> bool {
+        self.industry_window_drag_row = None;
         if self.industry_window_mode != 1 {
             return false;
         }
@@ -358,10 +361,47 @@ impl ViewerState {
         else {
             return false;
         };
+        self.industry_window_drag_row = Some(row);
         let all = self.query_debug_key_down;
         if !all && rows[row].tax as i16 as i32 == rate {
             return false;
         }
+        self.publish_win95_industry_tax(&rows, row, rate, all);
+        true
+    }
+
+    /// Win95 City Industry OnMouseMove `0x471800`: while captured in Tax Rates
+    /// mode, rate `(x-l)*max/trunc(w)` (integer) for the captured row only; y
+    /// is ignored and an unchanged row skips even the Alt fill.
+    pub(super) fn win95_industry_window_drag(&mut self, x: i32) -> bool {
+        let Some(row) = self.industry_window_drag_row else {
+            return false;
+        };
+        if self.industry_window_mode != 1 {
+            return false;
+        }
+        let rows = industry_stats_for_city(&self.city);
+        let (_, max) = win95_industry_window_values(&rows, 1);
+        let rate = win95_industry_window_drag_rate(max, WIN95_INDUSTRY_FRAME, x);
+        if rows[row].tax as i16 as i32 == rate {
+            return false;
+        }
+        self.publish_win95_industry_tax(&rows, row, rate, self.query_debug_key_down);
+        true
+    }
+
+    /// Win95 City Industry OnLButtonUp `0x4717d0`.
+    pub(in crate::app) fn end_win95_industry_window_drag(&mut self) -> bool {
+        self.industry_window_drag_row.take().is_some()
+    }
+
+    fn publish_win95_industry_tax(
+        &mut self,
+        rows: &[IndustryStats; INDUSTRY_COUNT],
+        row: usize,
+        rate: i32,
+        all: bool,
+    ) {
         ensure_industry_misc_defaults_before_extension(&mut self.city);
         let mut sum = 0;
         for (index, current) in rows.iter().enumerate() {
@@ -378,7 +418,6 @@ impl ViewerState {
         self.set_win95_budget_tax_rate(2, ((sum + 6) / 11) as u32);
         self.refresh_live_misc_current_values();
         self.city.mark_all_dirty();
-        true
     }
 
     pub(super) fn adjust_budget_service_funding(

@@ -1203,6 +1203,9 @@ struct ViewerState {
     population_window_mode: u8,
     /// Win95 City Industry `[this+0x64]`; OnInitDialog (`0x4714b5`) resets it.
     industry_window_mode: u8,
+    /// Win95 City Industry captured row `[this+0x60]` while `[this+0x44]` holds
+    /// the mouse capture (`0x4715e0` sets, `0x4717d0` clears).
+    industry_window_drag_row: Option<usize>,
     query_line: String,
     query_is_inspect: bool,
     /// Win95 Alt (`GetKeyState(VK_MENU)`, `0x42b480`) / Mac Command (export 76

@@ -1937,24 +1937,48 @@ impl ViewerState {
         if matches!(
             self.city_info_dialog,
             Some(CityInfoDialog::TunnelQuote { .. })
-        ) {
+        ) || self.pending_win95_tunnel_quote.is_some()
+        {
             return 0;
         }
         let Some(plan) = self.tunnel_plan_at(x, y) else {
             return 0;
         };
-        if !self.engine_fidelity.uses_win95() {
-            let exit = *plan.tiles.last().expect("tunnel has an exit");
-            let cost = Self::tool_build_total_cost(EditTool::Tunnel, plan.tiles.len() as u32)
-                .expect("tunnel unit price");
+        let exit = *plan.tiles.last().expect("tunnel has an exit");
+        let cost = Self::tool_build_total_cost(EditTool::Tunnel, plan.tiles.len() as u32)
+            .expect("tunnel unit price");
+        if self.engine_fidelity.uses_win95() {
+            // PE 0x44c0fe..0x44c259 quotes string 0x15a in a Yes/No
+            // MessageBox before it looks at the funds.
+            self.pending_win95_tunnel_quote = Some(Win95TunnelQuote {
+                entrance: (x, y),
+                cost,
+            });
+        } else {
             self.open_city_info_dialog(CityInfoDialog::TunnelQuote {
                 entrance: (x, y),
                 exit,
                 cost,
             });
+        }
+        0
+    }
+
+    /// The Win95 quote's answer; Yes (IDYES 6) reaches the signed funds test
+    /// at 0x44c272, which refuses with string 0x102.
+    pub(in crate::app) fn resolve_win95_tunnel_quote(&mut self, accepted: bool) -> usize {
+        let Some(quote) = self.pending_win95_tunnel_quote.take() else {
+            return 0;
+        };
+        let (x, y) = quote.entrance;
+        if !accepted {
             return 0;
         }
-        if !self.can_afford_tool_build_cost(EditTool::Tunnel, plan.tiles.len() as u32) {
+        let Some(plan) = self.tunnel_plan_at(x, y) else {
+            return 0;
+        };
+        if i64::from(self.city.city_funds()) < i64::from(quote.cost) {
+            self.report_bridge_refusal("Costs Exceed Operating Funds");
             return 0;
         }
         let base_altitude = self.city.altitude_at(x, y);
@@ -1974,7 +1998,7 @@ impl ViewerState {
         self.refresh_live_misc_current_values();
         self.refresh_budget_service_rows_from_live_counts();
         self.refresh_reward_availability();
-        self.debit_tool_build_cost(EditTool::Tunnel, plan.tiles.len() as u32);
+        self.debit_build_cost(quote.cost);
         self.query_is_inspect = false;
         self.refresh_status_line();
         plan.tiles.len()
@@ -2213,5 +2237,22 @@ impl ViewerState {
             pe_reshape_underground_tile(&mut self.city, nx, ny, kind);
         }
         true
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct Win95TunnelQuote {
+    pub(in crate::app) entrance: (usize, usize),
+    pub(in crate::app) cost: u32,
+}
+
+impl Win95TunnelQuote {
+    /// String `0x15a` with the cost in the `$#,###,###,###.##` picture
+    /// (whole dollars drop the cents).
+    pub(in crate::app) fn text(self) -> String {
+        format!(
+            "Engineer's Report:\nConstruction Costs Will Be ${}\nShould We Build the Tunnel?",
+            super::ui_format::format_number(self.cost)
+        )
     }
 }

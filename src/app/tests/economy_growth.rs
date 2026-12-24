@@ -3009,12 +3009,27 @@ fn paid_special_tools_require_available_funds() {
     let mut state = test_state(city);
     state.tool = EditTool::Tunnel;
 
+    // PE 0x44c0fe quotes string 0x15a first; only Yes reaches the funds test.
     assert_eq!(state.place_tunnel_at(20, 20), 0);
+    let quote = state.pending_win95_tunnel_quote.expect("tunnel quote");
+    assert_eq!(
+        quote.text(),
+        "Engineer's Report:\nConstruction Costs Will Be $600\nShould We Build the Tunnel?"
+    );
+    assert_eq!(state.place_tunnel_at(20, 20), 0);
+    assert_eq!(state.resolve_win95_tunnel_quote(false), 0);
+    assert_eq!(state.pending_win95_message, None);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 0);
     assert_eq!(state.city.city_funds(), 599);
     assert_eq!(state.city.building_at(20, 20), 0);
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Engineers Report:\nCosts Exceed Operating Funds")
+    );
+    assert_eq!(state.pending_win95_tunnel_quote, None);
 
     state.city.set_city_funds(600);
-    assert_eq!(state.place_tunnel_at(20, 20), 4);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 4);
     assert_eq!(state.city.city_funds(), 0);
     assert_eq!(state.city.building_at(20, 20), 63);
 
@@ -9159,7 +9174,7 @@ fn infrastructure_placement_refreshes_all_persisted_budget_rows_and_preserves_fu
     let mut tunnel_state = test_state(tunnel_city);
     tunnel_state.tool = EditTool::Tunnel;
     set_budget_funding_for_test(&mut tunnel_state.city, 10, 73);
-    assert_eq!(tunnel_state.place_tunnel_at(20, 20), 4);
+    assert_eq!(tunnel_state.place_tunnel_and_accept(20, 20), 4);
     assert_budget_service_row_for_test(&tunnel_state.city, 10, 2, 73, 0);
 }
 

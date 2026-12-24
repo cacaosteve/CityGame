@@ -14251,7 +14251,7 @@ fn tunnel_tool_preserves_watered_without_invent_refresh() {
     city.set_tile_bits(17, 20, TileBits::new(0).with_piped(true).with_watered(true));
     let mut state = test_state(city);
     state.tool = EditTool::Tunnel;
-    assert_eq!(state.place_tunnel_at(20, 20), 4);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 4);
     assert!(state.city.tile_bits_at(20, 20).unwrap().piped());
     assert!(state.city.tile_bits_at(20, 20).unwrap().watered());
     assert!(state.city.tile_bits_at(17, 20).unwrap().piped());
@@ -15552,6 +15552,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         picker_help: Default::default(),
         bridge_info: None,
         pending_win95_message: None,
+        pending_win95_tunnel_quote: None,
         mac_status_title_cursor: None,
         mac_status_title_keys: Default::default(),
         map_shortcut_menu: None,

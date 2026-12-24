@@ -111,6 +111,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         picker_help: Default::default(),
         bridge_info: None,
         pending_win95_message: None,
+        pending_win95_tunnel_quote: None,
         mac_status_title_cursor: None,
         mac_status_title_keys: Default::default(),
         map_shortcut_menu: None,
@@ -2129,3 +2130,15 @@ mod scenario_disaster;
 mod terrain_rendering;
 mod traffic_transit;
 mod ui_commands;
+
+impl ViewerState {
+    /// Clicks the tunnel tool and answers Yes to the Win95 quote.
+    pub(super) fn place_tunnel_and_accept(&mut self, x: usize, y: usize) -> usize {
+        let placed = self.place_tunnel_at(x, y);
+        if self.pending_win95_tunnel_quote.is_some() {
+            self.resolve_win95_tunnel_quote(true)
+        } else {
+            placed
+        }
+    }
+}

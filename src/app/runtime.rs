@@ -607,6 +607,10 @@ pub fn run() -> Result<()> {
                 state.advance_frame_simulation(elapsed)
             };
             state.expire_mac_engineers_notice();
+            if let Some(quote) = state.pending_win95_tunnel_quote {
+                let accepted = super::map_interaction::ask_win95_yes_no(&window, &quote.text());
+                state.resolve_win95_tunnel_quote(accepted);
+            }
             if let Some(message) = state.pending_win95_message.take() {
                 super::map_interaction::show_win95_message(&window, &message);
             }

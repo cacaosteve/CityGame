@@ -3849,7 +3849,8 @@ fn visible_city_palette_tools_execute_expected_first_action() {
                 let entrance_building = plan.entrance_building;
                 let exit_building = plan.exit_building;
 
-                assert!(state.apply_tool_at_tile(tile.0, tile.1), "{tool:?}");
+                assert!(!state.apply_tool_at_tile(tile.0, tile.1), "{tool:?}");
+                assert_eq!(state.resolve_win95_tunnel_quote(true), tiles.len());
                 assert_eq!(
                     state.city.building_at(tile.0, tile.1),
                     entrance_building,

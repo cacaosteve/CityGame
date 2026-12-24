@@ -41,6 +41,40 @@ pub(super) fn show_win95_message(window: &sdl3::video::Window, text: &str) {
     let _ = (window, text);
 }
 
+/// Win95 `MessageBox(MB_YESNO)`; true for IDYES.
+pub(super) fn ask_win95_yes_no(window: &sdl3::video::Window, text: &str) -> bool {
+    use sdl3::messagebox::{
+        ButtonData, ClickedButton, MessageBoxButtonFlag, MessageBoxFlag, show_message_box,
+    };
+    let buttons = [
+        ButtonData {
+            flags: MessageBoxButtonFlag::RETURNKEY_DEFAULT,
+            button_id: 6,
+            text: "Yes",
+        },
+        ButtonData {
+            flags: MessageBoxButtonFlag::ESCAPEKEY_DEFAULT,
+            button_id: 7,
+            text: "No",
+        },
+    ];
+    match show_message_box(
+        MessageBoxFlag::empty(),
+        &buttons,
+        "SimCity 2000",
+        text,
+        window,
+        None,
+    ) {
+        Ok(ClickedButton::CustomButton(button)) => button.button_id == 6,
+        Ok(ClickedButton::CloseButton) => false,
+        Err(error) => {
+            log::warn!("could not show Win95 Yes/No prompt: {error}");
+            false
+        }
+    }
+}
+
 fn apply_map_feedback(
     state: &ViewerState,
     effect: MapInteractionFeedback,

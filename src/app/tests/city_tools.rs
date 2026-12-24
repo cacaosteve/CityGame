@@ -13844,7 +13844,8 @@ fn tunnel_tool_scans_hillside_and_stamps_depths_and_opposite_entrances() {
     );
     assert!(placement.invalid_tiles.is_empty());
 
-    assert!(state.apply_tool_at_tile(20, 20));
+    assert!(!state.apply_tool_at_tile(20, 20));
+    assert_eq!(state.resolve_win95_tunnel_quote(true), 4);
     assert_eq!(state.city.building_at(20, 20), 63);
     assert_eq!(state.city.building_at(17, 20), 65);
     assert_eq!(state.city.building_at(19, 20), 112);
@@ -13883,7 +13884,7 @@ fn place_tunnel_leaves_xzon_like_pe_maptool_tunnel() {
     city.set_zone(17, 20, ZONE_RESIDENTIAL_LIGHT | 0x40);
     let mut state = test_state(city);
     state.tool = EditTool::Tunnel;
-    assert_eq!(state.place_tunnel_at(20, 20), 4);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 4);
     assert_eq!(
         state.city.zone_at(20, 20).map(|z| z.raw_bits()),
         Some(ZONE_RESIDENTIAL_LIGHT | 0x80)
@@ -13902,7 +13903,7 @@ fn tunnel_tool_preserves_xtrf_like_pe_place_tile() {
     city.set_traffic_density(17, 20, 62);
     let mut state = test_state(city);
     state.tool = EditTool::Tunnel;
-    assert_eq!(state.place_tunnel_at(20, 20), 4);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 4);
     assert_eq!(state.city.traffic_density_at(20, 20), Some(61));
     assert_eq!(state.city.traffic_density_at(17, 20), Some(62));
 }
@@ -13915,7 +13916,7 @@ fn tunnel_tool_preserves_xtxt_like_pe_place_tile() {
     city.set_text_overlay(17, 20, 0x37);
     let mut state = test_state(city);
     state.tool = EditTool::Tunnel;
-    assert_eq!(state.place_tunnel_at(20, 20), 4);
+    assert_eq!(state.place_tunnel_and_accept(20, 20), 4);
     assert_eq!(state.city.text_overlay_at(20, 20), Some(0x36));
     assert_eq!(state.city.text_overlay_at(17, 20), Some(0x37));
 }

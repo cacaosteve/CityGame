@@ -163,10 +163,9 @@ pub(super) fn city_info_dialog_rect_for_engine(
             w,
             h,
         }
-    } else if matches!(
-        dialog,
-        CityInfoDialog::FiscalCrisis | CityInfoDialog::TunnelQuote { .. }
-    ) {
+    } else if let CityInfoDialog::TunnelQuote { cost, .. } = dialog {
+        mac_yes_no_dialog_rect(window_size, &underground::mac_tunnel_quote_lines(cost))
+    } else if dialog == CityInfoDialog::FiscalCrisis {
         let w = 600.0_f32.min(window_size.0 as f32 - 24.0).max(200.0);
         let h = 260.0_f32.min(window_size.1 as f32 - 24.0).max(160.0);
         FloatRect {
@@ -966,6 +965,58 @@ pub(super) fn mac_bridge_cell_point(
     let cell = mac_bridge_cell_rect(dialog, count, slot);
     let u = mac_bridge_unit(dialog, count);
     Vec2::new(cell.x + x * u, cell.y + y * u)
+}
+
+/// Mac CODE 2 `0xf10` ("YesNoDialog"): Chicago 12 lines in a plainDBox
+/// `max(132, widest) + 20` wide and `15n + 43` tall. Line `i` is centred on
+/// baseline `15(i + 1) + 7`; Yes (default) and No are 50 x 20 buttons centred
+/// on the quarter points, 10 px above the bottom.
+pub(super) fn mac_yes_no_text_width(line: &str) -> f32 {
+    ui::pixel_text_width(line, 1.75).ceil()
+}
+
+fn mac_yes_no_base_size(lines: &[String]) -> (f32, f32) {
+    let widest = lines
+        .iter()
+        .map(|line| mac_yes_no_text_width(line))
+        .fold(132.0, f32::max);
+    (widest + 20.0, 15.0 * lines.len() as f32 + 43.0)
+}
+
+pub(super) fn mac_yes_no_dialog_rect(window_size: (u32, u32), lines: &[String]) -> FloatRect {
+    let (w, h) = mac_yes_no_base_size(lines);
+    responsive_picker_rect(window_size, w * MAC_PICKER_PX, h * MAC_PICKER_PX)
+}
+
+/// Base pixels per Mac pixel.
+pub(super) fn mac_yes_no_unit(dialog: FloatRect, lines: &[String]) -> f32 {
+    dialog.w / mac_yes_no_base_size(lines).0
+}
+
+/// `SetRect(w * k / 4 - 25, h - 30, w * k / 4 + 25, h - 10)`, k = 1 for Yes
+/// and 3 for No.
+pub(super) fn mac_yes_no_button_rect(dialog: FloatRect, lines: &[String], yes: bool) -> FloatRect {
+    let (w, h) = mac_yes_no_base_size(lines);
+    let centre = ((if yes { 1.0 } else { 3.0 }) * w / 4.0).trunc();
+    mac_picker_rect(
+        mac_yes_no_unit(dialog, lines),
+        dialog,
+        centre - 25.0,
+        h - 30.0,
+        centre + 25.0,
+        h - 10.0,
+    )
+}
+
+/// The left end of line `index` on its baseline, in screen pixels.
+pub(super) fn mac_yes_no_line_origin(dialog: FloatRect, lines: &[String], index: usize) -> Vec2 {
+    let (w, _) = mac_yes_no_base_size(lines);
+    let u = mac_yes_no_unit(dialog, lines);
+    let x = ((w - mac_yes_no_text_width(&lines[index])) / 2.0).trunc();
+    Vec2::new(
+        dialog.x + x * u,
+        dialog.y + (15.0 * (index + 1) as f32 + 7.0) * u,
+    )
 }
 
 pub(super) fn sign_dialog_rect(window_size: (u32, u32)) -> FloatRect {

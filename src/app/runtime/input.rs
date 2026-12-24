@@ -591,6 +591,19 @@ pub(super) fn handle_event(
         | Event::Window { .. }) => {
             handle_window_event(event, &mut windows, state, input, sound, city_music);
         }
+        Event::KeyDown { keycode, .. } if state.mac_yes_no_dialog_open() => {
+            if matches!(keycode, Some(Keycode::Return | Keycode::KpEnter)) {
+                apply_city_info_dialog_action(
+                    state,
+                    CityInfoDialogAction::ConfirmTunnel,
+                    windows.renderer.size(),
+                    pixel_scale(windows.window, windows.renderer.size()),
+                    windows.video,
+                    windows.window,
+                    sound.as_ref(),
+                );
+            }
+        }
         event @ (Event::KeyDown { .. } | Event::KeyUp { .. } | Event::TextInput { .. }) => {
             handle_keyboard_event(event, &windows, state, input);
         }

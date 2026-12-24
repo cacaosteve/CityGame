@@ -250,6 +250,11 @@ impl ViewerState {
             self.push_win95_ordinances_panel(rect, solids, depth);
             return;
         }
+        if let CityInfoDialog::TunnelQuote { cost, .. } = dialog {
+            let lines = super::underground::mac_tunnel_quote_lines(cost);
+            self.push_mac_yes_no_dialog(rect, solids, depth, &lines);
+            return;
+        }
         push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
         push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
         ui::push_pixel_text(
@@ -265,11 +270,7 @@ impl ViewerState {
             push_dialog_button(
                 solids,
                 city_info_close_rect(rect),
-                if matches!(dialog, CityInfoDialog::TunnelQuote { .. }) {
-                    "Cancel"
-                } else {
-                    "Close"
-                },
+                "Close",
                 false,
                 depth + 0.2,
             );
@@ -333,15 +334,7 @@ impl ViewerState {
             CityInfoDialog::Query { x, y } => {
                 self.push_query_panel(rect, solids, depth + 1.0, x, y)
             }
-            CityInfoDialog::TunnelQuote { cost, .. } => {
-                push_dialog_button(
-                    solids,
-                    road_bridge_choice_rect(rect, 0),
-                    &format!("Build tunnel for ${cost}"),
-                    false,
-                    depth + 0.2,
-                );
-            }
+            CityInfoDialog::TunnelQuote { .. } => unreachable!("tunnel quote drawn above"),
             CityInfoDialog::StadiumTeam { available, .. } => {
                 for team in 0..5 {
                     if available & (1 << team) != 0 {

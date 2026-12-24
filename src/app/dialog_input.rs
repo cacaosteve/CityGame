@@ -658,6 +658,16 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             }),
         };
     }
+    if let CityInfoDialog::TunnelQuote { cost, .. } = active_dialog {
+        let lines = underground::mac_tunnel_quote_lines(cost);
+        return if point_in_float_rect(screen, mac_yes_no_button_rect(dialog, &lines, true)) {
+            Some(CityInfoDialogAction::ConfirmTunnel)
+        } else if point_in_float_rect(screen, mac_yes_no_button_rect(dialog, &lines, false)) {
+            Some(CityInfoDialogAction::Close)
+        } else {
+            None
+        };
+    }
     let close = if active_dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
         win95_ordinance_ok_rect(dialog)
     } else if matches!(active_dialog, CityInfoDialog::Newspaper(_)) {
@@ -673,10 +683,6 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     };
     if point_in_float_rect(screen, close) {
         return Some(CityInfoDialogAction::Close);
-    }
-    if matches!(active_dialog, CityInfoDialog::TunnelQuote { .. }) {
-        return point_in_float_rect(screen, road_bridge_choice_rect(dialog, 0))
-            .then_some(CityInfoDialogAction::ConfirmTunnel);
     }
     if active_dialog == CityInfoDialog::Map
         && let Some((x, y)) = city_map_tile_for_point(screen, dialog)

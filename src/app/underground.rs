@@ -2284,6 +2284,17 @@ impl Win95TunnelQuote {
     }
 }
 
+/// CODE 13 `0x62d8` copies template `ffffb910` ("Engineer's Report:",
+/// "Construction Costs Will Be", 0, "Should We Build the Tunnel?", 0) and
+/// `0x6504` stores the CODE 3 `0x5d86` " $n" cost in slot 1, so the Mac
+/// `YesNoDialog` shows two lines.
+pub(in crate::app) fn mac_tunnel_quote_lines(cost: u32) -> [String; 2] {
+    [
+        "Engineer's Report:".to_owned(),
+        format!(" ${}", super::ui_format::format_number(cost)),
+    ]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TunnelRefusal {
     CrossesTunnel,

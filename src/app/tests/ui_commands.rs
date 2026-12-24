@@ -6567,6 +6567,62 @@ fn neighbor_link_prompts_keep_the_original_line_break() {
 }
 
 #[test]
+fn mac_tunnel_quote_uses_the_code2_yes_no_dialog() {
+    use crate::app::dialog_layout::*;
+    let window = (1000, 700);
+    let centre = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    let lines = crate::app::underground::mac_tunnel_quote_lines(1_250);
+    assert_eq!(
+        lines,
+        ["Engineer's Report:".to_owned(), " $1,250".to_owned()]
+    );
+    let quote = CityInfoDialog::TunnelQuote {
+        entrance: (10, 10),
+        exit: (12, 10),
+        cost: 1_250,
+    };
+    let mac = EngineFidelity::Mac68k;
+    let rect = city_info_dialog_rect_for_engine(quote, window, mac);
+    // Both lines are narrower than the 132 px floor: 152 x (15 * 2 + 43).
+    assert!(lines.iter().all(|line| mac_yes_no_text_width(line) < 132.0));
+    assert!((rect.w / rect.h - 152.0 / 73.0).abs() < 1e-4);
+    let u = mac_yes_no_unit(rect, &lines);
+    let local = |r: FloatRect| {
+        (
+            ((r.x - rect.x) / u).round(),
+            ((r.y - rect.y) / u).round(),
+            ((r.x + r.w - rect.x) / u).round(),
+            ((r.y + r.h - rect.y) / u).round(),
+        )
+    };
+    assert_eq!(
+        local(mac_yes_no_button_rect(rect, &lines, true)),
+        (13.0, 43.0, 63.0, 63.0)
+    );
+    assert_eq!(
+        local(mac_yes_no_button_rect(rect, &lines, false)),
+        (89.0, 43.0, 139.0, 63.0)
+    );
+    let second = mac_yes_no_line_origin(rect, &lines, 1);
+    assert!(((second.y - rect.y) / u - 37.0).abs() < 1e-3);
+    let hit = |point| city_info_dialog_hit_test_for_engine(point, window, quote, mac);
+    assert_eq!(
+        hit(centre(mac_yes_no_button_rect(rect, &lines, true))),
+        Some(CityInfoDialogAction::ConfirmTunnel)
+    );
+    assert_eq!(
+        hit(centre(mac_yes_no_button_rect(rect, &lines, false))),
+        Some(CityInfoDialogAction::Close)
+    );
+    assert_eq!(hit(Vec2::new(rect.x + 4.0 * u, rect.y + 4.0 * u)), None);
+
+    let mut state = test_state(blank_city_layout_fixture("yes-no.sc2", "YesNo"));
+    state.engine_fidelity = mac;
+    state.open_city_info_dialog(quote);
+    assert!(state.mac_yes_no_dialog_open());
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

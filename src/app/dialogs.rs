@@ -854,6 +854,15 @@ impl ViewerState {
                 .is_some()
     }
 
+    /// The Mac `YesNoDialog` tracker (CODE 2 `0x1a4a`) answers Yes on Return
+    /// or Enter and ignores every other key.
+    pub(super) fn mac_yes_no_dialog_open(&self) -> bool {
+        matches!(
+            self.city_info_dialog,
+            Some(CityInfoDialog::TunnelQuote { .. })
+        )
+    }
+
     pub(super) fn cancel_picker_from_key(&mut self, escape: bool) -> bool {
         if self.power_plant_dialog.is_none() && self.arcology_dialog.is_none() {
             return false;

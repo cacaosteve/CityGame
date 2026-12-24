@@ -12329,7 +12329,8 @@ fn mac_tunnel_quote_holds_the_map_and_charges_only_after_confirmation() {
     assert_eq!(state.city.building_at(10, 10), 0);
     let window_size = (800, 600);
     let rect = super::super::dialog_layout::city_info_dialog_rect_for(quote, window_size);
-    let button = super::super::dialog_layout::road_bridge_choice_rect(rect, 0);
+    let lines = super::super::underground::mac_tunnel_quote_lines(450);
+    let button = super::super::dialog_layout::mac_yes_no_button_rect(rect, &lines, true);
     assert_eq!(
         super::super::dialog_input::city_info_dialog_hit_test(
             glam::Vec2::new(button.x + button.w * 0.5, button.y + button.h * 0.5),

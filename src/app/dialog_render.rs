@@ -925,6 +925,44 @@ impl ViewerState {
         }
     }
 
+    /// Mac CODE 2 `0xf10`: the `0x40a` frame, Yes (default, `0x422` flag
+    /// `0xff`) and No buttons, then each line centred in Chicago 12.
+    pub(super) fn push_mac_yes_no_dialog(
+        &self,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        depth: f32,
+        lines: &[String],
+    ) {
+        let u = mac_yes_no_unit(rect, lines);
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.80, 0.80, 0.80, 1.0], depth);
+        push_ui_bevel(solids, rect, 2.0 * u, false, depth + 0.1);
+        for (yes, label) in [(true, "Yes"), (false, "No")] {
+            push_mac_bridge_button(
+                solids,
+                mac_yes_no_button_rect(rect, lines, yes),
+                label,
+                yes,
+                u,
+                depth + 0.2,
+            );
+        }
+        let scale = 1.75 * u;
+        for (index, line) in lines.iter().enumerate() {
+            let origin = mac_yes_no_line_origin(rect, lines, index);
+            ui::push_pixel_text_preserving_case(
+                solids,
+                line,
+                origin.x,
+                origin.y - 5.0 * scale,
+                scale,
+                black,
+                depth + 0.3,
+            );
+        }
+    }
+
     /// Win95 `0x426f00(x, y, sprite)` and Mac CODE 13 `0x8b2` draw water
     /// sprite `0x302` and then `sprite`, both bottom-aligned on `y`; native
     /// sprite `n` is atlas id `n + 500`. The previews use the half-size

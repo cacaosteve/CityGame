@@ -857,16 +857,14 @@ impl ViewerState {
         // Win95 `QuerySpecificItem` (`0x44d1fe`): overlay 0x6f re-runs the mayor
         // poll/countdown walker before the dialog is filled. First mayor is
         // typically overlay 61; 111 is XMIC index 60.
+        let mut parade = false;
         if self.engine_fidelity.uses_win95()
             && self.city.text_overlay_at(x, y) == Some(QUERY_SPECIFIC_MAYOR_STATS_OVERLAY)
         {
             let tax_rate = raw_tax_rate_for_city(&self.city, 0);
-            if self
+            parade = self
                 .city
-                .recalculate_mayors_house_stats(tax_rate, &mut self.pe_process_crt)
-            {
-                self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
-            }
+                .recalculate_mayors_house_stats(tax_rate, &mut self.pe_process_crt);
         }
         // Mac CODE 3 export 158 (slot 16 for overlay 0x33..0xc8) plays the
         // same sound switch before its rename window.
@@ -899,6 +897,9 @@ impl ViewerState {
             && let Some(text_id) = self.city.text_overlay_at(x, y)
         {
             self.open_building_name_dialog(text_id);
+        }
+        if parade {
+            self.open_parade_picture();
         }
         log::info!(
             "inspect tile ({x}, {y}) xter=0x{:02x} xbld=0x{:02x} xund=0x{:02x} altm land={} water={} struct={} xzon=0x{:02x} xbit=0x{:02x}{water_status}{power_status} building_pipe_present={} structural_pipe_eligible={} base_pipe_present={} water_network={} render={:?} overlay={:?} compass={} camera_rotation={}",

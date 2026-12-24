@@ -1105,6 +1105,7 @@ impl ViewerState {
             military_base_dialog: None,
             city_info_dialog: None,
             help_return_dialog: None,
+            picture_return_dialog: None,
             mac_budget_help_selector: None,
             pending_newspaper_music: None,
             status_panel_origin: None,

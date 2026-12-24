@@ -224,6 +224,9 @@ pub(super) enum CityInfoDialog {
     /// Bulldozing trees, 1 in 20: PE `0x4434b4` and Mac CODE 5 `0x5d8e`
     /// (picture 403).
     ForestProtest,
+    /// Opinion poll crossing 80% approval: PE `0x4726f1` and Mac CODE 7
+    /// `0x2efa` (picture 407).
+    Parade,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -308,6 +311,7 @@ impl CityInfoDialog {
                 | Self::NimbyProtest
                 | Self::NationalGuard
                 | Self::ForestProtest
+                | Self::Parade
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -333,7 +337,9 @@ impl CityInfoDialog {
             Self::ScenarioFailed => "Scenario Failed",
             Self::ScenarioWon => "Scenario Won",
             Self::Bankruptcy => "Bankrupt",
-            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest => "SimCity 2000",
+            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest | Self::Parade => {
+                "SimCity 2000"
+            }
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -359,7 +365,7 @@ impl CityInfoDialog {
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
             Self::ScenarioFailed | Self::ScenarioWon | Self::Bankruptcy => None,
-            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest => None,
+            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest | Self::Parade => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -438,6 +444,15 @@ pub(super) fn mac_picture_dialog(
             (155.0, 100.0),
             &["Citizens are protesting your", "destruction of the forest."],
         )),
+        // CODE 7 `0x2eee`: template `ffffca8c`.
+        CityInfoDialog::Parade => Some((
+            407,
+            (155.0, 100.0),
+            &[
+                "The people of your city love you so dearly that they",
+                "have thrown a spontaneous parade in your honor.",
+            ],
+        )),
         _ => None,
     }
 }
@@ -486,6 +501,12 @@ pub(super) fn win95_game_over_dialog(
             403,
             (155.0, 100.0),
             "Citizens are protesting your\r\ndestruction of the forest.\n",
+        )),
+        // `0x4726f1`: `0x42b7d0(0x197, 0x11c)`.
+        CityInfoDialog::Parade => Some((
+            407,
+            (155.0, 100.0),
+            "The people of your city love you so dearly that they\r\nhave thrown  a spontaneous parade in your honor.\n",
         )),
         _ => None,
     }

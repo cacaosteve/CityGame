@@ -434,6 +434,7 @@ impl ViewerState {
             set_city_newspaper_choice(&mut self.city, choice);
         }
         let next_dialog = (self.city_info_dialog != Some(dialog)).then_some(dialog);
+        let mut parade = false;
         if matches!(self.city_info_dialog, Some(CityInfoDialog::Newspaper(_)))
             || matches!(next_dialog, Some(CityInfoDialog::Newspaper(_)))
         {
@@ -445,12 +446,9 @@ impl ViewerState {
             && let Some(CityInfoDialog::Newspaper(edition)) = next_dialog
         {
             let tax_rate = raw_tax_rate_for_city(&self.city, 0);
-            if self
+            parade = self
                 .city
-                .run_pe_opinion_poll_with_rng(tax_rate, &mut self.pe_process_crt)
-            {
-                self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
-            }
+                .run_pe_opinion_poll_with_rng(tax_rate, &mut self.pe_process_crt);
             let paper = if edition == NewspaperEdition::Founding {
                 0
             } else {
@@ -521,6 +519,18 @@ impl ViewerState {
             self.mac_loop_scheduler.mac_disaster_paper_started_at =
                 Some(self.mac_loop_scheduler.current_tick());
         }
+        self.sync_pe_city_info_modal_state();
+        if parade {
+            self.open_parade_picture();
+        }
+    }
+
+    /// PE `0x4726d6` / Mac CODE 7 `0x2ee2`: the poll plays `0x201` and runs
+    /// the modal picture before its caller's own dialog appears.
+    pub(super) fn open_parade_picture(&mut self) {
+        self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
+        self.picture_return_dialog = self.city_info_dialog.take();
+        self.city_info_dialog = Some(CityInfoDialog::Parade);
         self.sync_pe_city_info_modal_state();
     }
 
@@ -903,6 +913,13 @@ impl ViewerState {
     /// `0x4149b0` cases 0 and 2 set controller state 7 (`0x4c7334`), the
     /// `FUN_0040AD90` menu-selection route. Case 1 resumes the city.
     pub(super) fn close_game_over_dialog(&mut self) {
+        if self.city_info_dialog == Some(CityInfoDialog::Parade)
+            && let Some(dialog) = self.picture_return_dialog.take()
+        {
+            self.city_info_dialog = Some(dialog);
+            self.sync_pe_city_info_modal_state();
+            return;
+        }
         let ends_city = self
             .city_info_dialog
             .is_some_and(CityInfoDialog::game_over_ends_city);

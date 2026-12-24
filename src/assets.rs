@@ -366,7 +366,7 @@ pub fn load_mac_power_menu_picture(asset_root: impl AsRef<Path>) -> Result<Optio
     )))
 }
 
-/// Mac PICTs 128 (key), 403 (failure) and 406 (bankruptcy), drawn by CODE 2
+/// Mac PICTs 128 (key), 403 (failure), 406 (bankruptcy) and 407 (parade), drawn by CODE 2
 /// `0x1412` ("PictureDialog") for the CODE 14 `0x2050` outcomes, or the
 /// Win95 `Bitmaps\<id>.bmp` files that PE DIALOG 163 loads for the same
 /// outcomes. Frame ids are the picture ids; pixels stay at native size.
@@ -423,7 +423,7 @@ pub fn load_outcome_pictures(
     )))
 }
 
-pub const MAC_OUTCOME_PICTS: [u16; 3] = [128, 403, 406];
+pub const MAC_OUTCOME_PICTS: [u16; 4] = [128, 403, 406, 407];
 
 /// `pltt 0` entries `0x8a..=0x9a`, the grey ramp.
 const MAC_GREY_RAMP: [u8; 17] = [

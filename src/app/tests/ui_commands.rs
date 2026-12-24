@@ -7891,7 +7891,32 @@ fn pe_opinion_poll_high_approval_requests_cheers_without_a_story() {
         let sounds = state.take_pending_disaster_extra_sounds();
         assert_eq!(sounds.len(), usize::from(prior < 80));
         assert!(sounds.iter().all(|sound| *sound == PlacementSound::Cheers));
+        // `0x4726f1`: picture 407 / `0x11c` runs before the query dialog.
+        let query = CityInfoDialog::Query { x: 10, y: 20 };
+        if prior < 80 {
+            assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Parade));
+            assert!(state.win95_game_over_dialog_open());
+            state.close_game_over_dialog();
+        }
+        assert_eq!(state.city_info_dialog, Some(query));
     }
+
+    // Newspaper init `0x47799d` reaches the same poll.
+    state.close_city_info_dialog();
+    state.menu_checks.citygame_newspaper = true;
+    state.city.set_pe_mayor_approval(63);
+    state.pe_process_crt = Win95CrtRand::new(123);
+    let paper = CityInfoDialog::Newspaper(NewspaperEdition::Subscription);
+    state.open_city_info_dialog(paper);
+    assert_eq!(state.city.pe_mayor_approval(), 86);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Parade));
+    assert!(state.pending_newspaper_music.is_some());
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, Some(paper));
+    let (bitmap, size, text) =
+        crate::app::dialog_content::win95_game_over_dialog(CityInfoDialog::Parade).unwrap();
+    assert_eq!((bitmap, size), (407, (155.0, 100.0)));
+    assert!(text.contains("spontaneous parade"));
 }
 
 #[test]

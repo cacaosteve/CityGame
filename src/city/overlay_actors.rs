@@ -240,6 +240,26 @@ impl City {
         }
     }
 
+    /// PE `0x44f97e` and Mac CODE 3 `0x2416`: no police, fire or base
+    /// military units before the National Guard fallback.
+    pub(crate) fn dispatch_units_missing_for_engine(&self, fidelity: EngineFidelity) -> bool {
+        if fidelity == EngineFidelity::Mac68k {
+            let selector = self
+                .mac_state_misc_u32_at(MAC_DISPATCH_SELECTOR_MISC_OFFSET)
+                .unwrap_or(0) as u8;
+            return self.mac_xbld_tile_count(210) >> 3 == 0
+                && self.mac_xbld_tile_count(211) >> 3 == 0
+                && MAC_DISPATCH_MILITARY_CAPACITY_BY_SELECTOR
+                    .get(usize::from(selector))
+                    .copied()
+                    .unwrap_or(0)
+                    == 0;
+        }
+        dispatch_capacity_from_station_tile_count(self.pe_dw_tile_count[210]) == 0
+            && dispatch_capacity_from_station_tile_count(self.pe_dw_tile_count[211]) == 0
+            && !matches!(self.pe_w_military_base_type, 2..=4)
+    }
+
     fn mac_dispatch_capacities(&self) -> [usize; 3] {
         // CODE 3 export 163 uses LSR.W and one-based coordinates.
         // Limit station counts to the 29 usable entries before the next lane.

@@ -218,6 +218,9 @@ pub(super) enum CityInfoDialog {
     /// NIMBY refusal of a placed facility: Mac CODE 5 `0xf22` and PE
     /// `0x440710` both open the picture dialog with picture 403.
     NimbyProtest,
+    /// Disaster entry with no police, fire or military units: PE
+    /// `0x44f9d5` and Mac CODE 3 `0x245a` (picture 406).
+    NationalGuard,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -300,6 +303,7 @@ impl CityInfoDialog {
                 | Self::ScenarioWon
                 | Self::Bankruptcy
                 | Self::NimbyProtest
+                | Self::NationalGuard
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -325,7 +329,7 @@ impl CityInfoDialog {
             Self::ScenarioFailed => "Scenario Failed",
             Self::ScenarioWon => "Scenario Won",
             Self::Bankruptcy => "Bankrupt",
-            Self::NimbyProtest => "SimCity 2000",
+            Self::NimbyProtest | Self::NationalGuard => "SimCity 2000",
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -351,7 +355,7 @@ impl CityInfoDialog {
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
             Self::ScenarioFailed | Self::ScenarioWon | Self::Bankruptcy => None,
-            Self::NimbyProtest => None,
+            Self::NimbyProtest | Self::NationalGuard => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -413,6 +417,17 @@ pub(super) fn mac_picture_dialog(
                 "of this facility.",
             ],
         )),
+        // CODE 3 `0x2452`: template `ffffaa3e`.
+        CityInfoDialog::NationalGuard => Some((
+            406,
+            (155.0, 100.0),
+            &[
+                "Because you have no",
+                "police or firefighters, the",
+                "National Guard has been",
+                "deployed to your city",
+            ],
+        )),
         _ => None,
     }
 }
@@ -449,6 +464,12 @@ pub(super) fn win95_game_over_dialog(
             403,
             (155.0, 100.0),
             "Your citizens urge you to\r\n reconsider the placement\r\nof this facility",
+        )),
+        // `0x44f9d5`: `0x42b7d0(0x196, 0x77)`.
+        CityInfoDialog::NationalGuard => Some((
+            406,
+            (155.0, 100.0),
+            "Because you have no police or firefighters, the National Guard has been deployed to your city",
         )),
         _ => None,
     }

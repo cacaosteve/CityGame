@@ -2147,3 +2147,13 @@ impl ViewerState {
         }
     }
 }
+
+/// Gives a fixture army units so disaster entry skips the National Guard
+/// picture dialog (PE `0x44f9a5`, Mac CODE 3 `0x242e`).
+pub(super) fn garrison_for_disasters(city: &mut City) {
+    city.set_pe_military_base_type(super::MILITARY_BASE_ARMY);
+    city.set_mac_state_misc_u32_at(
+        super::MISC_MILITARY_BASE_TYPE_OFFSET,
+        super::MILITARY_BASE_ARMY,
+    );
+}

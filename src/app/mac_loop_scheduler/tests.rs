@@ -7671,6 +7671,7 @@ fn mac_manual_flood_runs_fallback_action_and_reopens_in_both_layouts() {
     for path in ["manual-flood.city", "manual-flood.sc2"] {
         let city = blank_city_layout_fixture(path, "Flood fixture");
         let mut state = test_state(city);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.engine_fidelity = EngineFidelity::Mac68k;
         state
             .city
@@ -8048,6 +8049,7 @@ fn mac_earthquake_manual_menu_and_monthly_empty_scan_match_native() {
     for path in ["mac-empty-earthquake.city", "mac-empty-earthquake.sc2"] {
         let city = blank_city_layout_fixture(path, "Empty earthquake");
         let mut manual = test_state(city);
+        crate::app::tests::garrison_for_disasters(&mut manual.city);
         manual.engine_fidelity = EngineFidelity::Mac68k;
         manual
             .city
@@ -8120,6 +8122,7 @@ fn mac_earthquake_manual_menu_and_monthly_empty_scan_match_native() {
         assert_eq!(manual.pe_process_crt_seed(), crt);
 
         let mut monthly = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1864);
+        crate::app::tests::garrison_for_disasters(&mut monthly.city);
         assert_eq!(monthly.city.mac_pending_action(), 11);
         assert_eq!(
             monthly
@@ -8166,6 +8169,7 @@ fn mac_earthquake_manual_prelude_uses_live_quadra_tick_boundaries_without_extra_
 
     let city = blank_city_layout_fixture("mac-earthquake-live-ticks.city", "Earthquake ticks");
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.engine_fidelity = EngineFidelity::Mac68k;
     state
         .city
@@ -10092,6 +10096,7 @@ fn mac_earthquake_native_mixed_scan_and_reopened_first_marker_match_both_layouts
     for path in ["mac-mixed-earthquake.city", "mac-mixed-earthquake.sc2"] {
         let city = blank_city_layout_fixture(path, "Mixed earthquake");
         let mut state = test_state(city);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.engine_fidelity = EngineFidelity::Mac68k;
         state.city.prepare_mac_fidelity_from_saved_city();
         state
@@ -10152,6 +10157,7 @@ fn mac_earthquake_native_mixed_scan_and_reopened_first_marker_match_both_layouts
 fn mac_monthly_toxic_spill_releases_calendar_after_the_clearing_pass() {
     for path in ["mac-toxic-action.city", "mac-toxic-action.sc2"] {
         let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 20);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         let mut pollution = vec![0; CITY_TILES];
         pollution[density_map_index(26, 38)] = 0xb4;
         pollution[density_map_index(38, 26)] = 0xb4;
@@ -10537,6 +10543,7 @@ fn mac_air_crash_matches_native_actor_lifecycle_on_both_layouts() {
         ] {
             let mut state =
                 mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, if monthly { 258 } else { 1 });
+            crate::app::tests::garrison_for_disasters(&mut state.city);
             state.mac_loop_scheduler.disaster_point = (13, 14);
             state.sound_effects_enabled = true;
             state.no_disasters_enabled = disabled;
@@ -10932,6 +10939,7 @@ fn mac_facility_walk_matches_native_opening_and_resumes_in_both_layouts() {
     ];
     for path in ["mac-facility-walk.city", "mac-facility-walk.sc2"] {
         let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1884);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.city.prepare_mac_fidelity_from_saved_city();
         state.sound_effects_enabled = true;
         for (x, y) in [(20, 91), (22, 92), (45, 45)] {
@@ -10976,6 +10984,7 @@ fn mac_facility_walk_checks_saved_census_source_plane_and_edges() {
             (Some((127, 127)), false, 0, 1_575_126_179, 10),
         ] {
             let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1884);
+            crate::app::tests::garrison_for_disasters(&mut state.city);
             state.city.prepare_mac_fidelity_from_saved_city();
             state.sound_effects_enabled = true;
             if let Some((x, y)) = source {
@@ -11011,6 +11020,7 @@ fn mac_facility_walk_checks_saved_census_source_plane_and_edges() {
 fn mac_rioters_follow_native_three_searches_and_continue_after_reopen() {
     for path in ["mac-rioters.city", "mac-rioters.sc2"] {
         let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.traffic.set_speed(GameSpeed::Paused);
         state.sound_effects_enabled = true;
         state.city.set_mac_pending_action(3);
@@ -11071,6 +11081,7 @@ fn mac_rioters_follow_native_three_searches_and_continue_after_reopen() {
 fn mac_rioters_monthly_scatter_matches_native_edge_searches() {
     for path in ["mac-mass-rioters.city", "mac-mass-rioters.sc2"] {
         let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1310);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.sound_effects_enabled = true;
         state.city.set_mac_kind2_hotspot(5, 94);
         for (offset, value) in [
@@ -11120,6 +11131,7 @@ fn mac_rioters_monthly_scatter_matches_native_edge_searches() {
 fn mac_rioters_can_ignite_a_road_during_the_shared_marker_pass() {
     for path in ["mac-riot-ignition.city", "mac-riot-ignition.sc2"] {
         let mut state = mac_phase24_fixture(path, WEATHER_TREND_BLIZZARD, 1);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.traffic.set_speed(GameSpeed::Paused);
         state.sound_effects_enabled = true;
         state.city.set_mac_pending_action(13);
@@ -11340,6 +11352,7 @@ fn mac_cloud_scatter_matches_native_lifecycle_after_reopen_in_both_layouts() {
     };
     for path in ["mac-cloud-scatter.city", "mac-cloud-scatter.sc2"] {
         let mut state = mac_cloud_scatter_fixture(path, 5, 20_000, 10_000);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         assert_eq!(
             state
                 .advance_frame_simulation(Duration::from_millis(17))
@@ -11400,6 +11413,7 @@ fn mac_cloud_scatter_matches_native_proposal_and_attempt_boundaries() {
             (5, 2_621_400_000, 10_000, 0, 1_067_159_554, 0, true),
         ] {
             let mut state = mac_cloud_scatter_fixture(path, x, growth, funding);
+            crate::app::tests::garrison_for_disasters(&mut state.city);
             assert_eq!(
                 state
                     .advance_frame_simulation(Duration::from_millis(17))
@@ -11479,6 +11493,7 @@ fn mac_repeated_flood_monthly_shore_matches_native_through_reopen() {
     };
     for path in ["mac-repeated-flood.city", "mac-repeated-flood.sc2"] {
         let mut state = mac_repeated_flood_fixture(path, 20_000);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         for (x, y) in [(12, 87), (6, 68), (16, 98)] {
             state.city.set_terrain(x, y, 0x20);
         }

@@ -1499,6 +1499,7 @@ fn loaded_scenario_disaster_seeds_without_closing_briefing() {
     scenario.kind = CityFileKind::WinScenario;
     scenario.chunks.push(test_scen_chunk(0x07, 12, 34));
     let mut state = test_state(scenario);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.city_info_dialog = Some(CityInfoDialog::Scenario);
     let mut preview = state.pe_process_crt;
     let expected_fields = pe_tornado_xthg_fields_with_rng(&state.city, 12, 34, &mut preview);
@@ -2190,6 +2191,7 @@ fn load_city_dispatches_scen_disaster_after_first_unpaused_calendar_phase() {
     state
         .load_win_scenario(&path, (800, 600), 1.0)
         .expect("load scenario");
+    crate::app::tests::garrison_for_disasters(&mut state.city);
 
     assert_eq!(state.city.kind, CityFileKind::WinScenario);
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Scenario));
@@ -3342,6 +3344,7 @@ fn volcano_far_scatter_paints_xbit_water_toxic_cloud() {
 fn volcano_scatter_queues_explode_when_rand_and_7_nonzero() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.hover_tile = Some((12, 34));
     let mut preview = state.pe_process_crt;
     let explodes = pe_volcano_scatter_with_rng(&mut state.city.clone(), 12, 34, &mut preview).1;
@@ -6986,6 +6989,7 @@ fn earthquake_shake_queues_explode_per_0x18_iter() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     assert_eq!(PE_EARTHQUAKE_SHAKE_ITERS, 0x18);
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.hover_tile = Some((40, 40));
     if !state.sound_effects_enabled {
         state.toggle_sound_effects();
@@ -10426,6 +10430,7 @@ fn hurricane_east_destroy_queues_explode_per_hit() {
         city.set_building(x, 120, 0x70);
     }
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     if !state.sound_effects_enabled {
         state.toggle_sound_effects();
     }
@@ -10521,6 +10526,7 @@ fn hurricane_north_destroy_skips_extra_explode() {
     }
     assert_eq!(crt, expected_crt);
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     if !state.sound_effects_enabled {
         state.toggle_sound_effects();
     }
@@ -10767,6 +10773,7 @@ fn mass_riot_queues_riot_sound_per_successful_type3() {
         }
     }
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     let mut preview = state.pe_process_crt;
     let hits = pe_mass_riot_sound_count_with_rng(&state.city, 12, 34, &mut preview);
     assert!(hits > 1, "5×5 roads should land more than one type-3");
@@ -12559,6 +12566,7 @@ fn disaster_footprint_clips_to_city_bounds() {
 fn manual_disaster_start_clears_stale_modal_menu_and_drag_state() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.hover_tile = Some((12, 34));
     state.open_tool_menu = Some(ui::ToolMenu::Water);
     seed_all_modal_dialogs(&mut state);
@@ -14811,6 +14819,7 @@ fn pe_modal_calendar_return_defers_queued_disaster_and_rechecks_restored_speed()
         24,
     );
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     state.game_clock = GameClock::new_with_day(1900, 3, 24);
     state.traffic.set_speed(GameSpeed::AfricanSwallow);
     let trigger = disaster_kind_misc_type(DisasterKind::NopAirCrash) as u16;
@@ -14945,6 +14954,7 @@ fn pe_idle_fastest_dispatches_per_idle_opportunity_and_disaster_rechecks_exit_sp
     for path in ["/tmp/pe-idle-fastest.sc2", "/tmp/pe-idle-fastest.city"] {
         let city = blank_city_layout_fixture(path, "fastest");
         let mut state = test_state(city);
+        crate::app::tests::garrison_for_disasters(&mut state.city);
         state.traffic.set_speed(GameSpeed::AfricanSwallow);
         assert_eq!(
             state
@@ -17408,4 +17418,54 @@ fn win95_disaster_end_swaps_a_selected_dispatch_tool_for_center() {
         state.persist_cleared_disaster_misc();
         assert_eq!(state.tool, expected, "{tool:?}");
     }
+}
+
+#[test]
+fn disaster_entry_without_units_deploys_the_national_guard() {
+    // PE 0x44f97e..0x44f9d5: all three counts zero sets military to 1,
+    // plays 0x201 and opens the picture dialog (bitmap 406, string 0x77).
+    let city = City::new_blank("/tmp/sc2000-guard.sc2", "Guard").expect("blank city");
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.hover_tile = Some((40, 40));
+    state.start_disaster(DisasterKind::Flood);
+    assert!(state.city.has_active_disaster());
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::NationalGuard));
+    assert!(state.win95_game_over_dialog_open());
+    assert!(state.pe_dialog_owns_input());
+    assert!(
+        state
+            .pending_disaster_extra_sounds
+            .contains(&PlacementSound::Cheers)
+    );
+    let (bitmap, _, text) =
+        crate::app::dialog_content::win95_game_over_dialog(CityInfoDialog::NationalGuard).unwrap();
+    assert_eq!(bitmap, 406);
+    assert!(text.starts_with("Because you have no police or firefighters"));
+    assert_eq!(
+        state
+            .city
+            .dispatch_capacity_for_engine(DispatchKind::Military, EngineFidelity::Win95),
+        1
+    );
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, None);
+
+    // Units present: no dialog.
+    let city = City::new_blank("/tmp/sc2000-guard2.sc2", "Guard").expect("blank city");
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    crate::app::tests::garrison_for_disasters(&mut state.city);
+    state.hover_tile = Some((40, 40));
+    state.start_disaster(DisasterKind::Flood);
+    assert!(state.city.has_active_disaster());
+    assert_eq!(state.city_info_dialog, None);
+
+    // Mac CODE 10 0x572 -> SetGameMode(2) -> CODE 3 0x2452: PICT 406 with
+    // template ffffaa3e, only when leaving gameplay mode.
+    let lines = crate::app::dialog_content::mac_picture_dialog(CityInfoDialog::NationalGuard)
+        .unwrap()
+        .2;
+    assert_eq!(lines[2], "National Guard has been");
+    assert!(CityInfoDialog::NationalGuard.holds_mac_simulation());
 }

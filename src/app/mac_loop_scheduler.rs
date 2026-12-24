@@ -1114,6 +1114,8 @@ impl ViewerState {
         // The selector can be restored from a save while the Point lives in the app.
         let point = self.mac_loop_scheduler.disaster_point;
         self.city.set_mac_pending_action(0);
+        let was_gameplay =
+            self.city.mac_state_misc_u32_at(MISC_CITY_MODE_OFFSET) == Some(CITY_MODE_GAMEPLAY);
         let started = match selector {
             scenario_action::ACTOR_IGNITION_ACTION | scenario_action::MONSTER_IGNITION_ACTION => {
                 scenario_action::begin_action(&mut self.city, selector);
@@ -1290,6 +1292,12 @@ impl ViewerState {
             // The shared CODE 10 success tail calls CODE 9's stop-all before
             // submitting the optional disaster alert. Requests accumulated
             // before this boundary must not play after that reset.
+            // CODE 10 `0x572`: from gameplay mode the tail calls
+            // SetGameMode(2), whose dispatch setup (CODE 3 `0x23b8`) can
+            // open the National Guard dialog; its sound precedes the stop-all.
+            if was_gameplay {
+                self.open_national_guard_if_unstaffed();
+            }
             self.mac_loop_scheduler.pending_effect_reset = Some((
                 self.pending_disaster_extra_sounds.len(),
                 self.sound_effects_enabled,

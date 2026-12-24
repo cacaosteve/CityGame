@@ -4354,6 +4354,7 @@ fn microwave_walk_queues_zap_per_non_plant_step() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     stamp_complete_building_for_test(&mut city, 40, 40, MICROWAVE_POWER_BUILDING_ID, 4);
     let mut state = test_state(city);
+    crate::app::tests::garrison_for_disasters(&mut state.city);
     let mut preview_city = state.city.clone();
     let mut preview = state.pe_process_crt;
     let mut preview_lfsr = state.pe_process_lfsr;

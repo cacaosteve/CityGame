@@ -931,6 +931,18 @@ impl ViewerState {
         preflight && (water == 0 || water == footprint.len())
     }
 
+    /// PE `0x44f9a5` / Mac CODE 3 `0x242e`: stop `0x1fc`, play `0x201`,
+    /// then the picture dialog with picture 406.
+    pub(super) fn open_national_guard_if_unstaffed(&mut self) {
+        if self
+            .city
+            .dispatch_units_missing_for_engine(self.engine_fidelity)
+        {
+            self.queue_disaster_extra_sounds(PlacementSound::Cheers, 1);
+            self.open_city_info_dialog(CityInfoDialog::NationalGuard);
+        }
+    }
+
     /// Mac CODE 5 `0xefe` / PE `0x4406e9`: stop sound `0x1fc`, play `0x200`,
     /// then the picture dialog (PICT/bitmap 403).
     fn open_nimby_protest(&mut self) {

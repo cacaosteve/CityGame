@@ -70,6 +70,13 @@ fn mac_generic_building_tool(building: u8) -> Option<EditTool> {
 pub(super) const WIN95_EDGE_OF_MAP_MESSAGE: &str =
     "Sorry, you may not\nplace this item on\nthe edge of the map.";
 
+/// PE RT_STRING `0x6b`.
+pub(super) const WIN95_MARINA_SHORELINE_MESSAGE: &str = "Marinas must be placed\nacross shorelines";
+
+/// PE RT_STRING `0x6c`.
+pub(super) const WIN95_DAM_WATERFALL_MESSAGE: &str =
+    "HydroElectric Dams can only\nbe placed on Waterfall Tiles.";
+
 fn surrounding_tiles(x: usize, y: usize) -> impl Iterator<Item = (usize, usize)> {
     let min_x = x.saturating_sub(1);
     let max_x = (x + 1).min(CITY_WIDTH - 1);
@@ -809,6 +816,15 @@ impl ViewerState {
     }
 
     pub(super) fn place_hydro_power_at(&mut self, x: usize, y: usize) -> usize {
+        // PE `0x441489` and Mac CODE 5 `0x1496` refuse non-waterfall terrain
+        // before the occupancy and funds checks.
+        if !is_hydro_power_terrain(self.city.terrain_at(x, y)) {
+            self.show_placement_refusal(
+                WIN95_DAM_WATERFALL_MESSAGE,
+                super::mac_loop_scheduler::MAC_DAM_WATERFALL_LINES,
+            );
+            return 0;
+        }
         let placement = self.hydro_power_placement_at(x, y);
         if placement.invalid_tiles.is_empty() {
             if !self.can_afford_tool_build_cost(EditTool::PowerPlantHydro, 1) {
@@ -871,14 +887,48 @@ impl ViewerState {
     /// Both engines check funds before the edge refusal: PE `AfxMessageBox`
     /// of RT_STRING `0x69`, Mac CODE 2 `0x12fe` with template `ffff9d52`.
     pub(super) fn refuse_edge_placement(&mut self, tool: EditTool) {
-        if !self.can_afford_tool_build_cost(tool, 1) {
-            return;
+        if self.can_afford_tool_build_cost(tool, 1) {
+            self.show_placement_refusal(
+                WIN95_EDGE_OF_MAP_MESSAGE,
+                super::mac_loop_scheduler::MAC_EDGE_OF_MAP_LINES,
+            );
         }
+    }
+
+    /// PE `AfxMessageBox` text or the Mac CODE 2 `0x12fe` template.
+    fn show_placement_refusal(&mut self, win95: &str, mac: &'static [&'static str]) {
         if self.engine_fidelity.uses_win95() {
-            self.pending_win95_message = Some(WIN95_EDGE_OF_MAP_MESSAGE.to_owned());
+            self.pending_win95_message = Some(win95.to_owned());
         } else {
-            self.open_mac_text_notice(super::mac_loop_scheduler::MacNoticeText::EdgeOfMap);
+            self.open_mac_text_notice(super::mac_loop_scheduler::MacNoticeText::Template(mac));
         }
+    }
+
+    /// PE PlaceTile-size `0x440e3e` and Mac CODE 5 `0x11c4` count water
+    /// tiles only after every footprint tile passed the per-tile checks.
+    fn marina_lacks_shoreline(&self, x: usize, y: usize, size: usize) -> bool {
+        let Some(footprint) = building_footprint_from_origin(x, y, size) else {
+            return false;
+        };
+        let win95 = self.engine_fidelity.uses_win95();
+        let preflight = footprint.iter().all(|&(tx, ty)| {
+            let existing = self.city.building_at(tx, ty);
+            if existing >= 0x1d || existing == 5 || existing == 0x0d {
+                return false;
+            }
+            !win95
+                || (self
+                    .city
+                    .zone_at(tx, ty)
+                    .is_none_or(|zone| zone.raw_bits() & 0x0f != 7)
+                    && (self
+                        .city
+                        .tile_bits_at(tx, ty)
+                        .is_some_and(TileBits::water_tile)
+                        || self.city.terrain_at(tx, ty) == 0))
+        });
+        let water = self.footprint_water_tile_count(&footprint);
+        preflight && (water == 0 || water == footprint.len())
     }
 
     /// Mac CODE 5 `0xefe` / PE `0x4406e9`: stop sound `0x1fc`, play `0x200`,
@@ -899,6 +949,15 @@ impl ViewerState {
         // refuse edge footprints with RT_STRING `0x69`.
         if size > 1 && !building_origin_within_edges(x, y, size) {
             self.refuse_edge_placement(self.tool);
+            return 0;
+        }
+        if building == MARINA_BUILDING_ID && self.marina_lacks_shoreline(x, y, size) {
+            if self.can_afford_tool_build_cost(self.tool, 1) {
+                self.show_placement_refusal(
+                    WIN95_MARINA_SHORELINE_MESSAGE,
+                    super::mac_loop_scheduler::MAC_MARINA_SHORELINE_LINES,
+                );
+            }
             return 0;
         }
         let placement = self.building_placement_at(x, y, building);
@@ -1006,6 +1065,13 @@ impl ViewerState {
                 self.open_nimby_protest();
                 return 0;
             }
+        }
+        if building == MARINA_BUILDING_ID && self.marina_lacks_shoreline(x, y, size) {
+            self.show_placement_refusal(
+                WIN95_MARINA_SHORELINE_MESSAGE,
+                super::mac_loop_scheduler::MAC_MARINA_SHORELINE_LINES,
+            );
+            return 0;
         }
         let placement = self.building_placement_at(x, y, building);
         if !placement.invalid_tiles.is_empty() || placement.valid_tiles.len() != size * size {

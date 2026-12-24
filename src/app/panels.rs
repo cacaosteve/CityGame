@@ -21,7 +21,7 @@ fn draw_mac_notice(
         super::mac_loop_scheduler::MacNoticeText::FiscalCrisis => 226.0,
         super::mac_loop_scheduler::MacNoticeText::EngineersReport(_)
         | super::mac_loop_scheduler::MacNoticeText::Military(_)
-        | super::mac_loop_scheduler::MacNoticeText::EdgeOfMap => {
+        | super::mac_loop_scheduler::MacNoticeText::Template(_) => {
             lines
                 .iter()
                 .map(|line| line_width(line))

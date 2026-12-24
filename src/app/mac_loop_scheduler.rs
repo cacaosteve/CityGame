@@ -119,9 +119,27 @@ pub(super) enum MacNoticeText {
     /// `ffffb9ce` (army), `b9d6` (air force), `b9de` (navy), `b9e6`
     /// (silos) and `b9ee` (no site), keyed by the saved base type.
     Military(u32),
-    /// CODE 5 `0xe0e` / `0xe40`: template `ffff9d52`.
-    EdgeOfMap,
+    /// A fixed A5 line template with no continuation (CODE 5 placement
+    /// refusals).
+    Template(&'static [&'static str]),
 }
+
+/// CODE 5 `0xe0e` / `0xe40`: template `ffff9d52`.
+pub(super) const MAC_EDGE_OF_MAP_LINES: &[&str] = &[
+    "Sorry, you may not",
+    "place this item on",
+    "the edge of the map.",
+];
+
+/// CODE 5 `0x11da`: template `ffff9d6e`.
+pub(super) const MAC_MARINA_SHORELINE_LINES: &[&str] =
+    &["Marinas must be placed", "across shorelines."];
+
+/// CODE 5 `0x1496`: template `ffff9d7a`.
+pub(super) const MAC_DAM_WATERFALL_LINES: &[&str] = &[
+    "HydroElectric Dams can only",
+    "be placed on Waterfall Tiles.",
+];
 
 impl MacNoticeText {
     pub(super) fn lines(self) -> Vec<&'static str> {
@@ -149,11 +167,7 @@ impl MacNoticeText {
                     "patriotic acquiesence.  SALUTE!!",
                 ],
             },
-            Self::EdgeOfMap => vec![
-                "Sorry, you may not",
-                "place this item on",
-                "the edge of the map.",
-            ],
+            Self::Template(lines) => lines.to_vec(),
         }
     }
 }
@@ -467,7 +481,7 @@ impl ViewerState {
                 notice.text,
                 MacNoticeText::EngineersReport(_)
                     | MacNoticeText::Military(_)
-                    | MacNoticeText::EdgeOfMap
+                    | MacNoticeText::Template(_)
             ) && !notice.holds_dispatch(now)
         }) {
             self.mac_loop_scheduler.notice = None;

@@ -18495,8 +18495,72 @@ fn edge_building_placement_shows_the_native_refusal() {
         state.tool = EditTool::Police;
         assert!(!state.apply_tool_at_tile(click.0, click.1));
         let notice = state.mac_loop_scheduler.notice.expect("edge notice");
-        assert_eq!(notice.text, MacNoticeText::EdgeOfMap, "click {click:?}");
+        assert_eq!(
+            notice.text,
+            MacNoticeText::Template(crate::app::mac_loop_scheduler::MAC_EDGE_OF_MAP_LINES),
+            "click {click:?}"
+        );
         assert_eq!(notice.text.lines()[2], "the edge of the map.");
         assert_eq!(state.city.city_funds(), 50_000);
+    }
+}
+
+#[test]
+fn marina_and_dam_refusals_show_the_native_messages() {
+    use crate::app::mac_loop_scheduler::{
+        MAC_DAM_WATERFALL_LINES, MAC_MARINA_SHORELINE_LINES, MacNoticeText,
+    };
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        let mut city = City::new_blank("/tmp/sc2000-marina-dam.sc2", "MarDam").expect("blank");
+        city.set_city_funds(50_000);
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.tool = EditTool::Marina;
+        let win95 = fidelity.uses_win95();
+        let take = |state: &mut ViewerState| -> Option<MacNoticeText> {
+            state
+                .mac_loop_scheduler
+                .notice
+                .take()
+                .map(|notice| notice.text)
+        };
+
+        // Dry land: PE PlaceTile-size `0x440e49` / CODE 5 `0x11da`.
+        assert_eq!(state.place_building_at(40, 40, MARINA_BUILDING_ID), 0);
+        if win95 {
+            assert_eq!(
+                state.pending_win95_message.take().as_deref(),
+                Some("Marinas must be placed\nacross shorelines")
+            );
+        } else {
+            assert_eq!(
+                take(&mut state),
+                Some(MacNoticeText::Template(MAC_MARINA_SHORELINE_LINES))
+            );
+        }
+        // An occupied footprint fails the per-tile checks silently first.
+        state.city.set_building(41, 41, 0x1d);
+        assert_eq!(state.place_building_at(40, 40, MARINA_BUILDING_ID), 0);
+        assert_eq!(state.pending_win95_message, None);
+        assert_eq!(take(&mut state), None);
+
+        // Non-waterfall terrain: PE `0x441489` / CODE 5 `0x1496`.
+        state.tool = EditTool::PowerPlantHydro;
+        assert_eq!(state.place_hydro_power_at(60, 60), 0);
+        if win95 {
+            assert_eq!(
+                state.pending_win95_message.take().as_deref(),
+                Some("HydroElectric Dams can only\nbe placed on Waterfall Tiles.")
+            );
+        } else {
+            assert_eq!(
+                take(&mut state),
+                Some(MacNoticeText::Template(MAC_DAM_WATERFALL_LINES))
+            );
+        }
+        // The terrain check comes before the funds check.
+        state.city.set_city_funds(0);
+        assert_eq!(state.place_hydro_power_at(60, 60), 0);
+        assert!(state.pending_win95_message.take().is_some() || take(&mut state).is_some());
     }
 }

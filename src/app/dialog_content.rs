@@ -1186,40 +1186,111 @@ pub(super) const WIN95_POPULATION_MODES: [&str; 3] = ["Population", "Health", "E
 pub(super) const WIN95_POPULATION_CLIENT: (f32, f32) = (296.0, 224.0);
 pub(super) const WIN95_POPULATION_FRAME: (i32, i32, i32, i32) = (45, 24, 290, 163);
 
-/// Win95 `0x46dca8..0x46ddcd`: the 20 bar words and the headline word. Both
-/// are signed when drawn (`movsx`).
-pub(super) fn win95_population_window_bins(city: &City, mode: u8) -> ([i16; 20], i16) {
+/// Win95 `0x46dca8..0x46ddcd` / Mac CODE 11 `0x3062..0x3148`: the 20 bar
+/// words and the headline word, both signed when drawn. Win95 reads
+/// `0x4caa74` and the EQ_LE globals; Mac reads `fffff01a`, the `fffff062` /
+/// `fffff066` / `fffff06a` lanes and the low words of `f026` / `f02e` / `f02a`.
+pub(super) fn population_window_bins(city: &City, mode: u8, mac: bool) -> ([i16; 20], i16) {
+    let mac_misc = |offset| city.mac_state_misc_u32_at(offset).unwrap_or(0);
+    let mac_lane = |index: usize, lane: usize| mac_misc(0x7c + (index * 3 + lane) * 4);
     let mut bins = [0_i16; 20];
-    let total = city.pe_dw_city_population();
+    let total = if mac {
+        mac_misc(0x102c)
+    } else {
+        city.pe_dw_city_population()
+    };
     if total == 0 {
         return (bins, 0);
     }
     for (index, bin) in bins.iter_mut().enumerate() {
-        let pop = city.pe_age_cohort_at(index);
+        let (pop, aux, life) = if mac {
+            (mac_lane(index, 0), mac_lane(index, 1), mac_lane(index, 2))
+        } else {
+            (
+                city.pe_age_cohort_at(index),
+                city.pe_eq_aux_points_at(index),
+                city.pe_eq_life_points_at(index),
+            )
+        };
         let value = match mode {
             0 => {
                 let value = (pop.wrapping_mul(600) / total) as u16;
                 if pop != 0 && value == 0 { 1 } else { value }
             }
-            1 if pop != 0 => (city.pe_eq_life_points_at(index) / pop) as u16,
+            1 if pop != 0 => (life / pop) as u16,
             2 if pop != 0 => {
                 let divisor = pop.wrapping_mul(25);
                 if divisor == 0 {
                     0
                 } else {
-                    (city.pe_eq_aux_points_at(index).wrapping_mul(15) / divisor) as u16
+                    (aux.wrapping_mul(15) / divisor) as u16
                 }
             }
             _ => 0,
         };
         *bin = value as i16;
     }
-    let headline = match mode {
-        0 => city.pe_eq_workforce_percent(),
-        1 => city.pe_eq_life_average(),
-        _ => city.pe_eq_education_average(),
+    let headline = match (mode, mac) {
+        (0, false) => city.pe_eq_workforce_percent(),
+        (1, false) => city.pe_eq_life_average(),
+        (_, false) => city.pe_eq_education_average(),
+        (0, true) => mac_misc(0x44),
+        (1, true) => mac_misc(0x48),
+        (_, true) => mac_misc(0x4c),
     };
     (bins, headline as u16 as i16)
+}
+
+/// Mac Population window `0x82` (210x154): CODE 15 `0xedc` frame, CODE 11
+/// `0x2fc4` paint. Rects are `(left, top, right, bottom)`.
+pub(super) const MAC_POPULATION_CLIENT: (f32, f32) = (210.0, 154.0);
+pub(super) const MAC_POPULATION_FRAME: (i32, i32, i32, i32) = (38, 18, 204, 112);
+pub(super) const MAC_POPULATION_BUTTONS: [(i32, i32, i32, i32); 3] = [
+    (45, 136, 98, 152),
+    (98, 136, 151, 152),
+    (151, 136, 204, 152),
+];
+
+/// Mac CODE 11 `0x314e..0x31c2`: slot `i` is erased at `(41+8i, 20, 46+8i,
+/// 112)`; nonzero bins fill from `112-v` (top stays 20 when `v >= 92`).
+pub(super) fn mac_population_window_bars(bins: &[i16; 20]) -> Vec<(i32, i32, i32, i32)> {
+    bins.iter()
+        .enumerate()
+        .filter(|&(_, &value)| value != 0)
+        .map(|(index, &value)| {
+            let left = 41 + 8 * index as i32;
+            let top = if i32::from(value) < 0x5c {
+                112 - i32::from(value)
+            } else {
+                20
+            };
+            (left, top, left + 5, 112)
+        })
+        .filter(|&(_, top, _, bottom)| top < bottom)
+        .collect()
+}
+
+/// Mac CODE 11 `0x326a..0x3378`: right-aligned at x 34, baseline
+/// `110 - 30k` for `k*5 "%"` (4 rows) or `110 - 15k` for `"yrs"` / `"eq"`.
+pub(super) fn mac_population_window_y_labels(mode: u8) -> Vec<(i32, String)> {
+    match mode {
+        0 => (0..4)
+            .map(|k| (110 - 30 * k, format!("{}%", 5 * k)))
+            .collect(),
+        1 => (0..7)
+            .map(|k| (110 - 15 * k, format!("{}yrs", 15 * k)))
+            .collect(),
+        _ => (0..7)
+            .map(|k| (110 - 15 * k, format!("{}eq", 25 * k)))
+            .collect(),
+    }
+}
+
+/// Mac CODE 11 `0x31c4..0x3202`: `{"% = ", "LE = ", "EQ = "}[mode]` then the
+/// number, at (159, 13); "Work Force" is static frame text.
+pub(super) fn mac_population_window_headline(mode: u8, value: i16) -> String {
+    let label = ["% = ", "LE = ", "EQ = "][usize::from(mode.min(2))];
+    format!("{label}{value}")
 }
 
 /// Win95 `0x46e1f2`: `sprintf("Work Force %s %d", {"% = ", "LE = ", "EQ = "}[mode], word)`.
@@ -1256,6 +1327,28 @@ pub(super) fn win95_population_window_bars(
         right += step;
     }
     bars
+}
+
+/// Work-force bracket over ages 20..55 as two polylines. Win95 `0x46e0d5..0x46e1ed`
+/// uses `w = (r-l-2)*0.05` from `l+1`; Mac CODE 15 `0x1088..0x10c6` is fixed.
+pub(super) fn population_window_bracket(
+    mac: bool,
+    (l, t, r, b): (i32, i32, i32, i32),
+) -> [Vec<(i32, i32)>; 2] {
+    if mac {
+        return [
+            vec![(71, 108), (71, 19), (127, 19), (127, 108)],
+            vec![(99, 19), (99, 9), (102, 9)],
+        ];
+    }
+    let w = (r - l - 2) as f32 * 0.05;
+    let base = (l + 1) as f32;
+    let (left, right) = ((base + w * 4.0) as i32, (base + w * 11.0) as i32);
+    let mid = ((w * 4.0 + w * 11.0) * 0.5 + base) as i32;
+    [
+        vec![(left, b + 5), (left, t + 4), (right, t + 4), (right, b + 5)],
+        vec![(mid, t + 4), (mid, t / 2), (mid + 10, t / 2)],
+    ]
 }
 
 /// Win95 `0x46e3b4` / `0x46e4bd` / `0x46e5af`: seven Y ticks from `b-1` up in

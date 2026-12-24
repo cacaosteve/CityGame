@@ -644,57 +644,81 @@ impl ViewerState {
     ) {
         if self.engine_fidelity.uses_win95() {
             self.push_win95_population_panel(rect, solids, depth);
-            return;
+        } else {
+            self.push_mac_population_panel(rect, solids, depth);
         }
-        let population = self.live_population_stats_for_fidelity();
-        let values = [
-            ("Total Population", population.total_population),
-            ("Normal Population", population.normal_population),
-            ("Arcology Population", population.arcology_population),
-            ("Populated Tiles", population.populated_tiles),
-            ("Residential Tiles", population.residential_tiles),
-            ("Commercial Tiles", population.commercial_tiles),
-            ("Industrial Tiles", population.industrial_tiles),
-        ];
-        let left = rect.x + 64.0;
-        let mut y = rect.y + 84.0;
-        for (label, value) in values {
-            push_info_text(solids, label, &format_number(value), left, y, depth);
-            y += 42.0;
+    }
+
+    fn push_mac_population_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let client = win95_population_client_rect(rect);
+        let sx = client.w / MAC_POPULATION_CLIENT.0;
+        let sy = client.h / MAC_POPULATION_CLIENT.1;
+        let to_rect = |(l, t, r, b): (i32, i32, i32, i32)| FloatRect {
+            x: client.x + l as f32 * sx,
+            y: client.y + t as f32 * sy,
+            w: (r - l) as f32 * sx,
+            h: (b - t) as f32 * sy,
+        };
+        let blue = [0.0, 0.0, 0.5, 1.0];
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let baseline = 7.0 * CITY_INFO_UI_SCALE;
+        let text = |solids: &mut Vec<UiSolid>, label: &str, x: f32, y: f32, color| {
+            let x = client.x + x * sx;
+            let y = client.y + y * sy - baseline;
+            ui::push_pixel_text(solids, label, x, y, CITY_INFO_UI_SCALE, color, depth + 0.3);
+        };
+        let frame = to_rect(MAC_POPULATION_FRAME);
+        push_ui_rect(solids, frame, [0.69, 0.69, 0.69, 1.0], depth);
+        push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
+
+        let mode = self.population_window_mode;
+        let (bins, headline) = population_window_bins(&self.city, mode, true);
+        for bar in mac_population_window_bars(&bins) {
+            let bar = to_rect(bar);
+            push_ui_rect(solids, bar, [0.0, 0.25, 0.0, 1.0], depth + 0.2);
+            let inner = FloatRect {
+                x: bar.x + sx,
+                y: bar.y + sy,
+                w: (bar.w - 2.0 * sx).max(0.0),
+                h: (bar.h - 2.0 * sy).max(0.0),
+            };
+            push_ui_rect(solids, inner, [0.0, 0.81, 0.0, 1.0], depth + 0.25);
         }
 
-        let right = rect.x + rect.w * 0.58;
-        let power_maps = power_service_maps_with_entry_seed(&self.city, self.pe_process_crt.seed());
-        let outcomes = live_city_service_outcomes_for_city_with_power_and_fidelity(
-            &self.city,
-            &power_maps,
-            self.engine_fidelity,
-        );
-        y = rect.y + 84.0;
-        let demographic_rows = population_panel_demographic_rows_with_power_and_fidelity(
-            &self.city,
-            population,
-            outcomes,
-            &power_maps,
-            self.engine_fidelity,
-        );
-        for (label, value) in demographic_rows {
-            push_compact_info_text(solids, label, &format_number(value), right, y, depth);
-            y += 27.0;
+        let width = |label: &str| ui::pixel_text_width(label, CITY_INFO_UI_SCALE) / sx;
+        for tick in 0..10 {
+            let label = (tick * 10).to_string();
+            let x = 40.0 + 16.0 * tick as f32 - width(&label) * 0.5;
+            text(solids, &label, x, 125.0, black);
         }
+        let age = "Resident Age";
+        text(solids, age, 112.0 - width(age) * 0.5, 134.0, black);
+        text(solids, "Work Force", 106.0, 13.0, black);
+        for line in population_window_bracket(true, MAC_POPULATION_FRAME) {
+            let map = |x: f32, y: f32| (client.x + x * sx, client.y + y * sy);
+            push_population_polyline(solids, &line, map, black, depth + 0.3);
+        }
+        for (y, label) in mac_population_window_y_labels(mode) {
+            text(solids, &label, 34.0 - width(&label), y as f32, blue);
+        }
+        text(
+            solids,
+            WIN95_POPULATION_MODES[usize::from(mode.min(2))],
+            38.0,
+            13.0,
+            blue,
+        );
+        let headline = mac_population_window_headline(mode, headline);
+        text(solids, &headline, 159.0, 13.0, blue);
 
-        let mut transit_x = left;
-        let transit_y = rect.y + rect.h - 40.0;
-        for (label, value) in population_panel_transit_rows(self.transit_passenger_stats()) {
-            push_compact_info_text(
+        for (index, label) in WIN95_POPULATION_MODES.into_iter().enumerate() {
+            push_dialog_button(
                 solids,
+                population_mode_rect(rect, index as u8, true),
                 label,
-                &format_number(value),
-                transit_x,
-                transit_y,
-                depth,
+                index == usize::from(mode),
+                depth + 0.2,
             );
-            transit_x += 200.0;
         }
     }
 
@@ -716,7 +740,7 @@ impl ViewerState {
         push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
 
         let mode = self.population_window_mode;
-        let (bins, headline) = win95_population_window_bins(&self.city, mode);
+        let (bins, headline) = population_window_bins(&self.city, mode, false);
         for (left, top, right, bottom) in win95_population_window_bars(&bins, mode, (l, t, r, b)) {
             let bar = FloatRect {
                 x: px(left as f32),
@@ -757,18 +781,19 @@ impl ViewerState {
                 y - 4.0 * CITY_INFO_UI_SCALE,
             );
         }
+        let [bracket, stem] = population_window_bracket(false, (l, t, r, b));
+        for line in [&bracket, &stem] {
+            push_population_polyline(solids, line, |x, y| (px(x), py(y)), black, depth + 0.3);
+        }
         let headline = win95_population_window_headline(mode, headline);
-        text(
-            solids,
-            &headline,
-            frame.x,
-            py(t as f32 * 0.5) - 4.0 * CITY_INFO_UI_SCALE,
-        );
+        let (stem_x, stem_y) = stem[2];
+        let headline_y = py(stem_y as f32) - 4.0 * CITY_INFO_UI_SCALE;
+        text(solids, &headline, px(stem_x as f32 + 9.0), headline_y);
 
         for (index, label) in WIN95_POPULATION_MODES.into_iter().enumerate() {
             push_dialog_button(
                 solids,
-                win95_population_mode_rect(rect, index as u8),
+                population_mode_rect(rect, index as u8, false),
                 label,
                 index == usize::from(mode),
                 depth + 0.2,
@@ -2138,6 +2163,26 @@ mod neighbors_window_tests {
     }
 }
 
+fn push_population_polyline(
+    solids: &mut Vec<UiSolid>,
+    points: &[(i32, i32)],
+    map: impl Fn(f32, f32) -> (f32, f32),
+    color: [f32; 4],
+    depth: f32,
+) {
+    for pair in points.windows(2) {
+        let (x0, y0) = map(pair[0].0 as f32, pair[0].1 as f32);
+        let (x1, y1) = map(pair[1].0 as f32, pair[1].1 as f32);
+        let rect = FloatRect {
+            x: x0.min(x1),
+            y: y0.min(y1),
+            w: (x1 - x0).abs().max(1.0),
+            h: (y1 - y0).abs().max(1.0),
+        };
+        push_ui_rect(solids, rect, color, depth);
+    }
+}
+
 #[cfg(test)]
 mod population_window_tests {
     use super::*;
@@ -2146,7 +2191,7 @@ mod population_window_tests {
     fn win95_population_window_bins_follow_the_46db70_paint_routine() {
         let mut city =
             City::new_blank("/tmp/sc2000-population-window.sc2", "Riverton").expect("blank city");
-        assert_eq!(win95_population_window_bins(&city, 0), ([0; 20], 0));
+        assert_eq!(population_window_bins(&city, 0, false), ([0; 20], 0));
         city.test_add_pe_eq_cohort(0, 100);
         city.test_add_pe_eq_cohort(5, 1);
         city.test_add_pe_eq_cohort(10, 300);
@@ -2155,19 +2200,19 @@ mod population_window_tests {
         city.set_misc_u32_at(MISC_CITY_LIFE_EXPECTANCY_OFFSET, 61);
         city.set_misc_u32_at(MISC_CITY_EDUCATION_QUOTIENT_OFFSET, 0x1_0005);
 
-        let (population, workforce) = win95_population_window_bins(&city, 0);
+        let (population, workforce) = population_window_bins(&city, 0, false);
         // pop * 600 / dwCityPopulation, with nonzero cohorts floored at 1.
         assert_eq!((population[0], population[5], population[10]), (60, 1, 180));
         assert_eq!(population.iter().filter(|&&v| v != 0).count(), 3);
         assert_eq!(workforce, 47);
 
         let life_per = city.pe_eq_life_points_at(10) / 300;
-        let (health, life) = win95_population_window_bins(&city, 1);
+        let (health, life) = population_window_bins(&city, 1, false);
         assert_eq!((health[0], health[10]), (life_per as i16, life_per as i16));
         assert_eq!(life, 61);
 
         // aux * 15 / (pop * 25); the headline is the low word of the EQ dword.
-        let (education, eq) = win95_population_window_bins(&city, 2);
+        let (education, eq) = population_window_bins(&city, 2, false);
         assert_eq!((education[0], education[5], education[10]), (0, 0, 0));
         assert_eq!(eq, 5);
         assert_eq!(
@@ -2208,6 +2253,62 @@ mod population_window_tests {
         assert_eq!(
             win95_population_window_y_labels(2)[6],
             (6, "150eq".to_string())
+        );
+        // w = 243 * 0.05 = 12.15 from l + 1: ages 20 and 55, stem at 7.5w.
+        assert_eq!(
+            population_window_bracket(false, (45, 24, 290, 163)),
+            [
+                vec![(94, 168), (94, 28), (179, 28), (179, 168)],
+                vec![(137, 28), (137, 12), (147, 12)],
+            ]
+        );
+    }
+
+    #[test]
+    fn mac_population_window_reads_code8_lanes_and_draws_code11_slots() {
+        let mut city = City::new_blank("/tmp/sc2000-mac-population-window.sc2", "Riverton")
+            .expect("blank city");
+        let lanes = [
+            (0, [100, 400, 5_000]),
+            (5, [1, 3, 70]),
+            (10, [300, 600, 18_000]),
+        ];
+        for (index, values) in lanes {
+            for (lane, value) in values.into_iter().enumerate() {
+                city.set_mac_state_misc_u32_at(0x7c + (index * 3 + lane) * 4, value);
+            }
+        }
+        assert_eq!(population_window_bins(&city, 0, true), ([0; 20], 0));
+        city.set_mac_state_misc_u32_at(0x102c, 1_000);
+        city.set_mac_state_misc_u32_at(0x44, 0x2_002f);
+        city.set_mac_state_misc_u32_at(0x48, 63);
+        city.set_mac_state_misc_u32_at(0x4c, 88);
+
+        let (population, workforce) = population_window_bins(&city, 0, true);
+        assert_eq!((population[0], population[5], population[10]), (60, 1, 180));
+        assert_eq!(workforce, 47);
+        let (health, life) = population_window_bins(&city, 1, true);
+        assert_eq!((health[0], health[5], health[10]), (50, 70, 60));
+        assert_eq!(life, 63);
+        let (education, eq) = population_window_bins(&city, 2, true);
+        // 400*15/(100*25) = 2; 3*15/25 = 1; 600*15/(300*25) = 1.
+        assert_eq!((education[0], education[5], education[10]), (2, 1, 1));
+        assert_eq!(eq, 88);
+        assert_eq!(mac_population_window_headline(1, life), "LE = 63");
+
+        // Fixed 8-pixel slots; bins of 92 or more keep the slot top at 20.
+        assert_eq!(
+            mac_population_window_bars(&population),
+            [(41, 52, 46, 112), (81, 111, 86, 112), (121, 20, 126, 112)]
+        );
+        assert_eq!(
+            mac_population_window_y_labels(0),
+            [(110, "0%"), (80, "5%"), (50, "10%"), (20, "15%")]
+                .map(|(y, label)| (y, label.to_string()))
+        );
+        assert_eq!(
+            mac_population_window_y_labels(2)[6],
+            (20, "150eq".to_string())
         );
     }
 }

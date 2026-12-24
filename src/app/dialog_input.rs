@@ -761,9 +761,10 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     {
         return Some(CityInfoDialogAction::CenterMapOn { x, y });
     }
-    if active_dialog == CityInfoDialog::Population && fidelity.uses_win95() {
+    if active_dialog == CityInfoDialog::Population {
         for mode in 0..WIN95_POPULATION_MODES.len() as u8 {
-            if point_in_float_rect(screen, win95_population_mode_rect(dialog, mode)) {
+            let rect = population_mode_rect(dialog, mode, !fidelity.uses_win95());
+            if point_in_float_rect(screen, rect) {
                 return Some(CityInfoDialogAction::SetPopulationWindowMode(mode));
             }
         }

@@ -1,5 +1,6 @@
 //! Shared geometry and hit-testing for modal and city-information dialogs.
 
+use super::dialog_content::{MAC_POPULATION_BUTTONS, MAC_POPULATION_CLIENT};
 use super::dialogs::{
     ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W, ArcologyDialogAction,
     CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CITY_MAP_GRID, CityInfoDialog,
@@ -259,9 +260,21 @@ pub(super) fn win95_population_client_rect(dialog: FloatRect) -> FloatRect {
     }
 }
 
-/// Dialog `0x80` radio buttons 252..254 at DLU (32/84/136, 124, 52x12) of 197x138.
-pub(super) fn win95_population_mode_rect(dialog: FloatRect, mode: u8) -> FloatRect {
+/// Win95 dialog `0x80` radio buttons 252..254 at DLU (32/84/136, 124, 52x12)
+/// of 197x138; Mac window `0x82` buttons at `MAC_POPULATION_BUTTONS` of 210x154.
+pub(super) fn population_mode_rect(dialog: FloatRect, mode: u8, mac: bool) -> FloatRect {
     let client = win95_population_client_rect(dialog);
+    if mac {
+        let (l, t, r, b) = MAC_POPULATION_BUTTONS[usize::from(mode.min(2))];
+        let sx = client.w / MAC_POPULATION_CLIENT.0;
+        let sy = client.h / MAC_POPULATION_CLIENT.1;
+        return FloatRect {
+            x: client.x + l as f32 * sx,
+            y: client.y + t as f32 * sy,
+            w: (r - l) as f32 * sx,
+            h: (b - t) as f32 * sy,
+        };
+    }
     FloatRect {
         x: client.x + (32.0 + 52.0 * f32::from(mode)) * client.w / 197.0,
         y: client.y + 124.0 * client.h / 138.0,

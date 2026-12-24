@@ -200,6 +200,11 @@ fn draw_mac_notice(
     }
 }
 
+/// `0x4caa48` = CreateSolidBrush(GetSysColor(COLOR_BTNFACE)) (`0x42bfc7`,
+/// `0x42c0b7`), the Win95 Population (`0x46de0c`) and City Industry
+/// (`0x470d69`) graph fill.
+const WIN95_GRAPH_FACE: [f32; 4] = [0.75, 0.75, 0.75, 1.0];
+
 impl ViewerState {
     pub(super) fn push_city_info_dialog(
         &self,
@@ -726,7 +731,7 @@ impl ViewerState {
         let frame_px = WIN95_INDUSTRY_FRAME;
         let frame = industry_window_rect(rect, frame_px, false);
         let (l, t, _, b) = frame_px;
-        push_ui_rect(solids, frame, [1.0, 1.0, 1.0, 1.0], depth);
+        push_ui_rect(solids, frame, WIN95_GRAPH_FACE, depth);
         push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
         let black = [0.0, 0.0, 0.0, 1.0];
         let mode = self.industry_window_mode;
@@ -826,7 +831,7 @@ impl ViewerState {
             w: (r - l) as f32 * sx,
             h: (b - t) as f32 * sy,
         };
-        push_ui_rect(solids, frame, [1.0, 1.0, 1.0, 1.0], depth);
+        push_ui_rect(solids, frame, WIN95_GRAPH_FACE, depth);
         push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
 
         let mode = self.population_window_mode;
@@ -2265,6 +2270,29 @@ fn push_population_polyline(
 #[cfg(test)]
 mod population_window_tests {
     use super::*;
+
+    #[test]
+    fn win95_population_and_industry_graphs_fill_with_the_button_face_brush() {
+        let city = City::new_blank("/tmp/sc2000-graph-face.sc2", "Face").expect("blank city");
+        let state = crate::app::tests::test_state(city);
+        let rect = FloatRect {
+            x: 0.0,
+            y: 0.0,
+            w: 640.0,
+            h: 480.0,
+        };
+        let mut solids = Vec::new();
+        state.push_win95_industry_panel(rect, &mut solids, 0.0);
+        assert_eq!(solids[0].color, WIN95_GRAPH_FACE);
+        solids.clear();
+        state.push_win95_population_panel(rect, &mut solids, 0.0);
+        assert!(solids.iter().any(|solid| solid.color == WIN95_GRAPH_FACE));
+        assert!(
+            !solids
+                .iter()
+                .any(|solid| solid.color == [1.0, 1.0, 1.0, 1.0])
+        );
+    }
 
     #[test]
     fn win95_population_window_bins_follow_the_46db70_paint_routine() {

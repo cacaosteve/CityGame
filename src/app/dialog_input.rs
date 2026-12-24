@@ -569,11 +569,26 @@ pub(super) fn apply_city_info_dialog_action(
                 state.update_window_title(video, window.id());
             }
         }
+        // CODE 5 `0x3bc`: Build (`0x1f4`) for a nonzero tunnel result, else
+        // Error (`0x1f5`).
         CityInfoDialogAction::ConfirmTunnel => {
-            if state.accept_mac_tunnel_quote() > 0 {
-                state.play_click_sound(sound);
-                state.update_window_title(video, window.id());
-            }
+            let placed = state.accept_mac_tunnel_quote() > 0;
+            play_placement_sound(
+                state.sound_effects_player(sound),
+                if placed {
+                    PlacementSound::Build
+                } else {
+                    PlacementSound::PlaceFailed
+                },
+            );
+            state.update_window_title(video, window.id());
+        }
+        CityInfoDialogAction::DeclineTunnel => {
+            state.close_city_info_dialog();
+            play_placement_sound(
+                state.sound_effects_player(sound),
+                PlacementSound::PlaceFailed,
+            );
         }
         CityInfoDialogAction::SelectPowerBridge => {
             if let Some(CityInfoDialog::PowerBridge {
@@ -640,7 +655,7 @@ pub(super) fn mac_yes_no_action(dialog: CityInfoDialog, yes: bool) -> CityInfoDi
     match dialog {
         CityInfoDialog::MacNeighborLink(_) => CityInfoDialogAction::AnswerMacNeighborLink(yes),
         _ if yes => CityInfoDialogAction::ConfirmTunnel,
-        _ => CityInfoDialogAction::Close,
+        _ => CityInfoDialogAction::DeclineTunnel,
     }
 }
 

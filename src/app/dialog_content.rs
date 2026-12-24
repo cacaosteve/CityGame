@@ -399,6 +399,7 @@ pub(super) enum CityInfoDialogAction {
     SelectRailBridge,
     SelectPowerBridge,
     ConfirmTunnel,
+    DeclineTunnel,
     AnswerMacNeighborLink(bool),
     SelectHighwayWaterBridge(u8),
     /// Win95 Select Bridge INFO for a DIALOG 153 type.

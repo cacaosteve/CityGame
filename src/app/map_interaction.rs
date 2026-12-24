@@ -631,6 +631,14 @@ pub(super) fn one_click_sounds(state: &ViewerState, placed: bool) -> Option<Vec<
             (false, false) => Vec::new(),
         });
     }
+    if matches!(
+        state.city_info_dialog,
+        Some(super::CityInfoDialog::TunnelQuote { .. })
+    ) {
+        // CODE 5 `0x388` requests the result sound after the tunnel worker's
+        // YesNoDialog returns.
+        return Some(Vec::new());
+    }
     mac_one_click_sounds(state.tool, placed)
         .map(|effects| if on_map { effects } else { Vec::new() })
 }

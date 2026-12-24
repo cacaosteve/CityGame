@@ -6612,7 +6612,7 @@ fn mac_tunnel_quote_uses_the_code2_yes_no_dialog() {
     );
     assert_eq!(
         hit(centre(mac_yes_no_button_rect(rect, &lines, false))),
-        Some(CityInfoDialogAction::Close)
+        Some(CityInfoDialogAction::DeclineTunnel)
     );
     assert_eq!(hit(Vec2::new(rect.x + 4.0 * u, rect.y + 4.0 * u)), None);
 
@@ -6620,6 +6620,18 @@ fn mac_tunnel_quote_uses_the_code2_yes_no_dialog() {
     state.engine_fidelity = mac;
     state.open_city_info_dialog(quote);
     assert!(state.mac_yes_no_dialog_open());
+    // CODE 5 `0x388`: the slot's sound waits for the worker's answer.
+    state.tool = EditTool::Tunnel;
+    state.hover_tile = Some((10, 10));
+    assert_eq!(
+        crate::app::map_interaction::one_click_sounds(&state, false),
+        Some(Vec::new())
+    );
+    state.close_city_info_dialog();
+    assert_eq!(
+        crate::app::map_interaction::one_click_sounds(&state, false),
+        Some(vec![PlacementSound::PlaceFailed])
+    );
 }
 
 #[test]

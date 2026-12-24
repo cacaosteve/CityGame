@@ -435,8 +435,8 @@ use nature_tools::{pe_forest_shift_xbld, pe_fun_00447500_tree_place_tile, pe_tre
 use network::network_placement_sound;
 use network::{
     HIGHWAY_COST_PER_SEGMENT, HIGHWAY_TILES_PER_SEGMENT, HighwayDrag, HighwayNeighborLinkCandidate,
-    HighwayWaterBridgeCandidate, NETWORK_BOTTOM, NETWORK_LEFT, NETWORK_RIGHT, NETWORK_TOP,
-    NetworkAxis, NetworkDrag, NetworkKind, PE_NETWORK_SURFACE_REMAP_GATE_4E7B68,
+    HighwayWaterBridgeCandidate, MacNeighborLink, NETWORK_BOTTOM, NETWORK_LEFT, NETWORK_RIGHT,
+    NETWORK_TOP, NetworkAxis, NetworkDrag, NetworkKind, PE_NETWORK_SURFACE_REMAP_GATE_4E7B68,
     RailNeighborLinkCandidate, RoadNeighborLinkCandidate, building_network_access_kinds,
     directional_neighbor_tiles, highway_neighbor_connection_tiles_for_city, highway_segment_tiles,
     neighbor_connection_tiles_for_city, network_axis_mask_for_side_mask,
@@ -1052,6 +1052,7 @@ struct ViewerState {
     pending_win95_message: Option<String>,
     /// The Win95 tunnel tool's Yes/No quote, answered by the runtime.
     pending_win95_tunnel_quote: Option<underground::Win95TunnelQuote>,
+    mac_neighbor_link_sounds: Vec<effect_sound::PlacementSound>,
     /// Mac CODE 10 `0x428` redraws the tool title (CODE 11 `0x3b4e`) when the
     /// cursor id changes to a nonzero one; the title then reads Option, Shift
     /// and B. These are the cursor and keys of that last redraw.

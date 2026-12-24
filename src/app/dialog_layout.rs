@@ -163,8 +163,8 @@ pub(super) fn city_info_dialog_rect_for_engine(
             w,
             h,
         }
-    } else if let CityInfoDialog::TunnelQuote { cost, .. } = dialog {
-        mac_yes_no_dialog_rect(window_size, &underground::mac_tunnel_quote_lines(cost))
+    } else if let Some(lines) = mac_yes_no_dialog_lines(dialog) {
+        mac_yes_no_dialog_rect(window_size, &lines)
     } else if dialog == CityInfoDialog::FiscalCrisis {
         let w = 600.0_f32.min(window_size.0 as f32 - 24.0).max(200.0);
         let h = 260.0_f32.min(window_size.1 as f32 - 24.0).max(160.0);
@@ -971,6 +971,14 @@ pub(super) fn mac_bridge_cell_point(
 /// `max(132, widest) + 20` wide and `15n + 43` tall. Line `i` is centred on
 /// baseline `15(i + 1) + 7`; Yes (default) and No are 50 x 20 buttons centred
 /// on the quarter points, 10 px above the bottom.
+pub(super) fn mac_yes_no_dialog_lines(dialog: CityInfoDialog) -> Option<[String; 2]> {
+    match dialog {
+        CityInfoDialog::TunnelQuote { cost, .. } => Some(underground::mac_tunnel_quote_lines(cost)),
+        CityInfoDialog::MacNeighborLink(link) => Some(link.lines()),
+        _ => None,
+    }
+}
+
 pub(super) fn mac_yes_no_text_width(line: &str) -> f32 {
     ui::pixel_text_width(line, 1.75).ceil()
 }

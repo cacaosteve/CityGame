@@ -6623,6 +6623,78 @@ fn mac_tunnel_quote_uses_the_code2_yes_no_dialog() {
 }
 
 #[test]
+fn mac_neighbor_links_ask_through_the_code2_yes_no_dialog() {
+    use crate::app::dialog_layout::*;
+    use crate::app::network::{
+        MacNeighborLink, RailNeighborLinkCandidate, answer_mac_neighbor_link,
+        open_mac_neighbor_link_prompt,
+    };
+    let city = City::new_blank("/tmp/citygame-mac-yes-no-link.sc2", "Link").unwrap();
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::Road;
+    state.city.set_city_funds(1_010);
+    state.begin_network_drag(0, 86, NetworkKind::Road);
+    let candidate = state
+        .release_left_mouse_drag(false)
+        .road_neighbor_link
+        .unwrap();
+    assert_eq!(state.city.city_funds(), 1_000);
+    let link = MacNeighborLink::Road(candidate);
+    let lines = link.lines();
+    assert_eq!(
+        lines,
+        [
+            "Do you want to build a connection".to_owned(),
+            "to your neighbor for $1000?".to_owned()
+        ]
+    );
+    let rail = MacNeighborLink::Rail(RailNeighborLinkCandidate { endpoint: (0, 86) });
+    assert_eq!(rail.lines()[1], "to your neighbor for $1500?");
+
+    assert!(open_mac_neighbor_link_prompt(&mut state, link));
+    let dialog = CityInfoDialog::MacNeighborLink(link);
+    assert_eq!(state.city_info_dialog, Some(dialog));
+    assert!(dialog.holds_mac_simulation());
+    assert!(state.mac_yes_no_dialog_open());
+
+    // The first line is wider than the 132 px floor.
+    let window = (1000, 700);
+    let mac = EngineFidelity::Mac68k;
+    let rect = city_info_dialog_rect_for_engine(dialog, window, mac);
+    let widest = mac_yes_no_text_width(&lines[0]).max(mac_yes_no_text_width(&lines[1]));
+    assert!(widest > 132.0);
+    assert!((rect.w / rect.h - (widest + 20.0) / 73.0).abs() < 1e-4);
+    let centre = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    let hit = |yes| {
+        city_info_dialog_hit_test_for_engine(
+            centre(mac_yes_no_button_rect(rect, &lines, yes)),
+            window,
+            dialog,
+            mac,
+        )
+    };
+    assert_eq!(
+        hit(true),
+        Some(CityInfoDialogAction::AnswerMacNeighborLink(true))
+    );
+    assert_eq!(
+        hit(false),
+        Some(CityInfoDialogAction::AnswerMacNeighborLink(false))
+    );
+
+    state.close_city_info_dialog();
+    assert!(answer_mac_neighbor_link(&mut state, link, true));
+    assert_eq!(state.city.city_funds(), 0);
+    assert_eq!(state.city.text_overlay_at(0, 86), Some(0xfa));
+
+    // Win95 keeps its synchronous MessageBox.
+    state.engine_fidelity = EngineFidelity::Win95;
+    assert!(!open_mac_neighbor_link_prompt(&mut state, link));
+    assert_eq!(state.city_info_dialog, None);
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

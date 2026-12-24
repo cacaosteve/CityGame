@@ -725,8 +725,18 @@ pub(super) fn release_map_tools(
     show_rail_neighbor_link_confirmation(state, window, outcome.rail_neighbor_link);
     show_road_neighbor_link_confirmation(state, window, outcome.road_neighbor_link);
     let sound_effects = state.sound_effects_player(sound);
-    for effect in drag_release_sounds(state, &outcome) {
-        play_placement_sound(sound_effects, effect);
+    let release_sounds = drag_release_sounds(state, &outcome);
+    if matches!(
+        state.city_info_dialog,
+        Some(super::CityInfoDialog::MacNeighborLink(_))
+    ) {
+        // The Mac dispatcher requests the tool sound after the worker's
+        // YesNoDialog returns.
+        state.mac_neighbor_link_sounds = release_sounds;
+    } else {
+        for effect in release_sounds {
+            play_placement_sound(sound_effects, effect);
+        }
     }
     state.restore_pe_modifier_tool();
     if outcome.terrain_tiles > 0 {

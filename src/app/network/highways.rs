@@ -45,11 +45,10 @@ pub(in crate::app) use self::geometry::{
     place_highway_slope_delta1_xbld_refused,
 };
 #[cfg(test)]
+pub(in crate::app) use self::neighbor_links::highway_neighbor_link_is_available;
 pub(in crate::app) use self::neighbor_links::{
-    apply_highway_neighbor_link_confirmation, highway_neighbor_link_is_available,
-};
-pub(in crate::app) use self::neighbor_links::{
-    pe_highway_neighbor_link_origin_at, show_highway_neighbor_link_confirmation,
+    apply_highway_neighbor_link_confirmation, pe_highway_neighbor_link_origin_at,
+    show_highway_neighbor_link_confirmation,
 };
 pub(in crate::app) use self::onramps::{
     mac_onramp_compatible_road_mask, onramp_building_for_sides, onramp_sides,

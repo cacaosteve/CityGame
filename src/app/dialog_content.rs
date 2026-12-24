@@ -251,6 +251,8 @@ pub(super) enum CityInfoDialog {
         exit: (usize, usize),
         cost: u32,
     },
+    /// Mac neighbor-link offer in the CODE 2 `YesNoDialog`.
+    MacNeighborLink(MacNeighborLink),
     /// Highway water-worker selector dialog.
     HighwayWaterBridge {
         candidate: HighwayWaterBridgeCandidate,
@@ -283,6 +285,7 @@ impl CityInfoDialog {
                 | Self::RailBridge { .. }
                 | Self::PowerBridge { .. }
                 | Self::TunnelQuote { .. }
+                | Self::MacNeighborLink(_)
                 | Self::HighwayWaterBridge { .. }
                 | Self::StadiumTeam { .. }
                 | Self::Help
@@ -314,6 +317,7 @@ impl CityInfoDialog {
             Self::RailBridge { .. } => "Select Rail Bridge",
             Self::PowerBridge { .. } => "Select Power Bridge",
             Self::TunnelQuote { .. } => "Engineer's Report",
+            Self::MacNeighborLink(_) => "Neighbor Connection",
             Self::HighwayWaterBridge { .. } => "Select Highway Bridge",
             Self::StadiumTeam { .. } => "Select Stadium Team",
         }
@@ -337,6 +341,7 @@ impl CityInfoDialog {
             Self::RoadBridge { .. } => None,
             Self::RailBridge { .. } => None,
             Self::PowerBridge { .. } | Self::TunnelQuote { .. } => None,
+            Self::MacNeighborLink(_) => None,
             Self::HighwayWaterBridge { .. } | Self::StadiumTeam { .. } => None,
         }
     }
@@ -394,6 +399,7 @@ pub(super) enum CityInfoDialogAction {
     SelectRailBridge,
     SelectPowerBridge,
     ConfirmTunnel,
+    AnswerMacNeighborLink(bool),
     SelectHighwayWaterBridge(u8),
     /// Win95 Select Bridge INFO for a DIALOG 153 type.
     ShowBridgeInfo(u8),

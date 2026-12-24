@@ -61,6 +61,12 @@ pub(in crate::app) fn show_highway_neighbor_link_confirmation(
     if !highway_neighbor_link_is_available(state, candidate) {
         return;
     }
+    if crate::app::network::strokes::open_mac_neighbor_link_prompt(
+        state,
+        crate::app::network::MacNeighborLink::Highway(candidate),
+    ) {
+        return;
+    }
     let accepted = crate::app::map_interaction::ask_win95_yes_no(
         window,
         crate::app::network::strokes::NEIGHBOR_LINK_1500_TEXT,

@@ -15553,6 +15553,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         bridge_info: None,
         pending_win95_message: None,
         pending_win95_tunnel_quote: None,
+        mac_neighbor_link_sounds: Vec::new(),
         mac_status_title_cursor: None,
         mac_status_title_keys: Default::default(),
         map_shortcut_menu: None,

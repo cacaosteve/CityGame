@@ -54,7 +54,14 @@ pub(super) use highways::{
 };
 use strokes::sub_to_rail_surface_side;
 #[cfg(test)]
-pub(super) use strokes::{NEIGHBOR_LINK_1000_TEXT, NEIGHBOR_LINK_1500_TEXT};
+pub(super) use strokes::{
+    NEIGHBOR_LINK_1000_TEXT, NEIGHBOR_LINK_1500_TEXT, open_mac_neighbor_link_prompt,
+};
+pub(super) use strokes::{
+    answer_mac_neighbor_link, network_drag_path, pe_network_gate_connects_side,
+    pe_network_surface_edit_448e20, pe_network_surface_stroke_cost_448a90, power_line_drag_path,
+    show_rail_neighbor_link_confirmation, show_road_neighbor_link_confirmation,
+};
 #[cfg(test)]
 pub(super) use strokes::{
     apply_rail_neighbor_link_confirmation, apply_road_neighbor_link_confirmation,
@@ -71,11 +78,6 @@ pub(super) use strokes::{
     pe_road_candidate_xbld_allows_step_448f50, pe_road_next_stroke_tile_448f50,
     pe_road_stroke_plan_449bb0, pe_road_stroke_walk_init_448bc0, rail_neighbor_link_is_available,
     road_neighbor_link_is_available,
-};
-pub(super) use strokes::{
-    network_drag_path, pe_network_gate_connects_side, pe_network_surface_edit_448e20,
-    pe_network_surface_stroke_cost_448a90, power_line_drag_path,
-    show_rail_neighbor_link_confirmation, show_road_neighbor_link_confirmation,
 };
 
 // CODE 13's native WORD slope table at A5-0x494e overlaps its
@@ -171,6 +173,14 @@ pub(super) struct RoadNeighborLinkCandidate {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct RailNeighborLinkCandidate {
     pub(super) endpoint: (usize, usize),
+}
+
+/// A Mac neighbor-link offer waiting in the CODE 2 `YesNoDialog`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MacNeighborLink {
+    Road(RoadNeighborLinkCandidate),
+    Rail(RailNeighborLinkCandidate),
+    Highway(HighwayNeighborLinkCandidate),
 }
 
 /// PE MapTool / PlaceHighway funds table @ `0x4dc260` (dword per tool-id).

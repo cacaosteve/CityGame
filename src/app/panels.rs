@@ -250,8 +250,7 @@ impl ViewerState {
             self.push_win95_ordinances_panel(rect, solids, depth);
             return;
         }
-        if let CityInfoDialog::TunnelQuote { cost, .. } = dialog {
-            let lines = super::underground::mac_tunnel_quote_lines(cost);
+        if let Some(lines) = mac_yes_no_dialog_lines(dialog) {
             self.push_mac_yes_no_dialog(rect, solids, depth, &lines);
             return;
         }
@@ -334,7 +333,9 @@ impl ViewerState {
             CityInfoDialog::Query { x, y } => {
                 self.push_query_panel(rect, solids, depth + 1.0, x, y)
             }
-            CityInfoDialog::TunnelQuote { .. } => unreachable!("tunnel quote drawn above"),
+            CityInfoDialog::TunnelQuote { .. } | CityInfoDialog::MacNeighborLink(_) => {
+                unreachable!("Yes/No dialog drawn above")
+            }
             CityInfoDialog::StadiumTeam { available, .. } => {
                 for team in 0..5 {
                     if available & (1 << team) != 0 {

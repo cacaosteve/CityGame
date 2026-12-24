@@ -592,10 +592,12 @@ pub(super) fn handle_event(
             handle_window_event(event, &mut windows, state, input, sound, city_music);
         }
         Event::KeyDown { keycode, .. } if state.mac_yes_no_dialog_open() => {
-            if matches!(keycode, Some(Keycode::Return | Keycode::KpEnter)) {
+            if let (Some(Keycode::Return | Keycode::KpEnter), Some(dialog)) =
+                (keycode, state.city_info_dialog)
+            {
                 apply_city_info_dialog_action(
                     state,
-                    CityInfoDialogAction::ConfirmTunnel,
+                    super::super::dialog_input::mac_yes_no_action(dialog, true),
                     windows.renderer.size(),
                     pixel_scale(windows.window, windows.renderer.size()),
                     windows.video,

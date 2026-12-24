@@ -60,8 +60,59 @@ pub(in crate::app) fn show_road_neighbor_link_confirmation(
     if !road_neighbor_link_is_available(state, candidate) {
         return;
     }
+    if open_mac_neighbor_link_prompt(state, super::super::MacNeighborLink::Road(candidate)) {
+        return;
+    }
     let accepted = crate::app::map_interaction::ask_win95_yes_no(window, NEIGHBOR_LINK_1000_TEXT);
     apply_road_neighbor_link_confirmation(state, candidate, accepted);
+}
+
+impl super::super::MacNeighborLink {
+    /// CODE 13 templates `ffffb8f8` (road, $1000) and `ffffb904` (rail and
+    /// highway, $1500).
+    pub(in crate::app) fn lines(self) -> [String; 2] {
+        let text = match self {
+            Self::Road(_) => NEIGHBOR_LINK_1000_TEXT,
+            Self::Rail(_) | Self::Highway(_) => NEIGHBOR_LINK_1500_TEXT,
+        };
+        let (first, second) = text.split_once('\n').expect("two-line prompt");
+        [first.to_owned(), second.to_owned()]
+    }
+}
+
+/// Mac road (`0x485e`), rail (`0x4ab2`) and highway (`0x20b8`) links ask
+/// through the CODE 2 `YesNoDialog`, which CityGame holds as a modal dialog.
+pub(in crate::app) fn open_mac_neighbor_link_prompt(
+    state: &mut ViewerState,
+    link: super::super::MacNeighborLink,
+) -> bool {
+    if state.engine_fidelity.uses_win95() {
+        return false;
+    }
+    if state.city_info_dialog.is_none() {
+        state.open_city_info_dialog(crate::app::CityInfoDialog::MacNeighborLink(link));
+    }
+    true
+}
+
+pub(in crate::app) fn answer_mac_neighbor_link(
+    state: &mut ViewerState,
+    link: super::super::MacNeighborLink,
+    accepted: bool,
+) -> bool {
+    match link {
+        super::super::MacNeighborLink::Road(candidate) => {
+            apply_road_neighbor_link_confirmation(state, candidate, accepted)
+        }
+        super::super::MacNeighborLink::Rail(candidate) => {
+            apply_rail_neighbor_link_confirmation(state, candidate, accepted)
+        }
+        super::super::MacNeighborLink::Highway(candidate) => {
+            super::super::highways::apply_highway_neighbor_link_confirmation(
+                state, candidate, accepted,
+            )
+        }
+    }
 }
 
 pub(in crate::app) fn rail_neighbor_link_is_available(
@@ -116,6 +167,9 @@ pub(in crate::app) fn show_rail_neighbor_link_confirmation(
         return;
     };
     if !rail_neighbor_link_is_available(state, candidate) {
+        return;
+    }
+    if open_mac_neighbor_link_prompt(state, super::super::MacNeighborLink::Rail(candidate)) {
         return;
     }
     let accepted = crate::app::map_interaction::ask_win95_yes_no(window, NEIGHBOR_LINK_1500_TEXT);

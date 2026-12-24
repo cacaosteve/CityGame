@@ -3,7 +3,10 @@
 use super::dialog_content::*;
 use super::dialog_layout::*;
 use super::map_interaction::show_win95_message;
-use super::network::{show_rail_neighbor_link_confirmation, show_road_neighbor_link_confirmation};
+use super::network::{
+    answer_mac_neighbor_link, show_rail_neighbor_link_confirmation,
+    show_road_neighbor_link_confirmation,
+};
 use super::*;
 
 pub(super) fn handle_modal_pointer_down(
@@ -554,6 +557,18 @@ pub(super) fn apply_city_info_dialog_action(
                 }
             }
         }
+        CityInfoDialogAction::AnswerMacNeighborLink(accepted) => {
+            if let Some(CityInfoDialog::MacNeighborLink(link)) = state.city_info_dialog {
+                state.close_city_info_dialog();
+                answer_mac_neighbor_link(state, link, accepted);
+                let sounds = std::mem::take(&mut state.mac_neighbor_link_sounds);
+                let player = state.sound_effects_player(sound);
+                for effect in sounds {
+                    play_placement_sound(player, effect);
+                }
+                state.update_window_title(video, window.id());
+            }
+        }
         CityInfoDialogAction::ConfirmTunnel => {
             if state.accept_mac_tunnel_quote() > 0 {
                 state.play_click_sound(sound);
@@ -621,6 +636,14 @@ pub(super) fn handle_modal_pointer_up(
     false
 }
 
+pub(super) fn mac_yes_no_action(dialog: CityInfoDialog, yes: bool) -> CityInfoDialogAction {
+    match dialog {
+        CityInfoDialog::MacNeighborLink(_) => CityInfoDialogAction::AnswerMacNeighborLink(yes),
+        _ if yes => CityInfoDialogAction::ConfirmTunnel,
+        _ => CityInfoDialogAction::Close,
+    }
+}
+
 pub(super) fn city_info_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
@@ -658,15 +681,11 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
             }),
         };
     }
-    if let CityInfoDialog::TunnelQuote { cost, .. } = active_dialog {
-        let lines = underground::mac_tunnel_quote_lines(cost);
-        return if point_in_float_rect(screen, mac_yes_no_button_rect(dialog, &lines, true)) {
-            Some(CityInfoDialogAction::ConfirmTunnel)
-        } else if point_in_float_rect(screen, mac_yes_no_button_rect(dialog, &lines, false)) {
-            Some(CityInfoDialogAction::Close)
-        } else {
-            None
-        };
+    if let Some(lines) = mac_yes_no_dialog_lines(active_dialog) {
+        let answer = [true, false].into_iter().find(|&yes| {
+            point_in_float_rect(screen, mac_yes_no_button_rect(dialog, &lines, yes))
+        })?;
+        return Some(mac_yes_no_action(active_dialog, answer));
     }
     let close = if active_dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
         win95_ordinance_ok_rect(dialog)

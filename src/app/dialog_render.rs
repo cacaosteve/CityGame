@@ -250,56 +250,62 @@ impl ViewerState {
         }
     }
 
+    /// Mac: CODE 2 `0xf10` YesNoDialog with template `ffffb9ba`. Win95: the
+    /// `AfxMessageBox(0xf0, MB_YESNO)` box captioned with the app name.
     pub(super) fn push_military_base_dialog(
         &self,
         window_size: (u32, u32),
         solids: &mut Vec<UiSolid>,
     ) {
-        let Some(dialog) = &self.military_base_dialog else {
+        if self.military_base_dialog.is_none() {
             return;
-        };
-        let rect = military_base_dialog_rect(window_size);
-        let accept = military_base_accept_rect(rect);
-        let decline = military_base_decline_rect(rect);
+        }
+        let fidelity = self.engine_fidelity;
+        let rect = military_base_dialog_rect(window_size, fidelity);
         let depth = ui::UI_DEPTH + 260.0;
-        let scale = 3.0;
-        let title = "Military Base";
-        let body = "The military wants a base in your city.";
-
-        push_ui_rect(solids, rect, [0.66, 0.66, 0.66, 1.0], depth);
-        push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
-        ui::push_pixel_text(
+        if !fidelity.uses_win95() {
+            self.push_mac_yes_no_dialog(rect, solids, depth, &mac_military_offer_lines());
+            return;
+        }
+        let ((w, _), lines) = win95_military_offer_layout();
+        let u = rect.w / w;
+        let black = [0.0, 0.0, 0.0, 1.0];
+        push_ui_rect(solids, rect, [0.75, 0.75, 0.75, 1.0], depth);
+        push_ui_bevel(solids, rect, 3.0 * u, false, depth + 0.1);
+        let caption = FloatRect {
+            h: 18.0 * u,
+            ..rect
+        };
+        push_ui_rect(solids, caption, [0.0, 0.0, 0.5, 1.0], depth + 0.2);
+        ui::push_pixel_text_preserving_case(
             solids,
-            title,
-            rect.x + (rect.w - ui::pixel_text_width(title, scale)) * 0.5,
-            rect.y + 16.0,
-            scale,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.2,
+            "SimCity 2000",
+            rect.x + 4.0 * u,
+            rect.y + 4.0 * u,
+            1.75 * u,
+            [1.0, 1.0, 1.0, 1.0],
+            depth + 0.3,
         );
-        ui::push_pixel_text(
-            solids,
-            body,
-            rect.x + (rect.w - ui::pixel_text_width(body, 2.0)) * 0.5,
-            rect.y + 56.0,
-            2.0,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.2,
-        );
-        push_dialog_button(
-            solids,
-            accept,
-            "Accept",
-            dialog.pressed == Some(MilitaryBaseDialogAction::Accept),
-            depth + 0.5,
-        );
-        push_dialog_button(
-            solids,
-            decline,
-            "Decline",
-            dialog.pressed == Some(MilitaryBaseDialogAction::Decline),
-            depth + 0.5,
-        );
+        for (index, line) in lines.iter().enumerate() {
+            ui::push_pixel_text_preserving_case(
+                solids,
+                line,
+                rect.x + 12.0 * u,
+                rect.y + (18.0 + 12.0 + 16.0 * index as f32 + 4.0) * u,
+                1.75 * u,
+                black,
+                depth + 0.3,
+            );
+        }
+        for (yes, label) in [(true, "Yes"), (false, "No")] {
+            push_win95_bridge_button(
+                solids,
+                military_base_button_rect(rect, fidelity, yes),
+                label,
+                u,
+                depth + 0.3,
+            );
+        }
     }
 
     /// Mac pickers draw the `SPRT` 130 sprite `500 + building` (`[d40e]`,

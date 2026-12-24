@@ -165,6 +165,7 @@ impl ViewerState {
         match placed {
             Some((base_type, center)) => {
                 self.finish_military_base_offer(base_type);
+                self.show_military_result(base_type);
                 self.city.mark_all_dirty();
                 self.query_is_inspect = false;
                 // PE Game_CenterOnTileCoords after army/AF/naval/silo placement.
@@ -183,8 +184,33 @@ impl ViewerState {
             }
             None => {
                 self.decline_military_base_offer_with_message("Military Base Declined");
+                self.show_military_result(MILITARY_BASE_DECLINED);
                 false
             }
+        }
+    }
+
+    /// PE `0x41442e` / `0x4147a2` / `0x4147b8`: `AfxMessageBox` of string
+    /// `0xf1` (army), `0xf2` (air force), `0xf3` (navy), `0xf4` (silos) or
+    /// `0x19b` (no site). Mac CODE 14 uses its `0x12fe` text box.
+    fn show_military_result(&mut self, base_type: u32) {
+        if self.engine_fidelity.uses_win95() {
+            self.pending_win95_message = Some(
+                match base_type {
+                    MILITARY_BASE_ARMY => "The Army has built a base in your city.",
+                    MILITARY_BASE_AIR_FORCE => "An Air Force base has been placed here.",
+                    MILITARY_BASE_NAVY => "A Naval base is built on your coastline.",
+                    MILITARY_BASE_MISSILE_SILOS => {
+                        "Six missile sites have been placed in your city."
+                    }
+                    _ => "The military is unable to find a suitable\nlocation for a base near your city.  You\nhave the thanks of the nation for your\npatriotic acquiesence.  SALUTE!!",
+                }
+                .to_owned(),
+            );
+        } else {
+            self.open_mac_text_notice(super::mac_loop_scheduler::MacNoticeText::Military(
+                base_type,
+            ));
         }
     }
 

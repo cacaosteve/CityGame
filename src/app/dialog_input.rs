@@ -59,11 +59,11 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if state.military_base_dialog.is_some() {
-        if let Some(action) = military_base_dialog_hit_test(screen, window_size) {
+        if let Some(action) =
+            military_base_dialog_hit_test(screen, window_size, state.engine_fidelity)
+        {
             state.handle_military_base_dialog_mouse_down(action);
             state.play_click_sound(sound);
-        } else if !point_in_military_base_dialog(screen, window_size) {
-            state.decline_military_base_offer();
         }
         return true;
     }
@@ -626,6 +626,7 @@ pub(super) fn handle_modal_pointer_up(
         state.handle_military_base_dialog_mouse_up(military_base_dialog_hit_test(
             screen,
             window_size,
+            state.engine_fidelity,
         ));
         state.update_window_title(video, window.id());
         return true;

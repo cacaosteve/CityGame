@@ -19,7 +19,8 @@ fn draw_mac_notice(
     };
     let natural_w = match text {
         super::mac_loop_scheduler::MacNoticeText::FiscalCrisis => 226.0,
-        super::mac_loop_scheduler::MacNoticeText::EngineersReport(_) => {
+        super::mac_loop_scheduler::MacNoticeText::EngineersReport(_)
+        | super::mac_loop_scheduler::MacNoticeText::Military(_) => {
             lines
                 .iter()
                 .map(|line| line_width(line))

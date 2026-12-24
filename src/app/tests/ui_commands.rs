@@ -6869,6 +6869,76 @@ fn win95_game_over_outcomes_use_dialog_163() {
 }
 
 #[test]
+fn military_offer_uses_the_native_yes_no_dialogs() {
+    use crate::app::dialog_content::MilitaryBaseDialogAction;
+    use crate::app::dialog_layout::*;
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    let window = (1000, 700);
+    let centre = |r: FloatRect| Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+
+    // Mac CODE 14 0x15d2: YesNoDialog(ffffb9ba).
+    let lines = mac_military_offer_lines();
+    assert_eq!(lines[3], "Do you grant land to the military?");
+    let mac = military_base_dialog_rect(window, EngineFidelity::Mac68k);
+    assert_eq!(mac, mac_yes_no_dialog_rect(window, &lines));
+    for yes in [true, false] {
+        assert_eq!(
+            military_base_button_rect(mac, EngineFidelity::Mac68k, yes),
+            mac_yes_no_button_rect(mac, &lines, yes)
+        );
+    }
+    let yes = military_base_button_rect(mac, EngineFidelity::Mac68k, true);
+    assert_eq!(
+        military_base_dialog_hit_test(centre(yes), window, EngineFidelity::Mac68k),
+        Some(MilitaryBaseDialogAction::Accept)
+    );
+    // Clicks outside the buttons are ignored, not a decline.
+    assert_eq!(
+        military_base_dialog_hit_test(Vec2::new(2.0, 2.0), window, EngineFidelity::Mac68k),
+        None
+    );
+
+    // Win95 0x4142cb: AfxMessageBox(0xf0, MB_YESNO), Yes left of No.
+    let ((w, h), win_lines) = win95_military_offer_layout();
+    assert!(win_lines.len() > 1);
+    assert!(
+        win_lines
+            .iter()
+            .all(|line| win95_system_font_width(line) <= 400)
+    );
+    assert_eq!(win_lines.join(" "), PE_MILITARY_OFFER_TEXT);
+    let win = military_base_dialog_rect(window, EngineFidelity::Win95);
+    assert!((win.w / win.h - w / h).abs() < 1e-4);
+    let win_yes = military_base_button_rect(win, EngineFidelity::Win95, true);
+    let win_no = military_base_button_rect(win, EngineFidelity::Win95, false);
+    assert!(win_yes.x < win_no.x && win_yes.y == win_no.y);
+    assert_eq!(
+        military_base_dialog_hit_test(centre(win_no), window, EngineFidelity::Win95),
+        Some(MilitaryBaseDialogAction::Decline)
+    );
+
+    // Mac results go to the CODE 2 0x12fe text box.
+    let mut state = test_state(blank_city_layout_fixture("military.cty", "Military"));
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_military_base_dialog();
+    let placed = state.accept_military_base_offer();
+    let notice = state.mac_loop_scheduler.notice.expect("result notice");
+    let MacNoticeText::Military(base_type) = notice.text else {
+        panic!("expected the military result box, got {:?}", notice.text);
+    };
+    assert_eq!(placed, base_type != MILITARY_BASE_DECLINED);
+    assert_eq!(
+        MacNoticeText::Military(MILITARY_BASE_ARMY).lines(),
+        ["The army has built a base in your city."]
+    );
+    assert_eq!(
+        MacNoticeText::Military(MILITARY_BASE_DECLINED).lines()[3],
+        "patriotic acquiesence.  SALUTE!!"
+    );
+    assert_eq!(state.pending_win95_message, None);
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

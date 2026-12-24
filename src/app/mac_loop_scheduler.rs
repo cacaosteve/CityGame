@@ -115,6 +115,10 @@ pub(super) enum MacNoticeText {
     /// CODE 13's bridge refusals: template `ffffb38c` ("Engineers Report:")
     /// with the message in its second slot.
     EngineersReport(&'static str),
+    /// CODE 14's military results through jump-table `0x24a`: templates
+    /// `ffffb9ce` (army), `b9d6` (air force), `b9de` (navy), `b9e6`
+    /// (silos) and `b9ee` (no site), keyed by the saved base type.
+    Military(u32),
 }
 
 impl MacNoticeText {
@@ -127,6 +131,22 @@ impl MacNoticeText {
                 "expenditures.",
             ],
             Self::EngineersReport(message) => vec!["Engineers Report:", message],
+            Self::Military(base_type) => match base_type {
+                super::MILITARY_BASE_ARMY => vec!["The army has built a base in your city."],
+                super::MILITARY_BASE_AIR_FORCE => {
+                    vec!["An air force base has been placed here."]
+                }
+                super::MILITARY_BASE_NAVY => vec!["A naval base is built on your coastline."],
+                super::MILITARY_BASE_MISSILE_SILOS => {
+                    vec!["Six missile sites are placed in your city."]
+                }
+                _ => vec![
+                    "The military is unable to find a suitable",
+                    "location for a base near your city.  You",
+                    "have the thanks of the nation for your",
+                    "patriotic acquiesence.  SALUTE!!",
+                ],
+            },
         }
     }
 }
@@ -418,8 +438,13 @@ impl ViewerState {
     /// A tool action's CODE 13 refusal; the scheduler is not running, so the
     /// box only holds input until it is dismissed or times out.
     pub(super) fn open_mac_engineers_notice(&mut self, message: &'static str) {
+        self.open_mac_text_notice(MacNoticeText::EngineersReport(message));
+    }
+
+    /// CODE 2 `0x12fe` text box without a scheduler continuation.
+    pub(super) fn open_mac_text_notice(&mut self, text: MacNoticeText) {
         self.mac_loop_scheduler.notice = Some(MacNotice {
-            text: MacNoticeText::EngineersReport(message),
+            text,
             start_tick: self.mac_loop_scheduler.current_tick(),
             dismissed: false,
             button_down: false,
@@ -431,7 +456,10 @@ impl ViewerState {
     pub(super) fn expire_mac_engineers_notice(&mut self) {
         let now = self.mac_loop_scheduler.current_tick();
         if self.mac_loop_scheduler.notice.is_some_and(|notice| {
-            matches!(notice.text, MacNoticeText::EngineersReport(_)) && !notice.holds_dispatch(now)
+            matches!(
+                notice.text,
+                MacNoticeText::EngineersReport(_) | MacNoticeText::Military(_)
+            ) && !notice.holds_dispatch(now)
         }) {
             self.mac_loop_scheduler.notice = None;
         }

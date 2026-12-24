@@ -1342,50 +1342,81 @@ pub(super) fn win95_team_dialog_hit_test(
         .map(|(_, sport)| SignDialogAction::PickTeam(sport))
 }
 
-pub(super) fn military_base_dialog_rect(window_size: (u32, u32)) -> FloatRect {
-    let w = 420.0;
-    let h = 150.0;
-    FloatRect {
-        x: (window_size.0 as f32 - w) * 0.5,
-        y: (window_size.1 as f32 - h) * 0.5,
-        w,
-        h,
+/// Mac CODE 14 `0x15d2` passes template `ffffb9ba` to YesNoDialog
+/// (jump-table `0x242`).
+pub(super) const MAC_MILITARY_OFFER_LINES: [&str; 4] = [
+    "Your nation's military is interested in building",
+    "a base on your cities soil.  This could mean extra",
+    "revenues.  It could also raise new problems.",
+    "Do you grant land to the military?",
+];
+
+/// PE `0x4142cb`: `AfxMessageBox(0xf0, MB_YESNO)`.
+pub(super) const PE_MILITARY_OFFER_TEXT: &str = "Your Nation's Military is Interested in Building a Base on Your City's Soil.  This Could Mean Extra Revenues.  It Could Also Raise New Problems. Do You Grant Land to the Military?";
+
+pub(super) fn mac_military_offer_lines() -> Vec<String> {
+    MAC_MILITARY_OFFER_LINES
+        .iter()
+        .map(|line| (*line).to_owned())
+        .collect()
+}
+
+/// Native pixels of the Win95 Yes/No message box: System-font text wrapped at
+/// 400 px under an 18 px caption, then 75 x 23 Yes and No buttons 6 px apart,
+/// centred, with 12 px margins. Returns (client size, text lines).
+pub(super) fn win95_military_offer_layout() -> ((f32, f32), Vec<String>) {
+    let lines = win95_word_break(PE_MILITARY_OFFER_TEXT, 400);
+    let tw = lines
+        .iter()
+        .map(|line| win95_system_font_width(line))
+        .max()
+        .unwrap_or(0) as f32;
+    let th = 16.0 * lines.len() as f32;
+    let w = (tw + 24.0).max(2.0 * 75.0 + 6.0 + 24.0);
+    ((w, 18.0 + 12.0 + th + 12.0 + 23.0 + 12.0), lines)
+}
+
+pub(super) fn military_base_dialog_rect(
+    window_size: (u32, u32),
+    fidelity: EngineFidelity,
+) -> FloatRect {
+    if fidelity.uses_win95() {
+        let ((w, h), _) = win95_military_offer_layout();
+        responsive_picker_rect(window_size, w * 2.0, h * 2.0)
+    } else {
+        mac_yes_no_dialog_rect(window_size, &mac_military_offer_lines())
     }
 }
 
-pub(super) fn military_base_accept_rect(dialog: FloatRect) -> FloatRect {
-    FloatRect {
-        x: dialog.x + dialog.w - 196.0,
-        y: dialog.y + dialog.h - 44.0,
-        w: 84.0,
-        h: 28.0,
+pub(super) fn military_base_button_rect(
+    dialog: FloatRect,
+    fidelity: EngineFidelity,
+    yes: bool,
+) -> FloatRect {
+    if fidelity.uses_win95() {
+        let ((w, h), _) = win95_military_offer_layout();
+        let u = dialog.w / w;
+        let left = ((w - (2.0 * 75.0 + 6.0)) / 2.0).trunc() + if yes { 0.0 } else { 81.0 };
+        FloatRect {
+            x: dialog.x + left * u,
+            y: dialog.y + (h - 12.0 - 23.0) * u,
+            w: 75.0 * u,
+            h: 23.0 * u,
+        }
+    } else {
+        mac_yes_no_button_rect(dialog, &mac_military_offer_lines(), yes)
     }
-}
-
-pub(super) fn military_base_decline_rect(dialog: FloatRect) -> FloatRect {
-    FloatRect {
-        x: dialog.x + dialog.w - 100.0,
-        y: dialog.y + dialog.h - 44.0,
-        w: 80.0,
-        h: 28.0,
-    }
-}
-
-pub(super) fn point_in_military_base_dialog(screen: Vec2, window_size: (u32, u32)) -> bool {
-    point_in_float_rect(screen, military_base_dialog_rect(window_size))
 }
 
 pub(super) fn military_base_dialog_hit_test(
     screen: Vec2,
     window_size: (u32, u32),
+    fidelity: EngineFidelity,
 ) -> Option<MilitaryBaseDialogAction> {
-    let dialog = military_base_dialog_rect(window_size);
-    if !point_in_float_rect(screen, dialog) {
-        return None;
-    }
-    if point_in_float_rect(screen, military_base_accept_rect(dialog)) {
+    let dialog = military_base_dialog_rect(window_size, fidelity);
+    if point_in_float_rect(screen, military_base_button_rect(dialog, fidelity, true)) {
         Some(MilitaryBaseDialogAction::Accept)
-    } else if point_in_float_rect(screen, military_base_decline_rect(dialog)) {
+    } else if point_in_float_rect(screen, military_base_button_rect(dialog, fidelity, false)) {
         Some(MilitaryBaseDialogAction::Decline)
     } else {
         None

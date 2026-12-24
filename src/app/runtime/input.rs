@@ -1102,11 +1102,7 @@ fn handle_keyboard_event(
                 state.cancel_sign_dialog();
                 video.text_input().stop(window);
             } else if state.military_base_dialog.is_some() {
-                if state.engine_fidelity.uses_win95() {
-                    state.decline_military_base_offer();
-                } else {
-                    state.accept_military_base_offer();
-                }
+                // Neither YesNoDialog nor an MB_YESNO box answers Escape.
             } else if state.cancel_picker_from_key(true) {
             } else if state.mac_newspaper.detail_open {
                 state.close_mac_paper_detail();
@@ -1127,9 +1123,9 @@ fn handle_keyboard_event(
             ..
         } if state.cancel_picker_from_key(false) => {}
         Event::KeyDown {
-            keycode: Some(Keycode::Return),
+            keycode: Some(Keycode::Return | Keycode::KpEnter),
             ..
-        } if state.military_base_dialog.is_some() && !state.engine_fidelity.uses_win95() => {
+        } if state.military_base_dialog.is_some() => {
             state.accept_military_base_offer();
         }
         Event::KeyDown {
@@ -1736,7 +1732,6 @@ fn handle_mouse_event(
                 return Ok(());
             }
             if state.military_base_dialog.is_some() {
-                state.decline_military_base_offer();
                 input.painting = false;
                 input.dragging = false;
                 return Ok(());
@@ -1825,6 +1820,7 @@ fn handle_mouse_event(
             state.handle_military_base_dialog_mouse_up(military_base_dialog_hit_test(
                 screen,
                 renderer.size(),
+                state.engine_fidelity,
             ));
             input.dragging = false;
             input.painting = false;

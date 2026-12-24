@@ -10091,6 +10091,11 @@ fn military_base_offer_accept_places_air_force_plot() {
         "military plot cells need ZONE_CORNER_ALL like vacant RCI"
     );
     assert_eq!(state.query_line, "Air Force Base Established");
+    // PE 0x41442e: AfxMessageBox(0xf2).
+    assert_eq!(
+        state.pending_win95_message.as_deref(),
+        Some("An Air Force base has been placed here.")
+    );
 }
 
 #[test]
@@ -10106,6 +10111,10 @@ fn military_base_offer_decline_marks_declined() {
         Some(MILITARY_BASE_DECLINED)
     );
     assert_eq!(state.query_line, "Military Base Declined");
+    assert_eq!(
+        state.pending_win95_message, None,
+        "IDNO shows no result box"
+    );
 }
 
 #[test]
@@ -10133,6 +10142,10 @@ fn military_base_offer_accept_places_missile_silos_when_no_land_plot() {
         Some(MILITARY_BASE_MISSILE_SILOS)
     );
     assert_eq!(state.query_line, "Missile Silos Established");
+    assert_eq!(
+        state.pending_win95_message.as_deref(),
+        Some("Six missile sites have been placed in your city.")
+    );
     let military_tiles = (0..CITY_HEIGHT)
         .flat_map(|y| (0..CITY_WIDTH).map(move |x| (x, y)))
         .filter(|&(x, y)| {

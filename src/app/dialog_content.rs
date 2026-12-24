@@ -316,7 +316,8 @@ impl CityInfoDialog {
             Self::Graphs => "City Graphs",
             Self::Industry => "Industry",
             Self::Budget => "Budget",
-            Self::FiscalCrisis => "Fiscal Crisis",
+            // MFC `AfxMessageBox` captions with the application name.
+            Self::FiscalCrisis => "SimCity 2000",
             Self::ScenarioFailed => "Scenario Failed",
             Self::ScenarioWon => "Scenario Won",
             Self::Bankruptcy => "Bankrupt",
@@ -399,6 +400,10 @@ pub(super) fn mac_picture_dialog(
         _ => None,
     }
 }
+
+/// PE `0x473576`: `AfxMessageBox(0x124, MB_OK)` after a negative January
+/// settlement with Auto-Budget on.
+pub(super) const PE_FISCAL_CRISIS_TEXT: &str = "Due to the current fiscal crisis, the city council urges you to cut back drastically on city expenditures.";
 
 /// PE `0x4149b0` passes `Bitmaps\<id>.bmp` and an RT_STRING to the DIALOG
 /// 163 class (`0x42b870`): case 0 bitmap 403 with string `0x11e`, case 1

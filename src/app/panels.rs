@@ -303,7 +303,7 @@ impl ViewerState {
                 let mut y = rect.y + 70.0;
                 let body_scale = 2.0;
                 for line in wrap_dialog_text(
-                    "The city council urges cuts in spending. Auto-Budget has been turned off. Review taxes and service funding before the next annual budget.",
+                    PE_FISCAL_CRISIS_TEXT,
                     ((rect.w - 48.0) / (6.0 * body_scale)).max(1.0) as usize,
                 ) {
                     ui::push_pixel_text(

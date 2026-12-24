@@ -20195,7 +20195,12 @@ fn pe_fiscal_notice_live_january_waits_after_settlement_without_pausing_speed() 
         );
         assert_eq!(
             state.city_info_dialog.map(|dialog| dialog.title()),
-            Some("Fiscal Crisis")
+            Some("SimCity 2000")
+        );
+        // RT_STRING 0x124, without its trailing newline.
+        assert_eq!(
+            crate::app::dialogs::PE_FISCAL_CRISIS_TEXT,
+            "Due to the current fiscal crisis, the city council urges you to cut back drastically on city expenditures."
         );
         assert!(!auto_budget_enabled_for_engine(
             &state.city,

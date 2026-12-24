@@ -361,6 +361,23 @@ impl ViewerState {
         }
     }
 
+    /// The selected-tool line and whether it shows an unaffordable cost.
+    pub(in crate::app) fn status_panel_tool_title(&self) -> (String, bool) {
+        if self.engine_fidelity.uses_win95()
+            && self.mode == crate::city::AppMode::CityView
+            && let Some(title) = super::super::tool_controller::pe_tool_status_title(
+                self.tool,
+                self.city.city_funds(),
+            )
+        {
+            return title;
+        }
+        let tool = self
+            .selected_tool_status_line()
+            .unwrap_or_else(|| self.tool.label().into());
+        (tool, false)
+    }
+
     pub(in crate::app) fn push_status_panel(
         &self,
         size: (u32, u32),
@@ -441,10 +458,7 @@ impl ViewerState {
             }
         }
         let max_chars = ((rect.w - 60.0 * s) / (4.0 * 1.8 * s)).floor().max(1.0) as usize;
-        let tool = self
-            .selected_tool_status_line()
-            .unwrap_or_else(|| self.tool.label().into());
-        let title = tool;
+        let (title, unaffordable) = self.status_panel_tool_title();
         for (row, line) in std::iter::once(title)
             .chain(
                 wrap_dialog_text(&self.status_panel_notice(), max_chars)
@@ -460,7 +474,11 @@ impl ViewerState {
                 rect.x + 12.0 * s,
                 rect.y + (5.0 + 18.0 * row as f32) * s,
                 1.8 * s,
-                ink,
+                if row == 0 && unaffordable {
+                    [1.0, 0.0, 0.0, 1.0]
+                } else {
+                    ink
+                },
                 depth + 1.0,
             );
         }

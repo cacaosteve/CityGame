@@ -238,8 +238,8 @@ pub(super) fn tool_build_cost(tool: EditTool) -> Option<u32> {
         EditTool::Water | EditTool::Stream => Some(100),
         EditTool::ZoneResidential
         | EditTool::ZoneCommercial
-        | EditTool::ZoneIndustrial
-        | EditTool::DeZone => Some(5),
+        | EditTool::ZoneIndustrial => Some(5),
+        EditTool::DeZone => Some(1),
         EditTool::ZoneResidentialDense
         | EditTool::ZoneCommercialDense
         | EditTool::ZoneIndustrialDense => Some(10),
@@ -274,6 +274,95 @@ pub(super) fn tool_build_cost(tool: EditTool) -> Option<u32> {
 
 pub(super) fn format_tool_cost_status(label: &str, cost: u32) -> String {
     format!("{label} ${}", format_number(cost))
+}
+
+/// Win95 InitInstance (`0x405767`) loads the 18 x 12 tool-name string table
+/// `0x4e9a58` (ids `0x54..0xb5`) into `[0x4c94c8]`; `0x406fd0` shows the
+/// selected group/sub-tool's name and its `0x4dc140` cost.
+pub(super) const PE_TOOL_STATUS: &[(EditTool, &str, u32)] = &[
+    (EditTool::Bulldoze, "Demolish/Clear", 1),
+    (EditTool::LevelTerrain, "Level Terrain", 25),
+    (EditTool::RaiseTerrain, "Raise Terrain", 25),
+    (EditTool::LowerTerrain, "Lower Terrain", 25),
+    (EditTool::DeZone, "De-zone", 1),
+    (EditTool::Trees, "Trees", 3),
+    (EditTool::Water, "Water", 100),
+    (EditTool::DispatchPolice, "Dispatch Police", 0),
+    (EditTool::DispatchFirefighters, "Dispatch Firefighters", 0),
+    (EditTool::DispatchMilitary, "Dispatch Military", 0),
+    (EditTool::Power, "Power Lines", 2),
+    (EditTool::PowerPlant, "Power Plant", 0),
+    (EditTool::PowerPlantCoal, "Coal Power", 4000),
+    (EditTool::PowerPlantHydro, "Hydro Electric", 400),
+    (EditTool::PowerPlantOil, "Oil Power", 6600),
+    (EditTool::PowerPlantGas, "Gas Power", 2000),
+    (EditTool::PowerPlantNuclear, "Nuclear", 15000),
+    (EditTool::PowerPlantWind, "Wind Power", 100),
+    (EditTool::PowerPlantSolar, "Solar Power", 1300),
+    (EditTool::PowerPlantMicrowave, "Microwave", 28000),
+    (EditTool::PowerPlantFusion, "Fusion", 40000),
+    (EditTool::Pipes, "Pipes", 3),
+    (EditTool::WaterPump, "Water Pump", 100),
+    (EditTool::WaterTower, "Water Tower", 250),
+    (EditTool::WaterTreatment, "Treatment", 500),
+    (EditTool::Desalinization, "Desalinization", 1000),
+    (EditTool::MayorHouse, "Mayor's House", 0),
+    (EditTool::CityHall, "City Hall", 0),
+    (EditTool::Statue, "Statue", 0),
+    (EditTool::BraunLlamaDome, "Braun Llama Dome", 0),
+    (EditTool::Arcologies, "Arcologies", 0),
+    (EditTool::ArcologyPlymouth, "Plymoth Arco", 100_000),
+    (EditTool::ArcologyForest, "Forest Arco", 120_000),
+    (EditTool::ArcologyDarco, "Darco", 150_000),
+    (EditTool::ArcologyLaunch, "Launch Arco", 200_000),
+    (EditTool::Road, "Road", 10),
+    (EditTool::Highway, "Highway", 100),
+    (EditTool::Tunnel, "Tunnel", 150),
+    (EditTool::Onramp, "Onramp", 25),
+    (EditTool::BusDepot, "Bus Depot", 250),
+    (EditTool::Rail, "Rail", 25),
+    (EditTool::Subway, "Subway", 100),
+    (EditTool::RailDepot, "Rail Depot", 500),
+    (EditTool::SubStation, "Sub Station", 250),
+    (EditTool::SubToRail, "Sub<-->Rail", 250),
+    (EditTool::Seaport, "Seaport", 150),
+    (EditTool::Airport, "Airport", 250),
+    (EditTool::ZoneResidential, "Light Residential", 5),
+    (EditTool::ZoneResidentialDense, "Dense Residential", 10),
+    (EditTool::ZoneCommercial, "Light Commercial", 5),
+    (EditTool::ZoneCommercialDense, "Dense Commercial", 10),
+    (EditTool::ZoneIndustrial, "Light Industrial", 5),
+    (EditTool::ZoneIndustrialDense, "Dense Industrial", 10),
+    (EditTool::School, "School", 250),
+    (EditTool::College, "College", 1000),
+    (EditTool::Library, "Library", 500),
+    (EditTool::Museum, "Museum", 1000),
+    (EditTool::Police, "Police", 500),
+    (EditTool::FireStation, "Fire Station", 500),
+    (EditTool::Hospital, "Hospital", 500),
+    (EditTool::Prison, "Prison", 3000),
+    (EditTool::SmallPark, "Small Park", 20),
+    (EditTool::BigPark, "Big Park", 150),
+    (EditTool::Zoo, "Zoo", 3000),
+    (EditTool::Stadium, "Stadium", 5000),
+    (EditTool::Marina, "Marina", 1000),
+    (EditTool::Sign, "Sign Tool", 0),
+    (EditTool::Query, "Query Tool", 0),
+    (EditTool::Center, "Centering Tool", 0),
+];
+
+/// `0x406fd0`: the name alone at zero cost, else the name, two spaces and
+/// the currency cost; `0x4071e4` draws it red (`0xff`) when the cost
+/// exceeds the funds, black otherwise.
+pub(super) fn pe_tool_status_title(tool: EditTool, funds: i32) -> Option<(String, bool)> {
+    let &(_, name, cost) = PE_TOOL_STATUS.iter().find(|entry| entry.0 == tool)?;
+    if cost == 0 {
+        return Some((name.to_owned(), false));
+    }
+    Some((
+        format!("{name}  ${}", format_number(cost)),
+        i64::from(funds) < i64::from(cost),
+    ))
 }
 
 pub(super) fn tool_allows_touch_paint_stroke(mode: AppMode, tool: EditTool) -> bool {

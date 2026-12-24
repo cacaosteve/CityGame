@@ -4925,7 +4925,7 @@ fn tool_build_cost_covers_observed_palette_build_items() {
         (EditTool::ZoneCommercialDense, Some(10)),
         (EditTool::ZoneIndustrial, Some(5)),
         (EditTool::ZoneIndustrialDense, Some(10)),
-        (EditTool::DeZone, Some(5)),
+        (EditTool::DeZone, Some(1)),
         (EditTool::Tunnel, Some(150)),
         (EditTool::Onramp, Some(25)),
         (EditTool::BusDepot, Some(250)),
@@ -6133,6 +6133,52 @@ fn picker_info_uses_the_original_text_records_per_engine() {
     assert_eq!(
         crate::app::dialogs::wrap_dialog_paragraphs("one two\nthree", 40),
         ["one two", "three"]
+    );
+}
+
+#[test]
+fn win95_status_panel_names_the_tool_from_the_4e9a58_table_like_406fd0() {
+    use crate::app::tool_controller::PE_TOOL_STATUS;
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(10_000);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.mode = crate::city::AppMode::CityView;
+
+    state.tool = EditTool::PowerPlantNuclear;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Nuclear  $15,000".to_owned(), true)
+    );
+    state.tool = EditTool::ArcologyPlymouth;
+    assert_eq!(state.status_panel_tool_title().0, "Plymoth Arco  $100,000");
+    state.tool = EditTool::Road;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Road  $10".to_owned(), false)
+    );
+    state.tool = EditTool::Query;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Query Tool".to_owned(), false)
+    );
+    state.tool = EditTool::Bulldoze;
+    assert_eq!(state.status_panel_tool_title().0, "Demolish/Clear  $1");
+
+    // The table's costs are the same prices CityGame charges.
+    for &(tool, _, cost) in PE_TOOL_STATUS {
+        state.tool = tool;
+        if let Some(line) = state.selected_tool_status_line() {
+            let charged = line.rsplit('$').next().unwrap().replace(',', "");
+            assert_eq!(charged, cost.to_string(), "{tool:?}: {line}");
+        }
+    }
+
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::PowerPlantNuclear;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        (state.selected_tool_status_line().unwrap(), false)
     );
 }
 

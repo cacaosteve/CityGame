@@ -2742,7 +2742,7 @@ fn selected_build_tool_status_line_reports_original_build_prices() {
         (EditTool::PowerPlantFusion, "Fusion Power $40,000  "),
         (EditTool::Seaport, "Seaport $150  "),
         (EditTool::Airport, "Airport $250  "),
-        (EditTool::DeZone, "De-zone $5  "),
+        (EditTool::DeZone, "De-zone $1  "),
         (EditTool::MayorHouse, "Mayor's House $0  "),
         (EditTool::CityHall, "City Hall $0  "),
         (EditTool::Statue, "Statue $0  "),

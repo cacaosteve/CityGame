@@ -80,8 +80,10 @@ impl ViewerState {
     }
 
     pub(super) fn zone_unit_cost(&self, zone_id: u8) -> u32 {
-        if self.engine_fidelity == EngineFidelity::Mac68k && zone_id == 0 {
-            // CODE 13 selects the original tool-0/state-4 price WORD.
+        if zone_id == 0 {
+            // Mac CODE 13 selects the tool-0/state-4 price WORD; Win95
+            // `0x442f0b` paints with group 0 and `0x44988f` charges its
+            // `0x4dc140` entry 4. Both are $1.
             1
         } else {
             zone_build_cost(zone_id)

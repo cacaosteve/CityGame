@@ -2926,6 +2926,12 @@ fn mac_graphs_window_matches_initgrap_and_drawgrap() {
         ),
         Some(CityInfoDialogAction::ToggleGraphSeries(13))
     );
+    assert!(crate::app::dialog_input::graph_control_plays_click(
+        EngineFidelity::Mac68k
+    ));
+    assert!(!crate::app::dialog_input::graph_control_plays_click(
+        EngineFidelity::Win95
+    ));
 }
 
 #[test]

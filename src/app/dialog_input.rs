@@ -325,14 +325,15 @@ pub(super) fn apply_city_info_dialog_action(
             state.play_click_sound(sound);
             state.update_window_title(video, window.id());
         }
-        // Win95 graph controls only refresh window `0x98` (`0x40bb10`), silently.
         CityInfoDialogAction::ToggleGraphSeries(index) => {
-            if state.toggle_graph_series(index) && !state.engine_fidelity.uses_win95() {
+            state.toggle_graph_series(index);
+            if graph_control_plays_click(state.engine_fidelity) {
                 state.play_click_sound(sound);
             }
         }
         CityInfoDialogAction::SetGraphScale(scale) => {
-            if state.set_graph_scale(scale) && !state.engine_fidelity.uses_win95() {
+            state.set_graph_scale(scale);
+            if graph_control_plays_click(state.engine_fidelity) {
                 state.play_click_sound(sound);
             }
         }
@@ -689,6 +690,12 @@ pub(super) fn mac_yes_no_action(dialog: CityInfoDialog, yes: bool) -> CityInfoDi
         _ if yes => CityInfoDialogAction::ConfirmTunnel,
         _ => CityInfoDialogAction::DeclineTunnel,
     }
+}
+
+/// Win95 graph controls only refresh window `0x98` (`0x40bb10`), silently;
+/// Mac `graphCon` plays `0x1f9` for every button press, changed or not.
+pub(super) fn graph_control_plays_click(fidelity: EngineFidelity) -> bool {
+    !fidelity.uses_win95()
 }
 
 pub(super) fn city_info_dialog_hit_test(

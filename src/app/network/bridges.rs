@@ -650,12 +650,9 @@ impl ViewerState {
         else {
             return 0;
         };
-        // CODE 13 @ 0x1ffe4 uses an unsigned comparison and has no debit.
-        let affordable = if mac {
-            self.city.city_funds() as u32 >= cost
-        } else {
-            self.can_afford_build_cost(cost)
-        };
+        // CODE 13 @ 0x1ffe4 and PE 0x45c78c compare unsigned; the Mac has
+        // no debit.
+        let affordable = self.city.city_funds() as u32 >= cost;
         if plan != expected || plan.selector_mask & (1 << selector) == 0 {
             return 0;
         }
@@ -897,23 +894,15 @@ impl ViewerState {
     }
 
     fn charge_water_bridge(&mut self, cost: u32) -> bool {
+        // Mac CODE 13 @ 0x1f724 and PE 0x45bb9e compare the funds DWORD as
+        // unsigned, report the refusal regardless of the show flag, and
+        // debit with a plain subtract.
         let funds = self.city.city_funds();
-        if self.engine_fidelity.uses_win95() {
-            if !self.can_afford_build_cost(cost) {
-                // PE 0x45bba2 shows string 0x102 regardless of the show flag.
-                self.report_bridge_refusal(BRIDGE_COSTS_EXCEED);
-                return false;
-            }
-            self.debit_build_cost(cost);
-        } else {
-            // CODE 13 @ 0x1f724 compares the funds DWORD as unsigned and
-            // reports the refusal regardless of the show flag.
-            if cost > funds as u32 {
-                self.report_bridge_refusal(BRIDGE_COSTS_EXCEED);
-                return false;
-            }
-            self.city.set_city_funds(funds.wrapping_sub(cost as i32));
+        if cost > funds as u32 {
+            self.report_bridge_refusal(BRIDGE_COSTS_EXCEED);
+            return false;
         }
+        self.city.set_city_funds(funds.wrapping_sub(cost as i32));
         true
     }
 

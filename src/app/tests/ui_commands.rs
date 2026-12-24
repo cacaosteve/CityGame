@@ -6516,6 +6516,13 @@ fn win95_bridge_refusals_raise_the_engineers_report_message_box() {
     assert_eq!(state.city.city_funds(), 5);
     assert_eq!(state.mac_loop_scheduler.notice, None);
 
+    // The unsigned compare at 0x45bb9e lets a city in debt buy the span.
+    state.city.set_city_funds(-100);
+    let cost = 7 * crate::app::pe_rail_bridge_selector_cost();
+    assert_eq!(state.finish_rail_bridge((10, 10), 1, 7), 7);
+    assert_eq!(state.city.city_funds(), -100 - cost as i32);
+    assert_eq!(state.pending_win95_message, None);
+
     // PE 0x45c1e0 string 0xff for a direct highway start on an uncleared shore.
     let mut city = City::new_blank("/tmp/citygame-pe-highway-refusal.sc2", "Water").unwrap();
     city.set_city_funds(10_000);

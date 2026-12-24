@@ -83,7 +83,7 @@ impl ViewerState {
         if values.len() < XGRP_SERIES * XGRP_SERIES_LEN {
             return;
         }
-        let mut maxima = self.city.pe_graph_maxima();
+        let mut maxima = self.city.graph_maxima();
         for (series, floor) in crate::city::PE_GRAPH_MAXIMA_FLOORS.into_iter().enumerate() {
             let samples = &mut values[series * XGRP_SERIES_LEN..][..XGRP_SERIES_LEN];
             let max = samples[..12]
@@ -98,7 +98,7 @@ impl ViewerState {
         }
         let size = maxima[0];
         maxima[1..4].fill(size);
-        self.city.set_pe_graph_maxima(maxima);
+        self.city.set_graph_maxima(maxima);
         self.city.set_chunk_u32_values("XGRP", 0, &values);
         self.city.mark_all_dirty();
     }

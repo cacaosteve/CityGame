@@ -110,7 +110,7 @@ impl ViewerState {
         }
         self.city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &values);
         if self.engine_fidelity.uses_win95() {
-            self.city.update_pe_graph_maxima_413f5c();
+            self.city.update_graph_maxima_monthly(false);
         }
     }
 

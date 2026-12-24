@@ -1,7 +1,9 @@
-//! Win95 Graph Window, dialog `0x98` (constructor `0x46ebf0`, paint `0x46f486`).
+//! Graphs window: Win95 dialog `0x98` (constructor `0x46ebf0`, paint
+//! `0x46f486`) and Mac window `0x82` (CODE 15 `initGrap`, CODE 11 `DrawGrap`).
 //!
-//! Coordinates are dialog-client pixels at MS Sans Serif 8 base units (6x13),
-//! mapped from DLUs with `MapDialogRect`'s rounding `MulDiv`.
+//! Win95 coordinates are dialog-client pixels at MS Sans Serif 8 base units
+//! (6x13), mapped from DLUs with `MapDialogRect`'s rounding `MulDiv`; Mac
+//! coordinates are window-local QuickDraw pixels.
 
 use super::graph_history::{GraphScale, XGRP_SAMPLES_PER_SERIES};
 
@@ -132,7 +134,7 @@ pub(super) fn win95_graph_label(series: usize, value: u32) -> String {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Win95GraphLine {
+pub(super) struct GraphLine {
     pub(super) series: usize,
     pub(super) points: Vec<(i32, i32)>,
     pub(super) label: String,
@@ -150,7 +152,7 @@ pub(super) fn win95_graph_lines(
     scale: GraphScale,
     (width, height): (i32, i32),
     text_height: i32,
-) -> Vec<Win95GraphLine> {
+) -> Vec<GraphLine> {
     let xs = win95_graph_xs(width, scale);
     let offset = scale.xgrp_offset();
     let mut lines = Vec::new();
@@ -171,7 +173,7 @@ pub(super) fn win95_graph_lines(
         if (newest as i32).wrapping_mul(2).wrapping_div(max.max(1)) != 0 {
             y = (y as i16).wrapping_add((text_height - 2) as i16) as i32;
         }
-        lines.push(Win95GraphLine {
+        lines.push(GraphLine {
             series,
             points,
             label: win95_graph_label(series, newest),
@@ -224,8 +226,9 @@ pub(super) fn win95_graph_axis(
 }
 
 /// GDI-style polyline pixels: each segment omits its end point, so only the
-/// last vertex of the whole line is never painted.
-pub(super) fn win95_polyline_pixels(points: &[(i32, i32)]) -> Vec<(i32, i32)> {
+/// last vertex of the whole line is never painted. QuickDraw's 1x1 pen also
+/// paints that last vertex.
+pub(super) fn polyline_pixels(points: &[(i32, i32)], include_last: bool) -> Vec<(i32, i32)> {
     let mut pixels = Vec::new();
     for pair in points.windows(2) {
         let ((mut x, mut y), (x1, y1)) = (pair[0], pair[1]);
@@ -247,5 +250,186 @@ pub(super) fn win95_polyline_pixels(points: &[(i32, i32)]) -> Vec<(i32, i32)> {
             }
         }
     }
+    if include_last && let Some(&last) = points.last() {
+        pixels.push(last);
+    }
     pixels
+}
+
+/// Mac window `0x82` port rect (`[A5-0x3cb8]`).
+pub(super) const MAC_GRAPH_CLIENT: (f32, f32) = (259.0, 218.0);
+/// `[A5-0x3cc8]` graph and `[A5-0x3cc0]` axis rects, as (left, top, right, bottom).
+pub(super) const MAC_GRAPH_FRAME: PixelRect = (3, 3, 256, 134);
+pub(super) const MAC_GRAPH_AXIS: PixelRect = (3, 138, 256, 150);
+/// Button titles `[A5-0x3cb0]` / `[A5-0x3ca4]`.
+pub(super) const MAC_GRAPH_LABELS: [&str; WIN95_GRAPH_SERIES] = [
+    "City Size",
+    "Residents",
+    "Commerce",
+    "Industry",
+    "Traffic",
+    "Pollution",
+    "Value",
+    "Crime",
+    "Power%",
+    "Water%",
+    "Health",
+    "Education",
+    "Unemp.",
+    "GNP",
+    "Nat'l Pop",
+    "Fed Rate",
+];
+pub(super) const MAC_GRAPH_SCALE_LABELS: [&str; 3] = ["1yr", "10yr", "100yr"];
+/// `[A5-0x4e88]`, the static DrawChar mnemonics.
+pub(super) const MAC_GRAPH_MNEMONICS: &[u8; WIN95_GRAPH_SERIES] = b"SRCITPVXpwheugn%";
+/// `[A5-0x4e78 + 6i]` RGBColors.
+pub(super) const MAC_GRAPH_COLORS: [[u16; 3]; WIN95_GRAPH_SERIES] = [
+    [0, 0, 0],
+    [0, 0xb000, 0],
+    [0, 0, 0xb000],
+    [0xa000, 0xa000, 0],
+    [0x8000, 0x8000, 0x8000],
+    [0x4000, 0x4000, 0x4000],
+    [0, 0x8000, 0],
+    [0x5000, 0x5000, 0],
+    [0xb000, 0, 0],
+    [0, 0x6000, 0xb000],
+    [0xffff, 0xffff, 0xffff],
+    [0xb000, 0, 0xb000],
+    [0xffff, 0, 0xffff],
+    [0, 0, 0xffff],
+    [0xffff, 0xffff, 0xffff],
+    [0, 0xffff, 0xffff],
+];
+/// `[A5-0x5fd0]`: both offscreen rects are filled with this gray.
+pub(super) const MAC_GRAPH_FILL: u16 = 0xbbbb;
+const MAC_GRAPH_HEIGHT: u32 = 130;
+/// `DrawGrap` 50% `PenPat` divider at `left+210`.
+pub(super) const MAC_GRAPH_DIVIDER_X: i32 = 210;
+
+/// `[A5-0x1c46 + 8i]`: four columns of 51x15 series buttons.
+pub(super) fn mac_graph_series_button(series: usize) -> PixelRect {
+    let series = series.min(WIN95_GRAPH_SERIES - 1) as i32;
+    let left = 2 + 51 * (series / 4);
+    let top = 154 + 15 * (series % 4);
+    (left, top, left + 51, top + 15)
+}
+
+/// `[A5-0x1c5e + 8i]`.
+pub(super) fn mac_graph_scale_button(index: usize) -> PixelRect {
+    [
+        (211, 153, 253, 172),
+        (211, 174, 253, 193),
+        (211, 195, 253, 214),
+    ][index.min(2)]
+}
+
+/// `DrawGrap` `0x3898..0x39f0`: `v = bottom - s*130/max - 1` with unsigned
+/// long math; h steps 19 px (one year, samples 11..0) or 11 px (samples
+/// 31..12 / 51..32) from the rect's left.
+fn mac_graph_point(value: u32, max: i32, frame: PixelRect) -> i32 {
+    let scaled = value.wrapping_mul(MAC_GRAPH_HEIGHT) / (max as u32).max(1);
+    (frame.3 as i16).wrapping_sub(scaled as i16).wrapping_sub(1) as i32
+}
+
+/// `DrawUBud` (CODE 3) and `DrawGrap`'s `0x3ae2` for Nat'l Pop.
+pub(super) fn mac_graph_label(series: usize, value: u32) -> String {
+    let c = char::from(MAC_GRAPH_MNEMONICS[series.min(WIN95_GRAPH_SERIES - 1)]);
+    if series == 14 {
+        if value < 1000 {
+            format!("{c}:{value}k")
+        } else if value < 1_000_000 {
+            format!("{c}:{}m", value / 1000)
+        } else {
+            format!("{c}:{}b", value / 1_000_000)
+        }
+    } else if value < 10_000 {
+        format!("{c}:{value}")
+    } else if value < 10_000_000 {
+        format!("{c}:{}k", value / 1000)
+    } else {
+        format!("{c}:{}m", value / 1_000_000)
+    }
+}
+
+/// `DrawGrap` `0x385e..0x3a66`: visible series (`[A5-0x252]` mask) from the
+/// oldest sample to the newest; then `Move(3, 8)` when `2v/max` is nonzero
+/// (else `Move(3, 0)`) and the label at that baseline.
+pub(super) fn mac_graph_lines(
+    xgrp: &[u32],
+    maxima: [i32; WIN95_GRAPH_SERIES],
+    visible: [bool; WIN95_GRAPH_SERIES],
+    scale: GraphScale,
+    frame: PixelRect,
+) -> Vec<GraphLine> {
+    let (count, step) = match scale {
+        GraphScale::Year1 => (12, 19),
+        GraphScale::Years10 | GraphScale::Years100 => (20, 11),
+    };
+    let offset = scale.xgrp_offset();
+    let mut lines = Vec::new();
+    for series in (0..WIN95_GRAPH_SERIES).filter(|&series| visible[series]) {
+        let max = maxima[series];
+        let sample = |index: usize| {
+            xgrp.get(series * XGRP_SAMPLES_PER_SERIES + offset + index)
+                .copied()
+                .unwrap_or(0)
+        };
+        let points: Vec<(i32, i32)> = (0..count)
+            .map(|k| {
+                let x = frame.0 + step * k as i32;
+                (x, mac_graph_point(sample(count - 1 - k), max, frame))
+            })
+            .collect();
+        let newest = sample(0);
+        let (x, y) = *points.last().unwrap_or(&(0, 0));
+        let drop = if newest.wrapping_mul(2) / (max as u32).max(1) != 0 {
+            8
+        } else {
+            0
+        };
+        lines.push(GraphLine {
+            series,
+            points,
+            label: mac_graph_label(series, newest),
+            label_origin: (x + 3, y + drop),
+        });
+    }
+    lines
+}
+
+/// `DrawGrap` `0x3666..0x3844`: ticks `Line(0, 2)` from the axis top and
+/// labels centred on each tick at baseline `top+10`. The label rules match
+/// Win95; the month is CODE 14's `(age/25)%12` and the year `age/300`.
+pub(super) fn mac_graph_axis(
+    scale: GraphScale,
+    month_index: u16,
+    years_elapsed: u16,
+    year_founded: u16,
+) -> Vec<(i32, Option<String>)> {
+    let (count, step) = match scale {
+        GraphScale::Year1 => (12, 19),
+        GraphScale::Years10 | GraphScale::Years100 => (20, 11),
+    };
+    let year = i32::from(years_elapsed as i16) + i32::from(year_founded as i16);
+    let month = i32::from(month_index as i16);
+    (0..count)
+        .map(|k| {
+            let x = MAC_GRAPH_AXIS.0 + step * k;
+            let label = match scale {
+                GraphScale::Year1 => {
+                    Some(MONTH_LABELS[(month + k + 1).rem_euclid(12) as usize].to_owned())
+                }
+                GraphScale::Years10 => ((k & 1 == 0) == (month >= 6))
+                    .then(|| ((k / 2 + year - 9) as u32 % 100).to_string()),
+                GraphScale::Years100 => {
+                    let late = (years_elapsed as i16) % 10 >= 5;
+                    ((k & 1 == 0) == late)
+                        .then(|| (((year - 90) / 10 * 10 + (k / 2) * 10) as u32 % 100).to_string())
+                }
+            };
+            (x, label)
+        })
+        .collect()
 }

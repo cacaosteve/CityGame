@@ -930,14 +930,23 @@ impl ViewerState {
     }
 
     pub(super) fn push_graphs_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        if self.engine_fidelity.uses_win95() {
+            self.push_win95_graphs_panel(rect, solids, depth);
+        } else {
+            self.push_mac_graphs_panel(rect, solids, depth);
+        }
+    }
+
+    fn push_win95_graphs_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let graph_window_rect_w = |rect, r| graph_window_rect(rect, r, false);
         let black = [0.0, 0.0, 0.0, 1.0];
         let white = [1.0, 1.0, 1.0, 1.0];
-        let unit = graph_window_rect(rect, (0, 0, 1, 1));
+        let unit = graph_window_rect_w(rect, (0, 0, 1, 1));
         let text_scale = unit.h * 2.0;
         let glyph_h = 5.0 * text_scale;
         let label_height = 12;
         let pixel = |(l, t): (i32, i32), (x, y): (i32, i32), w: i32| {
-            graph_window_rect(rect, (l + x, t + y, l + x + w, t + y + 1))
+            graph_window_rect_w(rect, (l + x, t + y, l + x + w, t + y + 1))
         };
         let colorref = |c: u32| {
             [
@@ -950,17 +959,22 @@ impl ViewerState {
 
         let (l, t, r, b) = win95_graph_frame();
         let (w, h) = (r - l, b - t);
-        push_ui_rect(solids, graph_window_rect(rect, (l, t, r, b)), black, depth);
         push_ui_rect(
             solids,
-            graph_window_rect(rect, (l, t, r - 1, b - 1)),
+            graph_window_rect_w(rect, (l, t, r, b)),
+            black,
+            depth,
+        );
+        push_ui_rect(
+            solids,
+            graph_window_rect_w(rect, (l, t, r - 1, b - 1)),
             white,
             depth + 0.05,
         );
         let xgrp = self.city.chunk_u32_values(XGRP_CHUNK_NAME, 0, XGRP_VALUES);
         let lines = win95_graph_lines(
             &xgrp,
-            self.city.pe_graph_maxima(),
+            self.city.graph_maxima(),
             self.graph_series_visible,
             self.graph_scale,
             (w, h),
@@ -968,7 +982,7 @@ impl ViewerState {
         );
         for line in &lines {
             let color = colorref(WIN95_GRAPH_COLORS[line.series]);
-            let mut pixels = win95_polyline_pixels(&line.points);
+            let mut pixels = polyline_pixels(&line.points, false);
             pixels.retain(|&(x, y)| (0..w - 1).contains(&x) && (0..h - 1).contains(&y));
             pixels.sort_by_key(|&(x, y)| (y, x));
             pixels.dedup();
@@ -990,7 +1004,7 @@ impl ViewerState {
         }
         for line in &lines {
             let (x, y) = line.label_origin;
-            let origin = graph_window_rect(rect, (l + x, t + y, l + x, t + y));
+            let origin = graph_window_rect_w(rect, (l + x, t + y, l + x, t + y));
             ui::push_pixel_text_preserving_case(
                 solids,
                 &line.label,
@@ -1009,13 +1023,13 @@ impl ViewerState {
         let (al, at, ar, ab) = win95_graph_axis_frame();
         push_ui_rect(
             solids,
-            graph_window_rect(rect, (al, at, ar, ab)),
+            graph_window_rect_w(rect, (al, at, ar, ab)),
             black,
             depth,
         );
         push_ui_rect(
             solids,
-            graph_window_rect(rect, (al, at, ar - 1, ab - 1)),
+            graph_window_rect_w(rect, (al, at, ar - 1, ab - 1)),
             white,
             depth + 0.05,
         );
@@ -1032,7 +1046,7 @@ impl ViewerState {
             }
             if let Some(label) = label {
                 let width = ui::pixel_text_width(&label, text_scale);
-                let origin = graph_window_rect(rect, (al + x, at + 4, al + x, at + 4));
+                let origin = graph_window_rect_w(rect, (al + x, at + 4, al + x, at + 4));
                 ui::push_pixel_text_preserving_case(
                     solids,
                     &label,
@@ -1057,14 +1071,14 @@ impl ViewerState {
             );
         };
         for (series, label) in WIN95_GRAPH_LABELS.into_iter().enumerate() {
-            let control = graph_series_checkbox_rect(rect, series);
+            let control = graph_series_checkbox_rect(rect, series, false);
             let (cl, ct, _, cb) = win95_graph_checkbox(series);
             let top = ct + (cb - ct - 13) / 2;
-            let check = graph_window_rect(rect, (cl, top, cl + 13, top + 13));
+            let check = graph_window_rect_w(rect, (cl, top, cl + 13, top + 13));
             push_ui_rect(solids, check, white, depth + 0.2);
             push_ui_bevel(solids, check, 2.0 * unit.w, true, depth + 0.25);
             if self.graph_series_visible[series] {
-                let mark = graph_window_rect(rect, (cl + 4, top + 4, cl + 9, top + 9));
+                let mark = graph_window_rect_w(rect, (cl + 4, top + 4, cl + 9, top + 9));
                 push_ui_rect(solids, mark, black, depth + 0.3);
             }
             control_label(solids, control, label);
@@ -1074,17 +1088,140 @@ impl ViewerState {
             .zip(WIN95_GRAPH_SCALE_LABELS)
             .enumerate()
         {
-            let control = graph_scale_rect(rect, index);
+            let control = graph_scale_rect(rect, index, false);
             let (cl, ct, _, cb) = win95_graph_scale_radio(index);
             let top = ct + (cb - ct - 12) / 2;
-            let dot = graph_window_rect(rect, (cl, top, cl + 12, top + 12));
+            let dot = graph_window_rect_w(rect, (cl, top, cl + 12, top + 12));
             push_ui_rect(solids, dot, white, depth + 0.2);
             push_ui_bevel(solids, dot, 2.0 * unit.w, true, depth + 0.25);
             if self.graph_scale == scale {
-                let mark = graph_window_rect(rect, (cl + 4, top + 4, cl + 8, top + 8));
+                let mark = graph_window_rect_w(rect, (cl + 4, top + 4, cl + 8, top + 8));
                 push_ui_rect(solids, mark, black, depth + 0.3);
             }
             control_label(solids, control, label);
+        }
+    }
+
+    fn push_mac_graphs_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let mac_rect = |r| graph_window_rect(rect, r, true);
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let gray = f32::from(MAC_GRAPH_FILL) / 65535.0;
+        let fill = [gray, gray, gray, 1.0];
+        let unit = mac_rect((0, 0, 1, 1));
+        let text_scale = unit.h * 1.6;
+        let glyph_h = 5.0 * text_scale;
+        let pixel = |(x, y): (i32, i32), w: i32| mac_rect((x, y, x + w, y + 1));
+        push_ui_rect(
+            solids,
+            mac_rect((0, 0, 259, 218)),
+            [0.62, 0.62, 0.62, 1.0],
+            depth,
+        );
+
+        let frame = MAC_GRAPH_FRAME;
+        push_ui_rect(solids, mac_rect(frame), fill, depth + 0.05);
+        let xgrp = self.city.chunk_u32_values(XGRP_CHUNK_NAME, 0, XGRP_VALUES);
+        let lines = mac_graph_lines(
+            &xgrp,
+            self.city.graph_maxima(),
+            self.graph_series_visible,
+            self.graph_scale,
+            frame,
+        );
+        let inside =
+            |(x, y): (i32, i32)| (frame.0..frame.2).contains(&x) && (frame.1..frame.3).contains(&y);
+        for line in &lines {
+            let [r, g, b] = MAC_GRAPH_COLORS[line.series];
+            let color = [
+                f32::from(r) / 65535.0,
+                f32::from(g) / 65535.0,
+                f32::from(b) / 65535.0,
+                1.0,
+            ];
+            let mut pixels = polyline_pixels(&line.points, true);
+            pixels.retain(|&point| inside(point));
+            pixels.sort_by_key(|&(x, y)| (y, x));
+            pixels.dedup();
+            let mut index = 0;
+            while index < pixels.len() {
+                let (x, y) = pixels[index];
+                let mut run = 1;
+                while pixels.get(index + run) == Some(&(x + run as i32, y)) {
+                    run += 1;
+                }
+                push_ui_rect(solids, pixel((x, y), run as i32), color, depth + 0.1);
+                index += run;
+            }
+            let (x, y) = line.label_origin;
+            if inside((x, y - 1)) {
+                let origin = mac_rect((x, y, x, y));
+                ui::push_pixel_text_preserving_case(
+                    solids,
+                    &line.label,
+                    origin.x,
+                    origin.y - glyph_h,
+                    text_scale,
+                    color,
+                    depth + 0.15,
+                );
+            }
+        }
+        let divider = frame.0 + MAC_GRAPH_DIVIDER_X;
+        for y in (frame.1..frame.3).filter(|y| (divider + y) % 2 == 0) {
+            push_ui_rect(solids, pixel((divider, y), 1), black, depth + 0.12);
+        }
+
+        let axis = MAC_GRAPH_AXIS;
+        push_ui_rect(solids, mac_rect(axis), fill, depth + 0.05);
+        let age = self.city.city_age_days().unwrap_or(0);
+        for (x, label) in mac_graph_axis(
+            self.graph_scale,
+            ((age / 25) % 12) as u16,
+            (age / 300) as u16,
+            self.city.pe_w_year_founded,
+        ) {
+            push_ui_rect(
+                solids,
+                mac_rect((x, axis.1, x + 1, axis.1 + 3)),
+                black,
+                depth + 0.1,
+            );
+            if let Some(label) = label {
+                let width = ui::pixel_text_width(&label, text_scale);
+                let origin = mac_rect((x, axis.1 + 10, x, axis.1 + 10));
+                ui::push_pixel_text_preserving_case(
+                    solids,
+                    &label,
+                    origin.x - width * 0.5,
+                    origin.y - glyph_h,
+                    text_scale,
+                    black,
+                    depth + 0.15,
+                );
+            }
+        }
+
+        for (series, label) in MAC_GRAPH_LABELS.into_iter().enumerate() {
+            push_dialog_button(
+                solids,
+                graph_series_checkbox_rect(rect, series, true),
+                label,
+                self.graph_series_visible[series],
+                depth + 0.2,
+            );
+        }
+        for (index, (scale, label)) in GraphScale::ALL
+            .into_iter()
+            .zip(MAC_GRAPH_SCALE_LABELS)
+            .enumerate()
+        {
+            push_dialog_button(
+                solids,
+                graph_scale_rect(rect, index, true),
+                label,
+                self.graph_scale == scale,
+                depth + 0.2,
+            );
         }
     }
 

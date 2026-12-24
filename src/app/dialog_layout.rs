@@ -348,11 +348,20 @@ pub(super) fn population_mode_rect(dialog: FloatRect, mode: u8, mac: bool) -> Fl
     }
 }
 
-/// Dialog `0x98` client pixels mapped into the CityGame info panel.
-pub(super) fn graph_window_rect(dialog: FloatRect, (l, t, r, b): PixelRect) -> FloatRect {
+/// Win95 dialog `0x98` / Mac window `0x82` pixels mapped into the info panel.
+pub(super) fn graph_window_rect(
+    dialog: FloatRect,
+    (l, t, r, b): PixelRect,
+    mac: bool,
+) -> FloatRect {
     let client = win95_population_client_rect(dialog);
-    let sx = client.w / WIN95_GRAPH_CLIENT.0;
-    let sy = client.h / WIN95_GRAPH_CLIENT.1;
+    let size = if mac {
+        MAC_GRAPH_CLIENT
+    } else {
+        WIN95_GRAPH_CLIENT
+    };
+    let sx = client.w / size.0;
+    let sy = client.h / size.1;
     FloatRect {
         x: client.x + l as f32 * sx,
         y: client.y + t as f32 * sy,
@@ -361,12 +370,22 @@ pub(super) fn graph_window_rect(dialog: FloatRect, (l, t, r, b): PixelRect) -> F
     }
 }
 
-pub(super) fn graph_series_checkbox_rect(dialog: FloatRect, series: usize) -> FloatRect {
-    graph_window_rect(dialog, win95_graph_checkbox(series))
+pub(super) fn graph_series_checkbox_rect(dialog: FloatRect, series: usize, mac: bool) -> FloatRect {
+    let rect = if mac {
+        mac_graph_series_button(series)
+    } else {
+        win95_graph_checkbox(series)
+    };
+    graph_window_rect(dialog, rect, mac)
 }
 
-pub(super) fn graph_scale_rect(dialog: FloatRect, scale_index: usize) -> FloatRect {
-    graph_window_rect(dialog, win95_graph_scale_radio(scale_index))
+pub(super) fn graph_scale_rect(dialog: FloatRect, scale_index: usize, mac: bool) -> FloatRect {
+    let rect = if mac {
+        mac_graph_scale_button(scale_index)
+    } else {
+        win95_graph_scale_radio(scale_index)
+    };
+    graph_window_rect(dialog, rect, mac)
 }
 
 pub(super) fn budget_row_book_rect(dialog: FloatRect, index: usize) -> FloatRect {

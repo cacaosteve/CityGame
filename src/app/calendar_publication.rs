@@ -236,6 +236,7 @@ impl ViewerState {
                 super::graph_history::mac_publish_xgrp_riot_ratio(&mut self.city, ratio);
             }
             super::graph_history::mac_publish_xgrp_national(&mut self.city);
+            self.city.update_graph_maxima_monthly(true);
         }
         if self.engine_fidelity.uses_win95() {
             self.refresh_live_rci_demand_values(population, outcomes);

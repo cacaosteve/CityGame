@@ -1657,7 +1657,7 @@ fn win95_ordinances_dialog_follows_template_119_layout() {
 fn graphs_dialog_hit_tests_series_checkboxes_only_for_graphs() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
-    let checkbox = graph_series_checkbox_rect(dialog, 15);
+    let checkbox = graph_series_checkbox_rect(dialog, 15, false);
     let point = Vec2::new(checkbox.x + 4.0, checkbox.y + 4.0);
 
     assert_eq!(
@@ -1674,7 +1674,7 @@ fn graphs_dialog_hit_tests_series_checkboxes_only_for_graphs() {
 fn graphs_dialog_hit_tests_scale_radios_only_for_graphs() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
-    let ten_year = graph_scale_rect(dialog, 1);
+    let ten_year = graph_scale_rect(dialog, 1, false);
     let point = Vec2::new(ten_year.x + 4.0, ten_year.y + 4.0);
 
     assert_eq!(
@@ -1685,7 +1685,7 @@ fn graphs_dialog_hit_tests_scale_radios_only_for_graphs() {
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Map),
         None
     );
-    let hundred_year = graph_scale_rect(dialog, 2);
+    let hundred_year = graph_scale_rect(dialog, 2, false);
     assert_eq!(
         city_info_dialog_hit_test(
             Vec2::new(hundred_year.x + 4.0, hundred_year.y + 4.0),
@@ -2842,13 +2842,13 @@ fn win95_graph_window_axis_labels_follow_calendar_words() {
 #[test]
 fn win95_graph_maxima_load_monthly_and_floor_rules() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    assert_eq!(city.pe_graph_maxima(), crate::city::PE_GRAPH_MAXIMA_INIT);
+    assert_eq!(city.graph_maxima(), crate::city::PE_GRAPH_MAXIMA_INIT);
     let mut xgrp = vec![0_u32; XGRP_VALUES];
     xgrp[40] = 500;
     xgrp[2 * XGRP_SAMPLES_PER_SERIES + 5] = 900;
     city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &xgrp);
-    city.recompute_pe_graph_maxima_431fd0();
-    let maxima = city.pe_graph_maxima();
+    city.recompute_graph_maxima_on_load(false);
+    let maxima = city.graph_maxima();
     assert_eq!(maxima[..4], [500; 4], "load copies series 0 into 1..3");
     assert_eq!(maxima[8..13], [100, 100, 150, 90, 15]);
 
@@ -2857,12 +2857,98 @@ fn win95_graph_maxima_load_monthly_and_floor_rules() {
     xgrp[13 * XGRP_SAMPLES_PER_SERIES] = 10;
     xgrp[14 * XGRP_SAMPLES_PER_SERIES] = 2000;
     city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &xgrp);
-    city.update_pe_graph_maxima_413f5c();
-    let maxima = city.pe_graph_maxima();
+    city.update_graph_maxima_monthly(false);
+    let maxima = city.graph_maxima();
     assert_eq!(maxima[..4], [700; 4]);
     assert_eq!(maxima[4..8], [60; 4], "the four scores share one maximum");
     assert_eq!(maxima[14], 2000);
     assert_eq!(maxima[13], 2000, "GNP is raised to the national population");
+}
+
+#[test]
+fn mac_graphs_window_matches_initgrap_and_drawgrap() {
+    assert_eq!(mac_graph_series_button(0), (2, 154, 53, 169));
+    assert_eq!(mac_graph_series_button(15), (155, 199, 206, 214));
+    assert_eq!(mac_graph_scale_button(2), (211, 195, 253, 214));
+
+    let mut xgrp = vec![0_u32; XGRP_VALUES];
+    xgrp[11] = 0;
+    xgrp[0] = 100;
+    let mut visible = [false; WIN95_GRAPH_SERIES];
+    visible[0] = true;
+    let mut maxima = crate::city::PE_GRAPH_MAXIMA_INIT;
+    maxima[0] = 100;
+    let lines = mac_graph_lines(&xgrp, maxima, visible, GraphScale::Year1, MAC_GRAPH_FRAME);
+    assert_eq!(lines[0].points[0], (3, 133));
+    assert_eq!(lines[0].points[11], (3 + 209, 134 - 130 - 1));
+    assert_eq!(lines[0].label, "S:100");
+    assert_eq!(
+        lines[0].label_origin,
+        (215, 11),
+        "Move(3, 8) when 2v/max != 0"
+    );
+
+    let lines = mac_graph_lines(
+        &xgrp,
+        maxima,
+        visible,
+        GraphScale::Years100,
+        MAC_GRAPH_FRAME,
+    );
+    assert_eq!(lines[0].points.len(), 20);
+    assert_eq!(lines[0].points[19].0, 3 + 209);
+
+    assert_eq!(mac_graph_label(4, 9_999_999), "T:9999k");
+    assert_eq!(mac_graph_label(4, 10_000_000), "T:10m");
+    assert_eq!(mac_graph_label(14, 2_000), "n:2m");
+    assert_eq!(mac_graph_label(7, 12), "X:12");
+
+    let axis = mac_graph_axis(GraphScale::Year1, 5, 97, 1900);
+    assert_eq!(axis[0], (3, Some("Jul".to_owned())));
+    assert_eq!(axis[1].0, 22);
+    let decades = mac_graph_axis(GraphScale::Years10, 5, 97, 1900);
+    assert_eq!(decades[1], (14, Some("88".to_owned())));
+    assert_eq!(decades[0].1, None);
+
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for_engine(
+        CityInfoDialog::Graphs,
+        window_size,
+        EngineFidelity::Mac68k,
+    );
+    let button = graph_series_checkbox_rect(dialog, 13, true);
+    assert_eq!(
+        city_info_dialog_hit_test_for_engine(
+            Vec2::new(button.x + 2.0, button.y + 2.0),
+            window_size,
+            CityInfoDialog::Graphs,
+            EngineFidelity::Mac68k,
+        ),
+        Some(CityInfoDialogAction::ToggleGraphSeries(13))
+    );
+}
+
+#[test]
+fn mac_graph_maxima_compare_unsigned_and_reset_for_new_cities() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.reset_mac_graph_maxima_for_new_city();
+    assert_eq!(
+        city.graph_maxima(),
+        [1, 1, 1, 1, 1, 1, 1, 1, 100, 100, 90, 150, 15, 1, 1, 15]
+    );
+    let mut xgrp = vec![0_u32; XGRP_VALUES];
+    xgrp[3] = 0x8000_0000;
+    city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &xgrp);
+    city.recompute_graph_maxima_on_load(true);
+    assert_eq!(city.graph_maxima()[..4], [i32::MIN; 4]);
+    city.recompute_graph_maxima_on_load(false);
+    assert_eq!(city.graph_maxima()[..4], [1; 4], "Win95 compares signed");
+    city.update_graph_maxima_monthly(true);
+    assert_eq!(
+        city.graph_maxima()[0],
+        1,
+        "only the newest sample is compared"
+    );
 }
 
 #[test]

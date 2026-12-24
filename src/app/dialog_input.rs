@@ -775,12 +775,18 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     }
     if active_dialog == CityInfoDialog::Graphs {
         for (index, scale) in GraphScale::ALL.into_iter().enumerate() {
-            if point_in_float_rect(screen, graph_scale_rect(dialog, index)) {
+            if point_in_float_rect(
+                screen,
+                graph_scale_rect(dialog, index, !fidelity.uses_win95()),
+            ) {
                 return Some(CityInfoDialogAction::SetGraphScale(scale));
             }
         }
         for index in 0..WIN95_GRAPH_SERIES {
-            if point_in_float_rect(screen, graph_series_checkbox_rect(dialog, index)) {
+            if point_in_float_rect(
+                screen,
+                graph_series_checkbox_rect(dialog, index, !fidelity.uses_win95()),
+            ) {
                 return Some(CityInfoDialogAction::ToggleGraphSeries(index));
             }
         }

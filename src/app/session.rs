@@ -893,10 +893,11 @@ impl ViewerState {
             // City-open scan 0x434b70 initializes the day-2 developed-tile WORD.
             pe_rebuild_w_city_developed_tiles_46ab56(&mut city);
             city.hydrate_pe_attitude_scores_from_xgrp();
-            city.recompute_pe_graph_maxima_431fd0();
+            city.recompute_graph_maxima_on_load(false);
         } else {
             set_mac_loaded_city_name(&mut city);
             city.prepare_mac_fidelity_from_saved_city();
+            city.recompute_graph_maxima_on_load(true);
             prepare_mac_win_scenario(&mut city)?;
         }
         city.set_pe_scenario_active(false);
@@ -1920,6 +1921,7 @@ impl ViewerState {
         if !self.engine_fidelity.uses_win95() {
             self.city.prepare_mac_fidelity_from_saved_city();
             self.city.initialize_mac_fidelity_blank_xbld_census();
+            self.city.reset_mac_graph_maxima_for_new_city();
         }
         self.founding_newspaper_pending = true;
         if seed_new_city_budget_rows {
@@ -2376,7 +2378,7 @@ impl ViewerState {
             // The Win95 engine owns this count regardless of the saved-city layout.
             pe_rebuild_w_city_developed_tiles_46ab56(&mut city);
             city.hydrate_pe_attitude_scores_from_xgrp();
-            city.recompute_pe_graph_maxima_431fd0();
+            city.recompute_graph_maxima_on_load(false);
             city.set_pe_mayor_approval(self.city.pe_mayor_approval());
             if !city.adopt_saved_pe_newspaper_tables() {
                 city.install_pe_newspaper_tables(
@@ -2388,6 +2390,7 @@ impl ViewerState {
         } else {
             set_mac_loaded_city_name(&mut city);
             city.prepare_mac_fidelity_from_saved_city();
+            city.recompute_graph_maxima_on_load(true);
             prepare_mac_win_scenario(&mut city)?;
             city.inherit_mac_newspaper_state(&self.city);
             // The SCDH open clears the previous city through CODE 3 export

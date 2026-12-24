@@ -150,31 +150,51 @@ pub(in crate::app) fn pe_highway_water_bridge_candidate_45c1e0(
     mode: u8,
     saved_direction: u8,
 ) -> Option<HighwayWaterBridgeCandidate> {
+    pe_highway_water_bridge_walk_45c1e0(city, seed, mode, saved_direction).ok()
+}
+
+/// PE strings `0xff`, `0x104`, `0x105`, `0x106` and `0x103`, in the order
+/// `0x45c1e0` tests them.
+fn pe_highway_water_bridge_walk_45c1e0(
+    city: &City,
+    seed: (usize, usize),
+    mode: u8,
+    saved_direction: u8,
+) -> Result<HighwayWaterBridgeCandidate, Option<&'static str>> {
     let seed = highway_canonical_origin(seed);
     if seed.0 > 0x7e
         || seed.1 > 0x7e
         || !pe_highway_route_footprint_has_water_xbit_461ae0(city, seed)
-        || !pe_highway_water_footprint_zone_valid_45c1e0(city, seed)
     {
-        return None;
+        return Err(None);
+    }
+    if !pe_highway_water_footprint_zone_valid_45c1e0(city, seed) {
+        return Err(Some("Shoreline Needs Clearing"));
     }
     let direction = match mode {
         0 => saved_direction & 3,
-        1 => pe_highway_water_mode1_direction_45c1e0(city, seed)?,
-        _ => return None,
+        1 => {
+            let class = pe_highway_water_footprint_class_45c1e0(city, seed);
+            if class & 0x0f00 != 0 {
+                return Err(Some("Shorline Too Steep"));
+            }
+            highway_water_origin_direction(class, city.rotation()).ok_or(None)?
+        }
+        _ => return Err(None),
     };
     let seed_height = pe_highway_altitude_463f60(city, seed.0, seed.1);
     let mut span_count = 1usize;
     let mut current = seed;
     let mut terminal = None;
     for _ in 0..CITY_WIDTH {
-        let next = pe_highway_route_step_coordinate_461ae0(current, direction)?;
+        let next = pe_highway_route_step_coordinate_461ae0(current, direction)
+            .ok_or(Some("Cannot Cross Ocean"))?;
         if !pe_highway_water_footprint_zone_valid_45c1e0(city, next) {
-            return None;
+            return Err(Some("Blocked by Another Crossing"));
         }
         let class = pe_highway_water_footprint_class_45c1e0(city, next);
         if class & 0x0f00 != 0 {
-            return None;
+            return Err(Some("Opposite Shore Too Steep"));
         }
         if class as u8 == 0 {
             terminal = Some(next);
@@ -183,11 +203,11 @@ pub(in crate::app) fn pe_highway_water_bridge_candidate_45c1e0(
         span_count += 1;
         current = next;
     }
-    let terminal = terminal?;
+    let terminal = terminal.ok_or(None)?;
     let (dx, dy) = PE_PIPE_WALK_DIRECTIONS_4E7B18[usize::from(direction)];
     let near_endpoint = (
-        seed.0.checked_add_signed(-dx * 2)?,
-        seed.1.checked_add_signed(-dy * 2)?,
+        seed.0.checked_add_signed(-dx * 2).ok_or(None)?,
+        seed.1.checked_add_signed(-dy * 2).ok_or(None)?,
     );
     let far_endpoint = terminal;
     let mut selector_mask = 0x20;
@@ -202,7 +222,7 @@ pub(in crate::app) fn pe_highway_water_bridge_candidate_45c1e0(
     {
         selector_mask = 0x60;
     }
-    Some(HighwayWaterBridgeCandidate {
+    Ok(HighwayWaterBridgeCandidate {
         seed,
         direction,
         span_count,
@@ -222,11 +242,12 @@ pub(in crate::app) fn mac_highway_water_bridge_candidate(
     mac_highway_water_bridge_walk(city, seed, mode, saved_direction).ok()
 }
 
-/// The direct-on-water start (mode 1) is CODE 13 @ `0xebe` with its show
-/// flag set; it names its refusal in an "Engineers Report:" box.
-pub(in crate::app) fn mac_highway_water_bridge_refusal(
+/// The direct-on-water start (mode 1) is Mac CODE 13 @ `0xebe` / PE
+/// `0x45c1e0` with the show flag set; it names its refusal.
+pub(in crate::app) fn highway_water_bridge_refusal(
     city: &City,
     start: (usize, usize),
+    win95: bool,
 ) -> Option<&'static str> {
     let start = highway_canonical_origin(start);
     if start.0 >= CITY_WIDTH
@@ -235,9 +256,12 @@ pub(in crate::app) fn mac_highway_water_bridge_refusal(
     {
         return None;
     }
-    mac_highway_water_bridge_walk(city, start, 1, 0)
-        .err()
-        .flatten()
+    let walk = if win95 {
+        pe_highway_water_bridge_walk_45c1e0(city, start, 1, 0)
+    } else {
+        mac_highway_water_bridge_walk(city, start, 1, 0)
+    };
+    walk.err().flatten()
 }
 
 fn mac_highway_water_bridge_walk(

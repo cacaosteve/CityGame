@@ -48,12 +48,14 @@ impl ViewerState {
             && let Some(candidate) = plan.water_bridge
         {
             self.begin_highway_water_bridge(candidate);
-        } else if !self.engine_fidelity.uses_win95()
-            && plan.water_bridge.is_none()
-            && let Some(message) =
-                super::water::mac_highway_water_bridge_refusal(&self.city, drag.start)
+        } else if plan.water_bridge.is_none()
+            && let Some(message) = super::water::highway_water_bridge_refusal(
+                &self.city,
+                drag.start,
+                self.engine_fidelity.uses_win95(),
+            )
         {
-            self.open_mac_engineers_notice(message);
+            self.report_bridge_refusal(message);
         }
         (placed, neighbor_link)
     }

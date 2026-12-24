@@ -1048,6 +1048,8 @@ struct ViewerState {
     picker_help: dialogs::PickerHelpTexts,
     /// DIALOG 153 type whose Select Bridge INFO text is showing.
     bridge_info: Option<u8>,
+    /// A Win95 `AfxMessageBox` raised by a worker, shown by the runtime.
+    pending_win95_message: Option<String>,
     /// Mac CODE 10 `0x428` redraws the tool title (CODE 11 `0x3b4e`) when the
     /// cursor id changes to a nonzero one; the title then reads Option, Shift
     /// and B. These are the cursor and keys of that last redraw.

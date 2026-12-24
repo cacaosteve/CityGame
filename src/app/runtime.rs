@@ -607,6 +607,9 @@ pub fn run() -> Result<()> {
                 state.advance_frame_simulation(elapsed)
             };
             state.expire_mac_engineers_notice();
+            if let Some(message) = state.pending_win95_message.take() {
+                super::map_interaction::show_win95_message(&window, &message);
+            }
             if !mac_fiscal_notice_was_pending
                 && let Some(notice) = state.mac_loop_scheduler.notice.as_mut()
             {

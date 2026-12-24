@@ -110,6 +110,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         pe_palette_shows_center: false,
         picker_help: Default::default(),
         bridge_info: None,
+        pending_win95_message: None,
         mac_status_title_cursor: None,
         mac_status_title_keys: Default::default(),
         map_shortcut_menu: None,

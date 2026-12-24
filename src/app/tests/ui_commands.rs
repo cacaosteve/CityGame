@@ -6465,6 +6465,82 @@ fn mac_bridge_refusals_open_the_code13_engineers_report() {
 }
 
 #[test]
+fn win95_bridge_refusals_raise_the_engineers_report_message_box() {
+    let water_row = |last_x: usize, building: Option<usize>| {
+        let mut city = City::new_blank("/tmp/citygame-pe-bridge-refusal.sc2", "Bridge").unwrap();
+        city.set_city_funds(10_000);
+        for x in 10..=last_x {
+            city.set_terrain(x, 10, if x == 10 { 0x21 } else { 0x20 });
+            city.set_altitude(x, 10, 5, 5);
+            city.set_tile_bits(x, 10, TileBits::new(0).with_water_tile(true));
+        }
+        if last_x + 1 < 128 {
+            city.set_terrain(last_x + 1, 10, 0x40);
+        }
+        if let Some(x) = building {
+            city.set_building(x, 10, NetworkKind::Power.base_tile());
+        }
+        let mut state = test_state(city);
+        state.engine_fidelity = EngineFidelity::Win95;
+        state
+    };
+
+    // PE 0x45b930 names string 0x101 only with its show (direct) flag.
+    let mut state = water_row(16, Some(13));
+    assert_eq!(state.begin_win95_road_bridge((10, 10), 1, false), 0);
+    assert!(!state.begin_win95_rail_bridge((10, 10), 1, false, None));
+    assert_eq!(state.pending_win95_message, None);
+    assert_eq!(state.begin_win95_road_bridge((10, 10), 1, true), 0);
+    assert_eq!(state.city_info_dialog, None);
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Engineers Report:\nBlocked by Another Crossing")
+    );
+
+    let mut state = water_row(127, None);
+    assert!(!state.begin_power_bridge((10, 10), 1, false));
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Engineers Report:\nNeeds an Opposite Shore")
+    );
+
+    let mut state = water_row(16, None);
+    state.city.set_city_funds(5);
+    assert!(state.begin_win95_rail_bridge((10, 10), 1, true, None));
+    assert_eq!(state.pending_win95_message, None);
+    assert_eq!(state.finish_rail_bridge((10, 10), 1, 7), 0);
+    assert_eq!(
+        state.pending_win95_message.take().as_deref(),
+        Some("Engineers Report:\nCosts Exceed Operating Funds")
+    );
+    assert_eq!(state.city.city_funds(), 5);
+    assert_eq!(state.mac_loop_scheduler.notice, None);
+
+    // PE 0x45c1e0 string 0xff for a direct highway start on an uncleared shore.
+    let mut city = City::new_blank("/tmp/citygame-pe-highway-refusal.sc2", "Water").unwrap();
+    city.set_city_funds(10_000);
+    for x in 38..48 {
+        for y in 28..30 {
+            let water = (41..=44).contains(&x);
+            city.set_altitude(x, y, if water { 8 } else { 9 }, 9);
+            city.set_terrain(x, y, if water { 0x3e } else { 0 });
+            city.set_tile_bits(x, y, TileBits::new(0).with_water_tile(water));
+        }
+    }
+    city.set_zone(44, 29, 0x0e);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    state.tool = EditTool::Highway;
+    state.begin_highway_drag(44, 28);
+    assert_eq!(state.release_left_mouse_drag(false).highway_segments, 0);
+    assert_eq!(state.city_info_dialog, None);
+    assert_eq!(
+        state.pending_win95_message.as_deref(),
+        Some("Engineers Report:\nShoreline Needs Clearing")
+    );
+}
+
+#[test]
 fn mac_bridge_choosers_use_the_code13_ae_cards() {
     use crate::app::dialog_layout::*;
     let window = (1000, 700);

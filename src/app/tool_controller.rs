@@ -416,6 +416,16 @@ impl ViewerState {
             self.city
                 .reset_emergency_dispatch_for_engine(self.engine_fidelity);
         }
+        // Mac CODE 5 `0x262c` leaves without a popup when the group's
+        // `ffffdc60` availability mask is zero.
+        if !self.engine_fidelity.uses_win95()
+            && menu != ui::ToolMenu::Power
+            && !ui::tool_menu_items(menu)
+                .iter()
+                .any(|item| self.ui_action_enabled(UiAction::SelectTool(item.tool)))
+        {
+            return;
+        }
         if let Some(item) = ui::tool_menu_items(menu).iter().find(|item| {
             !is_chooser_menu_tool(item.tool)
                 && self.ui_action_enabled(UiAction::SelectTool(item.tool))

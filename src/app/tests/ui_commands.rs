@@ -4546,6 +4546,26 @@ fn opening_sign_dialog_clears_stale_modal_and_drag_state() {
 }
 
 #[test]
+fn mac_emergency_popup_stays_closed_when_its_ffffdc60_mask_is_zero_like_code5_262c() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_text_overlay(30, 40, 0xff);
+    let mut state = test_state(city);
+    assert!(state.ui_action_enabled(UiAction::OpenMenu(ui::ToolMenu::Emergency)));
+
+    state.open_tool_menu(ui::ToolMenu::Emergency);
+    assert_eq!(state.open_tool_menu, Some(ui::ToolMenu::Emergency));
+
+    state.close_tool_menu();
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_tool_menu(ui::ToolMenu::Emergency);
+    assert_eq!(state.open_tool_menu, None);
+
+    stamp_complete_building_for_test(&mut state.city, 100, 100, 210, 3);
+    state.open_tool_menu(ui::ToolMenu::Emergency);
+    assert_eq!(state.open_tool_menu, Some(ui::ToolMenu::Emergency));
+}
+
+#[test]
 fn emergency_menu_disables_services_without_available_units() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_text_overlay(30, 40, 0xff);

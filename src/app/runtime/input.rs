@@ -591,7 +591,8 @@ pub(super) fn handle_event(
         | Event::Window { .. }) => {
             handle_window_event(event, &mut windows, state, input, sound, city_music);
         }
-        Event::KeyDown { .. } if state.dismiss_mac_picture_dialog() => {}
+        Event::KeyDown { .. }
+            if super::super::dialog_input::dismiss_mac_picture_dialog_from_input(state) => {}
         Event::KeyDown { keycode, .. } if state.mac_yes_no_dialog_open() => {
             if let (Some(Keycode::Return | Keycode::KpEnter), Some(dialog)) =
                 (keycode, state.city_info_dialog)

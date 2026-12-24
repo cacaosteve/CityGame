@@ -87,6 +87,11 @@ pub(super) fn drain_commands(
                 }
             }
         }
+        if matches!(&command, AppCommand::MacGameOverChooser) {
+            input.return_to_title = true;
+            input.running = false;
+            break;
+        }
         if matches!(&command, AppCommand::ReturnToTitle) {
             if confirm_return_to_title(window) {
                 input.return_to_title = true;
@@ -874,6 +879,7 @@ pub(super) fn drain_commands(
             | AppCommand::SetSpeed(_)
             | AppCommand::SetTool(_)
             | AppCommand::ReturnToTitle
+            | AppCommand::MacGameOverChooser
             | AppCommand::ContinueAfterClose(_)
             | AppCommand::RotateView(_) => {
                 unreachable!("state command should have been handled before runtime match")

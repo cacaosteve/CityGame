@@ -89,7 +89,7 @@ pub(super) fn handle_modal_pointer_down(
         return true;
     }
     if let Some(dialog) = state.city_info_dialog {
-        if state.dismiss_mac_picture_dialog() {
+        if dismiss_mac_picture_dialog_from_input(state) {
             return true;
         }
         let screen = state.info_panel_input_point(screen, window_size);
@@ -652,6 +652,22 @@ pub(super) fn handle_modal_pointer_up(
         return true;
     }
     false
+}
+
+/// Dismisses a Mac PictureDialog; after failure (case 0) or bankruptcy
+/// (case 2) CODE 14 `0x2050` loops the CODE 3 `0x4e2c` start-up chooser
+/// instead of resuming the city, which CityGame's start screen stands in for.
+pub(super) fn dismiss_mac_picture_dialog_from_input(state: &mut ViewerState) -> bool {
+    let dialog = state.city_info_dialog;
+    if !state.dismiss_mac_picture_dialog() {
+        return false;
+    }
+    if state.city_info_dialog.is_none()
+        && dialog.is_some_and(CityInfoDialog::mac_game_over_ends_city)
+    {
+        push_command(AppCommand::MacGameOverChooser);
+    }
+    true
 }
 
 pub(super) fn mac_yes_no_action(dialog: CityInfoDialog, yes: bool) -> CityInfoDialogAction {

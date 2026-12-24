@@ -304,6 +304,10 @@ impl CityInfoDialog {
         )
     }
 
+    pub(super) fn mac_game_over_ends_city(self) -> bool {
+        matches!(self, Self::MacScenarioFailure | Self::MacBankruptcy)
+    }
+
     pub(super) fn title(self) -> &'static str {
         match self {
             Self::Map => "City Map",

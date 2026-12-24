@@ -6765,6 +6765,10 @@ fn mac_game_over_outcomes_use_the_code2_picture_dialog() {
     assert!(state.dismiss_mac_picture_dialog());
     assert_eq!(state.city_info_dialog, None);
     assert!(!state.dismiss_mac_picture_dialog());
+    // Cases 0 and 2 leave the city for the start-up chooser; case 1 resumes.
+    assert!(CityInfoDialog::MacScenarioFailure.mac_game_over_ends_city());
+    assert!(CityInfoDialog::MacBankruptcy.mac_game_over_ends_city());
+    assert!(!CityInfoDialog::MacScenarioWon.mac_game_over_ends_city());
 }
 
 #[test]

@@ -13739,3 +13739,72 @@ fn launch_arco_exodus_shows_both_native_message_boxes_in_order() {
     );
     assert!(state.take_pending_disaster_extra_sounds().is_empty());
 }
+
+#[test]
+fn mac_bond_buttons_ask_and_refuse_like_code4() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    let mut city = City::new_blank("/tmp/mac-bonds.sc2", "Bonds").unwrap();
+    city.set_city_funds(20_000);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.mode = AppMode::CityView;
+    state.open_city_info_dialog(CityInfoDialog::Budget);
+    assert!(state.budget_bond_action_enabled(true));
+    assert!(state.budget_bond_action_enabled(false));
+
+    // 0x2138: no bonds, so repay only highlights.
+    state.click_mac_repay_bond();
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+
+    // 0x20d8 -> 0x31c6: national rate + quotient 0 + 1, then YesNoDialog.
+    let rate = u32::from(state.city.pe_w_national_tax) + 1;
+    let offer = CityInfoDialog::MacBondOffer {
+        issue: true,
+        rate_percent: rate,
+    };
+    state.click_mac_issue_bond();
+    assert_eq!(state.city_info_dialog, Some(offer));
+    assert!(offer.holds_mac_simulation());
+    assert_eq!(
+        crate::app::dialog_layout::mac_yes_no_dialog_lines(offer).unwrap(),
+        [
+            format!("Current Rates are {rate}%"),
+            "Do You Want to Issue the Bond?".to_owned()
+        ]
+    );
+    assert!(!state.answer_mac_bond_offer(false));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 0);
+    state.click_mac_issue_bond();
+    assert!(state.answer_mac_bond_offer(true));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 1);
+    assert_eq!(state.city.city_funds(), 30_000);
+
+    // A blank city's value is 0, so 25,000 * 1 / 1 fails the `< 6` gate:
+    // template `ffffbf42`.
+    state.click_mac_issue_bond();
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert_eq!(
+        state.mac_loop_scheduler.notice.map(|notice| notice.text),
+        Some(MacNoticeText::Template(&[
+            "Sorry, your city may not issue more bonds",
+            "until your credit rating improves.",
+        ]))
+    );
+    state.mac_loop_scheduler.notice = None;
+
+    // 0x32cc: the oldest bond's rate.
+    state.click_mac_repay_bond();
+    assert_eq!(
+        state.city_info_dialog,
+        Some(CityInfoDialog::MacBondOffer {
+            issue: false,
+            rate_percent: rate,
+        })
+    );
+    assert!(state.answer_mac_bond_offer(true));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
+    assert_eq!(outstanding_bond_count_for_city(&state.city), 0);
+    assert_eq!(state.city.city_funds(), 20_000);
+}

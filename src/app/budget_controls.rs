@@ -5,19 +5,18 @@
 //! accounting retain their existing owners.
 
 use super::{
-    BOND_DATA_MAX_COUNT, BUDGET_BOND_AMOUNT, BUDGET_SERVICE_CURRENT_FIELD,
-    BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, DEFAULT_TAX_RATE, MAX_TAX_RATE,
-    ViewerState, append_bond_rate_for_city, bond_issue_rate_scaled_for_city,
-    budget_row_misc_offset_for_city, budget_service_built_counts_for_city,
-    budget_service_funding_misc_offset_for_city, budget_service_funding_raw_for_city,
-    budget_service_misc_offset_for_city, budget_tax_bases_for_city_with_fidelity,
-    ensure_budget_misc_defaults_before_extension, ensure_industry_misc_defaults_before_extension,
-    industry_stats_for_city, industry_tax_misc_offset, mac_bond_issue_city_value_allows_3a714,
-    mac_bond_issue_city_value_would_allow_3a714, mac_bond_issue_rate_scaled_3a714,
-    mac_industry_stats_for_city, outstanding_bond_count_for_city,
-    pe_bond_issue_city_value_allows_41b270, pe_bond_issue_city_value_would_allow_41b270,
-    remove_oldest_bond_rate_for_city, sync_bond_budget_row_for_city, tax_rate_for_city,
-    tax_rate_misc_offset_for_city,
+    BOND_DATA_MAX_COUNT, BOND_RATE_SCALE, BUDGET_BOND_AMOUNT, BUDGET_SERVICE_CURRENT_FIELD,
+    BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, CityInfoDialog, DEFAULT_TAX_RATE,
+    MAX_TAX_RATE, ViewerState, append_bond_rate_for_city, bond_issue_rate_scaled_for_city,
+    bond_rates_scaled_for_city, budget_row_misc_offset_for_city,
+    budget_service_built_counts_for_city, budget_service_funding_misc_offset_for_city,
+    budget_service_funding_raw_for_city, budget_service_misc_offset_for_city,
+    budget_tax_bases_for_city_with_fidelity, ensure_budget_misc_defaults_before_extension,
+    ensure_industry_misc_defaults_before_extension, industry_stats_for_city,
+    industry_tax_misc_offset, mac_bond_issue_city_value_allows_3a714,
+    mac_bond_issue_rate_scaled_3a714, mac_industry_stats_for_city, outstanding_bond_count_for_city,
+    pe_bond_issue_city_value_allows_41b270, remove_oldest_bond_rate_for_city,
+    sync_bond_budget_row_for_city, tax_rate_for_city, tax_rate_misc_offset_for_city,
 };
 
 impl ViewerState {
@@ -451,22 +450,78 @@ impl ViewerState {
         true
     }
 
-    pub(super) fn budget_bond_action_enabled(&self, issue: bool) -> bool {
-        if self.engine_fidelity.uses_win95() {
-            return true;
+    /// Neither edition disables its bond buttons: PE answers every click with
+    /// a message box, and Mac CODE 4 `0x20d8` / `0x2138` highlight the button
+    /// and refuse in the click handler.
+    pub(super) fn budget_bond_action_enabled(&self, _issue: bool) -> bool {
+        true
+    }
+
+    /// Mac CODE 4 `0x20d8`: the city-value gate refuses with template
+    /// `ffffbf42`; otherwise `0x31c6` refuses at 50 bonds (`ffffc0ee`) or asks
+    /// at the national rate plus the quotient plus one.
+    pub(super) fn click_mac_issue_bond(&mut self) {
+        use super::mac_loop_scheduler::MacNoticeText;
+        if !mac_bond_issue_city_value_allows_3a714(&mut self.city) {
+            self.open_mac_text_notice(MacNoticeText::Template(&[
+                "Sorry, your city may not issue more bonds",
+                "until your credit rating improves.",
+            ]));
+            return;
+        }
+        if outstanding_bond_count_for_city(&self.city) == BOND_DATA_MAX_COUNT as u32 {
+            self.open_mac_text_notice(MacNoticeText::Template(&[
+                "The City Council believes that",
+                "50 outstanding bonds are enough.",
+            ]));
+            return;
+        }
+        let Some(rate_scaled) = mac_bond_issue_rate_scaled_3a714(&self.city) else {
+            return;
+        };
+        self.open_mac_bond_offer(true, rate_scaled / BOND_RATE_SCALE);
+    }
+
+    /// Mac CODE 4 `0x2138`: with no bonds or under $10,000 the click only
+    /// highlights; otherwise `0x32cc` asks with the oldest bond's rate.
+    pub(super) fn click_mac_repay_bond(&mut self) {
+        let Some(&oldest) = bond_rates_scaled_for_city(&self.city).first() else {
+            return;
+        };
+        if self.city.city_funds() < BUDGET_BOND_AMOUNT {
+            return;
+        }
+        self.open_mac_bond_offer(false, oldest / BOND_RATE_SCALE);
+    }
+
+    fn open_mac_bond_offer(&mut self, issue: bool, rate_percent: u32) {
+        self.picture_return_dialog = self.city_info_dialog.take();
+        self.city_info_dialog = Some(CityInfoDialog::MacBondOffer {
+            issue,
+            rate_percent,
+        });
+        self.sync_pe_city_info_modal_state();
+    }
+
+    /// Returns to the budget window, applying the bond change on Yes.
+    pub(super) fn answer_mac_bond_offer(&mut self, accepted: bool) -> bool {
+        let Some(CityInfoDialog::MacBondOffer {
+            issue,
+            rate_percent,
+        }) = self.city_info_dialog
+        else {
+            return false;
+        };
+        self.city_info_dialog = self.picture_return_dialog.take();
+        self.sync_pe_city_info_modal_state();
+        if !accepted {
+            return false;
         }
         if issue {
-            if outstanding_bond_count_for_city(&self.city) >= BOND_DATA_MAX_COUNT as u32 {
-                return false;
-            }
-            return if self.engine_fidelity.uses_win95() {
-                pe_bond_issue_city_value_would_allow_41b270(&self.city)
-            } else {
-                mac_bond_issue_city_value_would_allow_3a714(&self.city)
-            };
+            self.issue_bond_at_rate_scaled(rate_percent * BOND_RATE_SCALE)
+        } else {
+            self.repay_budget_bond()
         }
-        outstanding_bond_count_for_city(&self.city) > 0
-            && self.city.city_funds() >= BUDGET_BOND_AMOUNT
     }
 
     pub(super) fn repay_budget_bond(&mut self) -> bool {

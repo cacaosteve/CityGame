@@ -291,14 +291,6 @@ pub(super) fn mac_bond_issue_city_value_allows_3a714(city: &mut City) -> bool {
         .is_some_and(mac_bond_city_value_ratio_allows_issue_3a714)
 }
 
-pub(super) fn mac_bond_issue_city_value_would_allow_3a714(city: &City) -> bool {
-    mac_bond_city_value_ratio_3a714(
-        mac_city_value_total_3a714(city),
-        outstanding_bond_count_for_city(city),
-    )
-    .is_some_and(mac_bond_city_value_ratio_allows_issue_3a714)
-}
-
 /// The dialog compares D5w with `CMPI.W #6` / signed `BGE`, so the test is on
 /// the quotient's low signed WORD, not its full unsigned DIVUL result.
 pub(super) fn mac_bond_city_value_ratio_allows_issue_3a714(ratio: u32) -> bool {

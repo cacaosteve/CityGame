@@ -269,6 +269,11 @@ pub(super) enum CityInfoDialog {
     },
     /// Mac neighbor-link offer in the CODE 2 `YesNoDialog`.
     MacNeighborLink(MacNeighborLink),
+    /// CODE 4 `0x31c6` / `0x32cc` YesNoDialog over the budget window.
+    MacBondOffer {
+        issue: bool,
+        rate_percent: u32,
+    },
     /// Highway water-worker selector dialog.
     HighwayWaterBridge {
         candidate: HighwayWaterBridgeCandidate,
@@ -302,6 +307,7 @@ impl CityInfoDialog {
                 | Self::PowerBridge { .. }
                 | Self::TunnelQuote { .. }
                 | Self::MacNeighborLink(_)
+                | Self::MacBondOffer { .. }
                 | Self::HighwayWaterBridge { .. }
                 | Self::StadiumTeam { .. }
                 | Self::Help
@@ -350,6 +356,7 @@ impl CityInfoDialog {
             Self::PowerBridge { .. } => "Select Power Bridge",
             Self::TunnelQuote { .. } => "Engineer's Report",
             Self::MacNeighborLink(_) => "Neighbor Connection",
+            Self::MacBondOffer { .. } => "Budget",
             Self::HighwayWaterBridge { .. } => "Select Highway Bridge",
             Self::StadiumTeam { .. } => "Select Stadium Team",
         }
@@ -374,7 +381,7 @@ impl CityInfoDialog {
             Self::RoadBridge { .. } => None,
             Self::RailBridge { .. } => None,
             Self::PowerBridge { .. } | Self::TunnelQuote { .. } => None,
-            Self::MacNeighborLink(_) => None,
+            Self::MacNeighborLink(_) | Self::MacBondOffer { .. } => None,
             Self::HighwayWaterBridge { .. } | Self::StadiumTeam { .. } => None,
         }
     }
@@ -567,6 +574,7 @@ pub(super) enum CityInfoDialogAction {
     ConfirmTunnel,
     DeclineTunnel,
     AnswerMacNeighborLink(bool),
+    AnswerMacBondOffer(bool),
     SelectHighwayWaterBridge(u8),
     /// Win95 Select Bridge INFO for a DIALOG 153 type.
     ShowBridgeInfo(u8),

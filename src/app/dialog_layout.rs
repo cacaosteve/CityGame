@@ -973,6 +973,20 @@ pub(super) fn mac_yes_no_dialog_lines(dialog: CityInfoDialog) -> Option<[String;
     match dialog {
         CityInfoDialog::TunnelQuote { cost, .. } => Some(underground::mac_tunnel_quote_lines(cost)),
         CityInfoDialog::MacNeighborLink(link) => Some(link.lines()),
+        CityInfoDialog::MacBondOffer {
+            issue: true,
+            rate_percent,
+        } => Some([
+            format!("Current Rates are {rate_percent}%"),
+            "Do You Want to Issue the Bond?".to_owned(),
+        ]),
+        CityInfoDialog::MacBondOffer {
+            issue: false,
+            rate_percent,
+        } => Some([
+            format!("Oldest Bond Rate is {rate_percent}%"),
+            "Do You Want to Repay the Bond?".to_owned(),
+        ]),
         _ => None,
     }
 }

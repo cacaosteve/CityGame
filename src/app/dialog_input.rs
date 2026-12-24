@@ -478,7 +478,8 @@ pub(super) fn apply_city_info_dialog_action(
                 super::bond_prompts::show_pe_bond_prompt(window, prompt)
                     && state.accept_pe_bond_prompt(prompt)
             } else {
-                state.issue_budget_bond()
+                state.click_mac_issue_bond();
+                false
             };
             if issued {
                 state.play_click_sound(sound);
@@ -492,7 +493,8 @@ pub(super) fn apply_city_info_dialog_action(
                         && state.accept_pe_bond_prompt(prompt)
                 })
             } else {
-                state.repay_budget_bond()
+                state.click_mac_repay_bond();
+                false
             };
             if repaid {
                 state.play_click_sound(sound);
@@ -560,6 +562,12 @@ pub(super) fn apply_city_info_dialog_action(
                     state.play_click_sound(sound);
                     state.update_window_title(video, window.id());
                 }
+            }
+        }
+        CityInfoDialogAction::AnswerMacBondOffer(accepted) => {
+            if state.answer_mac_bond_offer(accepted) {
+                state.play_click_sound(sound);
+                state.update_window_title(video, window.id());
             }
         }
         CityInfoDialogAction::AnswerMacNeighborLink(accepted) => {
@@ -667,6 +675,7 @@ pub(super) fn dismiss_mac_picture_dialog_from_input(state: &mut ViewerState) -> 
 pub(super) fn mac_yes_no_action(dialog: CityInfoDialog, yes: bool) -> CityInfoDialogAction {
     match dialog {
         CityInfoDialog::MacNeighborLink(_) => CityInfoDialogAction::AnswerMacNeighborLink(yes),
+        CityInfoDialog::MacBondOffer { .. } => CityInfoDialogAction::AnswerMacBondOffer(yes),
         _ if yes => CityInfoDialogAction::ConfirmTunnel,
         _ => CityInfoDialogAction::DeclineTunnel,
     }

@@ -336,7 +336,9 @@ impl ViewerState {
             CityInfoDialog::Query { x, y } => {
                 self.push_query_panel(rect, solids, depth + 1.0, x, y)
             }
-            CityInfoDialog::TunnelQuote { .. } | CityInfoDialog::MacNeighborLink(_) => {
+            CityInfoDialog::TunnelQuote { .. }
+            | CityInfoDialog::MacNeighborLink(_)
+            | CityInfoDialog::MacBondOffer { .. } => {
                 unreachable!("Yes/No dialog drawn above")
             }
             CityInfoDialog::StadiumTeam { available, .. } => {

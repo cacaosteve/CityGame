@@ -236,9 +236,7 @@ pub(super) fn tool_build_cost(tool: EditTool) -> Option<u32> {
         | EditTool::SpreadTerrain => Some(25),
         EditTool::Trees | EditTool::Forest => Some(3),
         EditTool::Water | EditTool::Stream => Some(100),
-        EditTool::ZoneResidential
-        | EditTool::ZoneCommercial
-        | EditTool::ZoneIndustrial => Some(5),
+        EditTool::ZoneResidential | EditTool::ZoneCommercial | EditTool::ZoneIndustrial => Some(5),
         EditTool::DeZone => Some(1),
         EditTool::ZoneResidentialDense
         | EditTool::ZoneCommercialDense
@@ -278,7 +276,9 @@ pub(super) fn format_tool_cost_status(label: &str, cost: u32) -> String {
 
 /// Win95 InitInstance (`0x405767`) loads the 18 x 12 tool-name string table
 /// `0x4e9a58` (ids `0x54..0xb5`) into `[0x4c94c8]`; `0x406fd0` shows the
-/// selected group/sub-tool's name and its `0x4dc140` cost.
+/// selected group/sub-tool's name and its `0x4dc140` cost. The Mac tables
+/// `ffffdca8` (names) and `ffffd900` (costs) hold the same entries except
+/// "Mayors House".
 pub(super) const PE_TOOL_STATUS: &[(EditTool, &str, u32)] = &[
     (EditTool::Bulldoze, "Demolish/Clear", 1),
     (EditTool::LevelTerrain, "Level Terrain", 25),
@@ -351,16 +351,24 @@ pub(super) const PE_TOOL_STATUS: &[(EditTool, &str, u32)] = &[
     (EditTool::Center, "Centering Tool", 0),
 ];
 
-/// `0x406fd0`: the name alone at zero cost, else the name, two spaces and
-/// the currency cost; `0x4071e4` draws it red (`0xff`) when the cost
-/// exceeds the funds, black otherwise.
-pub(super) fn pe_tool_status_title(tool: EditTool, funds: i32) -> Option<(String, bool)> {
+/// Win95 `0x406fd0`: the name alone at zero cost, else the name, two spaces
+/// and the currency cost; `0x4071e4` draws it red (`0xff`) when the cost
+/// exceeds the funds, black otherwise. Mac CODE 11 `0x3c1e` draws the name
+/// and, for a positive cost, DrawDollars (CODE 3 `0x5d36`: " $" and the
+/// comma-grouped amount), red under the same test.
+pub(super) fn tool_status_title(tool: EditTool, funds: i32, mac: bool) -> Option<(String, bool)> {
     let &(_, name, cost) = PE_TOOL_STATUS.iter().find(|entry| entry.0 == tool)?;
+    let name = if mac && tool == EditTool::MayorHouse {
+        "Mayors House"
+    } else {
+        name
+    };
     if cost == 0 {
         return Some((name.to_owned(), false));
     }
+    let gap = if mac { " " } else { "  " };
     Some((
-        format!("{name}  ${}", format_number(cost)),
+        format!("{name}{gap}${}", format_number(cost)),
         i64::from(funds) < i64::from(cost),
     ))
 }

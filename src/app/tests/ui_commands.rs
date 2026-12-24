@@ -6174,12 +6174,41 @@ fn win95_status_panel_names_the_tool_from_the_4e9a58_table_like_406fd0() {
         }
     }
 
+    state.mode = crate::city::AppMode::EditNewMap;
+    state.tool = EditTool::RaiseTerrain;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Raise Terrain".to_owned(), false)
+    );
+}
+
+#[test]
+fn mac_status_panel_names_the_tool_from_the_ffffdca8_table_like_code11_3c1e() {
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(15_000);
+    let mut state = test_state(city);
     state.engine_fidelity = EngineFidelity::Mac68k;
+    state.mode = crate::city::AppMode::CityView;
+
     state.tool = EditTool::PowerPlantNuclear;
     assert_eq!(
         state.status_panel_tool_title(),
-        (state.selected_tool_status_line().unwrap(), false)
+        ("Nuclear $15,000".to_owned(), false)
     );
+    state.tool = EditTool::PowerPlantMicrowave;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Microwave $28,000".to_owned(), true)
+    );
+    state.tool = EditTool::MayorHouse;
+    assert_eq!(
+        state.status_panel_tool_title(),
+        ("Mayors House".to_owned(), false)
+    );
+    state.tool = EditTool::Center;
+    assert_eq!(state.status_panel_tool_title().0, "Centering Tool");
+    state.tool = EditTool::DeZone;
+    assert_eq!(state.status_panel_tool_title().0, "De-zone $1");
 }
 
 #[test]

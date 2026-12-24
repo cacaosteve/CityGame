@@ -363,11 +363,11 @@ impl ViewerState {
 
     /// The selected-tool line and whether it shows an unaffordable cost.
     pub(in crate::app) fn status_panel_tool_title(&self) -> (String, bool) {
-        if self.engine_fidelity.uses_win95()
-            && self.mode == crate::city::AppMode::CityView
-            && let Some(title) = super::super::tool_controller::pe_tool_status_title(
+        if self.mode == crate::city::AppMode::CityView
+            && let Some(title) = super::super::tool_controller::tool_status_title(
                 self.tool,
                 self.city.city_funds(),
+                !self.engine_fidelity.uses_win95(),
             )
         {
             return title;

@@ -27,6 +27,71 @@ pub(super) const INDUSTRY_LABELS: [&str; INDUSTRY_COUNT] = [
     "Electronics",
     "Tourism",
 ];
+
+/// Mac `TEXT` resources 1660..=1662 and 1670..=1680, shown by Industry's
+/// Shift-click help path (`0x21a(0x67c + button)` / `0x21a(0x686 + row)`).
+pub(super) fn mac_industry_help_topic(selector: u16) -> Option<(&'static str, &'static str)> {
+    Some(match selector {
+        0x67c => (
+            "Ratios",
+            "This button will graph the relative amount of each industry type that currently exists within your city. This ratio will influence employment, industrial growth, educational needs, and pollution within your city.",
+        ),
+        0x67d => (
+            "Tax Rates",
+            "This graph allows you to set different tax rates for each industry type by dragging the particular industry's blue bar to the left or right. This is useful if you want to promote or retard certain industries. For instance if you think the automobile is about to be the next big thing, try lowering the tax rate for that industry to spur growth. On the other hand, if the pollution from the steel mills is getting you down, increase their tax rate to run them out of town.\nYou can adjust all the industries at the same time by holding the OPTION key as you drag the bars.",
+        ),
+        0x67e => (
+            "Demand",
+            "This graph will show you the national demand for each of the industry groups. This demand is what fuels the growth of your city. The demands here are based on a model of the national economy. The newspaper is your primary source of information on the national economy; look there for hints about which industries you should be promoting.",
+        ),
+        0x686 => (
+            INDUSTRY_LABELS[0],
+            "Steel/Mining is a heavy, dense industry that prefers dense zoning. It is a major source of employment. It causes a lot of pollution, and can be stifled by enacting the Pollution Controls ordinance.",
+        ),
+        0x687 => (
+            INDUSTRY_LABELS[1],
+            "Textiles is a fairly heavy industry that can employ thousands in a large city. It contributes to both air and water pollution, and can be hampered by enacting the Pollution Controls ordinance.",
+        ),
+        0x688 => (
+            INDUSTRY_LABELS[2],
+            "Petrochemicals is a high-tech industry that requires a city with a high Education Quotient to be properly staffed. It is a serious polluter, and can be chased away by enacting the Pollution Controls ordinance.",
+        ),
+        0x689 => (
+            INDUSTRY_LABELS[3],
+            "Food is a fairly stable industry that can exist in both high- and low-density areas. It doesn't require a high Education Quotient, and doesn't pollute (much).",
+        ),
+        0x68a => (
+            INDUSTRY_LABELS[4],
+            "The contruction industry isn't a big employer. Though spurred by local growth, it depends primarily on temporary, out of town workers.",
+        ),
+        0x68b => (
+            INDUSTRY_LABELS[5],
+            "The Automotive industry is a big employer. It requires a work force with a high Education Quotient. It has the potential to be a bad polluter, and is negatively affected by enacting the Pollution Controls ordinance.",
+        ),
+        0x68c => (
+            INDUSTRY_LABELS[6],
+            "Aerospace is a heavy, dense industry that can employ many citizens. It requires a work force with a very high Education Quotient.",
+        ),
+        0x68d => (
+            INDUSTRY_LABELS[7],
+            "Finance is a medium- to low-density industry that requires an educated work force.",
+        ),
+        0x68e => (
+            INDUSTRY_LABELS[8],
+            "Media is a medium- to low-density industry that requires an educated work force.",
+        ),
+        0x68f => (
+            INDUSTRY_LABELS[9],
+            "Electronics is a potentially huge employer that will continue to grow for many decades to come. It is a mild polluter, and requires a very well-educated work force.",
+        ),
+        0x690 => (
+            INDUSTRY_LABELS[10],
+            "Tourism is a very mild polluter (mostly litter), that can exist in high- or low-density areas. It thrives in cities with lots of tourist attractions (zoos, marinas, etc.) and scenic beauty. A high crime rate can ruin tourism.",
+        ),
+        _ => return None,
+    })
+}
+
 pub(super) fn industry_tax_misc_offset(industry_index: usize) -> Option<usize> {
     if industry_index >= INDUSTRY_COUNT {
         return None;

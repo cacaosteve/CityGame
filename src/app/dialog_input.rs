@@ -119,19 +119,30 @@ pub(super) fn handle_modal_pointer_down(
         if let Some(action) =
             city_info_dialog_hit_test_for_engine(screen, window_size, dialog, state.engine_fidelity)
         {
-            let action = if shift_down
-                && state.engine_fidelity == EngineFidelity::Mac68k
-                && dialog == CityInfoDialog::Graphs
-            {
-                match action {
-                    CityInfoDialogAction::SetGraphScale(scale) => GraphScale::ALL
-                        .iter()
-                        .position(|candidate| *candidate == scale)
-                        .map(|index| CityInfoDialogAction::OpenMacBudgetHelp(0x640 + index as u16))
-                        .unwrap_or(action),
-                    CityInfoDialogAction::ToggleGraphSeries(index) => {
+            let action = if shift_down && state.engine_fidelity == EngineFidelity::Mac68k {
+                match (dialog, action) {
+                    (CityInfoDialog::Graphs, CityInfoDialogAction::SetGraphScale(scale)) => {
+                        GraphScale::ALL
+                            .iter()
+                            .position(|candidate| *candidate == scale)
+                            .map(|index| {
+                                CityInfoDialogAction::OpenMacBudgetHelp(0x640 + index as u16)
+                            })
+                            .unwrap_or(action)
+                    }
+                    (CityInfoDialog::Graphs, CityInfoDialogAction::ToggleGraphSeries(index)) => {
                         CityInfoDialogAction::OpenMacBudgetHelp(0x643 + index as u16)
                     }
+                    (
+                        CityInfoDialog::Industry,
+                        CityInfoDialogAction::SetIndustryWindowMode(mode),
+                    ) => CityInfoDialogAction::OpenMacBudgetHelp(0x67c + mode as u16),
+                    (
+                        CityInfoDialog::Industry,
+                        CityInfoDialogAction::IndustryWindowClick { x, y },
+                    ) => mac_industry_window_click_row((x, y))
+                        .map(|row| CityInfoDialogAction::OpenMacBudgetHelp(0x686 + row as u16))
+                        .unwrap_or(action),
                     _ => action,
                 }
             } else {

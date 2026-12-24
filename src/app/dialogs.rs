@@ -25,6 +25,7 @@ impl ViewerState {
         if super::budget_window::mac_budget_help_topic(selector).is_none()
             && super::ordinances::mac_ordinance_help_topic(selector).is_none()
             && super::graph_window::mac_graph_help_topic(selector).is_none()
+            && super::industry::mac_industry_help_topic(selector).is_none()
         {
             return false;
         }

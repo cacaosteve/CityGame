@@ -2050,6 +2050,10 @@ impl ViewerState {
                     graph_window::mac_graph_help_topic(selector)
                         .map(|(title, body)| ("Graph topic", title, body))
                 })
+                .or_else(|| {
+                    industry::mac_industry_help_topic(selector)
+                        .map(|(title, body)| ("Industry topic", title, body))
+                })
         });
         let panel = if context_topic.is_some() {
             FloatRect {

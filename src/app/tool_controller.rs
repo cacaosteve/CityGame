@@ -1201,7 +1201,10 @@ impl ViewerState {
             return false;
         }
         // The modal picture dialog takes the held press, ending the stroke.
-        if self.city_info_dialog == Some(CityInfoDialog::NimbyProtest) {
+        if matches!(
+            self.city_info_dialog,
+            Some(CityInfoDialog::NimbyProtest | CityInfoDialog::ForestProtest)
+        ) {
             return false;
         }
         match (self.mode, self.tool) {

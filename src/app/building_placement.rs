@@ -945,6 +945,18 @@ impl ViewerState {
 
     /// Mac CODE 5 `0xefe` / PE `0x4406e9`: stop sound `0x1fc`, play `0x200`,
     /// then the picture dialog (PICT/bitmap 403).
+    /// PE `0x44348a` / Mac CODE 5 `0x5d6a`: the 1-in-20 tree refusal stops
+    /// `0x1fc`, plays `0x200`, opens picture 403 and queues story `0x28`.
+    pub(super) fn open_forest_protest(&mut self) {
+        self.queue_disaster_extra_sounds(PlacementSound::Riot, 1);
+        self.open_city_info_dialog(CityInfoDialog::ForestProtest);
+        if self.engine_fidelity.uses_win95() {
+            self.city.queue_pe_newspaper_story(0x28, 0);
+        } else {
+            self.city.queue_mac_newspaper_story(0x28, 0);
+        }
+    }
+
     fn open_nimby_protest(&mut self) {
         self.queue_disaster_extra_sounds(PlacementSound::Riot, 1);
         self.open_city_info_dialog(CityInfoDialog::NimbyProtest);

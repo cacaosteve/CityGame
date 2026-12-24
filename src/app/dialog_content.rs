@@ -221,6 +221,9 @@ pub(super) enum CityInfoDialog {
     /// Disaster entry with no police, fire or military units: PE
     /// `0x44f9d5` and Mac CODE 3 `0x245a` (picture 406).
     NationalGuard,
+    /// Bulldozing trees, 1 in 20: PE `0x4434b4` and Mac CODE 5 `0x5d8e`
+    /// (picture 403).
+    ForestProtest,
     Ordinances,
     Newspaper(NewspaperEdition),
     Scenario,
@@ -304,6 +307,7 @@ impl CityInfoDialog {
                 | Self::Bankruptcy
                 | Self::NimbyProtest
                 | Self::NationalGuard
+                | Self::ForestProtest
                 | Self::Newspaper(
                     NewspaperEdition::MacDisaster
                         | NewspaperEdition::MacStandard
@@ -329,7 +333,7 @@ impl CityInfoDialog {
             Self::ScenarioFailed => "Scenario Failed",
             Self::ScenarioWon => "Scenario Won",
             Self::Bankruptcy => "Bankrupt",
-            Self::NimbyProtest | Self::NationalGuard => "SimCity 2000",
+            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest => "SimCity 2000",
             Self::Ordinances => "Ordinances",
             Self::Newspaper(edition) => edition.label(),
             Self::Scenario => "Scenario Briefing",
@@ -355,7 +359,7 @@ impl CityInfoDialog {
             Self::Budget => Some(UiAction::OpenBudget),
             Self::FiscalCrisis => None,
             Self::ScenarioFailed | Self::ScenarioWon | Self::Bankruptcy => None,
-            Self::NimbyProtest | Self::NationalGuard => None,
+            Self::NimbyProtest | Self::NationalGuard | Self::ForestProtest => None,
             Self::Ordinances => None,
             Self::Newspaper(_) => None,
             Self::Scenario => None,
@@ -428,6 +432,12 @@ pub(super) fn mac_picture_dialog(
                 "deployed to your city",
             ],
         )),
+        // CODE 5 `0x5db4`: template `ffff9ea0`.
+        CityInfoDialog::ForestProtest => Some((
+            403,
+            (155.0, 100.0),
+            &["Citizens are protesting your", "destruction of the forest."],
+        )),
         _ => None,
     }
 }
@@ -470,6 +480,12 @@ pub(super) fn win95_game_over_dialog(
             406,
             (155.0, 100.0),
             "Because you have no police or firefighters, the National Guard has been deployed to your city",
+        )),
+        // `0x4434b4`: `0x42b7d0(0x193, 0xec)`.
+        CityInfoDialog::ForestProtest => Some((
+            403,
+            (155.0, 100.0),
+            "Citizens are protesting your\r\ndestruction of the forest.\n",
         )),
         _ => None,
     }

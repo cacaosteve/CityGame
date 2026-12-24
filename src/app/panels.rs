@@ -324,7 +324,8 @@ impl ViewerState {
             | CityInfoDialog::ScenarioWon
             | CityInfoDialog::Bankruptcy
             | CityInfoDialog::NimbyProtest
-            | CityInfoDialog::NationalGuard => unreachable!("picture dialog drawn above"),
+            | CityInfoDialog::NationalGuard
+            | CityInfoDialog::ForestProtest => unreachable!("picture dialog drawn above"),
             CityInfoDialog::Ordinances => self.push_ordinances_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Newspaper(edition) => {
                 unreachable!("newspaper edition {edition:?} drawn above")

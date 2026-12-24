@@ -218,6 +218,7 @@ impl ViewerState {
             if matches!(old_building, 6..=12) && self.pe_process_crt.random_mod(20) == 0 {
                 // PE's 1-in-20 refusal is after the $1 debit and before
                 // PlaceTile(0); the caller still refreshes the view.
+                self.open_forest_protest();
                 self.query_is_inspect = false;
                 self.refresh_status_line();
                 return;
@@ -237,6 +238,7 @@ impl ViewerState {
             self.debit_tool_build_cost(EditTool::Bulldoze, billable_units);
             mac_lowclass_cost_debited = true;
             if self.mac_process_rng.random_u16() % 20 == 0 {
+                self.open_forest_protest();
                 self.query_is_inspect = false;
                 self.refresh_status_line();
                 return;

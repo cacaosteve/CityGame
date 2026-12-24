@@ -17154,6 +17154,51 @@ fn win95_bulldozer_rubble_refusal_charges_and_preserves_tile() {
     assert_eq!(state.city.zone_at(20, 20).unwrap().raw_bits(), 0x32);
     assert_eq!(state.city.tile_bits_at(20, 20).unwrap().raw_bits(), 0x84);
     assert_eq!(state.pe_process_crt, expected_crt);
+    // `0x44348a`..`0x4434c0`: Riot, picture 403 / `0xec`, story `0x28`.
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::ForestProtest));
+    assert!(state.win95_game_over_dialog_open());
+    assert!(
+        state
+            .pending_disaster_extra_sounds
+            .contains(&PlacementSound::Riot)
+    );
+    assert!((0..6).any(|slot| state.city.pe_newspaper_story_id_at(slot) == Some(0x28)));
+    assert!(!state.apply_tool_at_tile(20, 20));
+    state.close_game_over_dialog();
+    assert_eq!(state.city_info_dialog, None);
+}
+
+#[test]
+fn mac_bulldozer_tree_refusal_opens_the_forest_protest_picture() {
+    let seed = (1..)
+        .find(|&seed| MacToolboxRng::new(seed).random_u16() % 20 == 0)
+        .unwrap();
+    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
+    city.set_city_funds(20);
+    city.set_building(20, 20, 6);
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.tool = EditTool::Bulldoze;
+    state.mac_process_rng = MacToolboxRng::new(seed);
+
+    assert!(state.apply_tool_at_tile(20, 20));
+    assert_eq!(state.city.building_at(20, 20), 6);
+    // CODE 5 `0x5d6a`..`0x5d9c`: stop `0x1fc`, play `0x200`, PICT 403 with
+    // template `ffff9ea0`, export 234 story `0x28`.
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::ForestProtest));
+    assert!(CityInfoDialog::ForestProtest.holds_mac_simulation());
+    assert_eq!(
+        crate::app::dialog_content::mac_picture_dialog(CityInfoDialog::ForestProtest)
+            .unwrap()
+            .2,
+        &["Citizens are protesting your", "destruction of the forest."]
+    );
+    assert!(
+        state
+            .pending_disaster_extra_sounds
+            .contains(&PlacementSound::Riot)
+    );
+    assert!((0..7).any(|i| state.city.mac_story_record(i)[0] == 0x28));
 }
 
 #[test]

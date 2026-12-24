@@ -219,6 +219,33 @@ pub(in crate::app) fn mac_highway_water_bridge_candidate(
     mode: u8,
     saved_direction: u8,
 ) -> Option<HighwayWaterBridgeCandidate> {
+    mac_highway_water_bridge_walk(city, seed, mode, saved_direction).ok()
+}
+
+/// The direct-on-water start (mode 1) is CODE 13 @ `0xebe` with its show
+/// flag set; it names its refusal in an "Engineers Report:" box.
+pub(in crate::app) fn mac_highway_water_bridge_refusal(
+    city: &City,
+    start: (usize, usize),
+) -> Option<&'static str> {
+    let start = highway_canonical_origin(start);
+    if start.0 >= CITY_WIDTH
+        || start.1 >= CITY_HEIGHT
+        || !pe_highway_route_footprint_has_water_xbit_461ae0(city, start)
+    {
+        return None;
+    }
+    mac_highway_water_bridge_walk(city, start, 1, 0)
+        .err()
+        .flatten()
+}
+
+fn mac_highway_water_bridge_walk(
+    city: &City,
+    seed: (usize, usize),
+    mode: u8,
+    saved_direction: u8,
+) -> Result<HighwayWaterBridgeCandidate, Option<&'static str>> {
     let seed = highway_canonical_origin(seed);
     let vacant = |(x, y)| {
         [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)]
@@ -228,9 +255,11 @@ pub(in crate::app) fn mac_highway_water_bridge_candidate(
     if seed.0 > 0x7e
         || seed.1 > 0x7e
         || !pe_highway_route_footprint_has_water_xbit_461ae0(city, seed)
-        || !vacant(seed)
     {
-        return None;
+        return Err(None);
+    }
+    if !vacant(seed) {
+        return Err(Some("Shoreline Needs Clearing"));
     }
     // Mac ffffb3b8 and PE 0x4e85f8 agree over the map terrain domain.
     // Keep raw out-of-domain table reads outside the placement path.
@@ -242,20 +271,27 @@ pub(in crate::app) fn mac_highway_water_bridge_candidate(
     };
     let direction = match mode {
         0 => saved_direction & 3,
-        1 => highway_water_origin_direction(footprint_class(seed)?, city.rotation())?,
-        _ => return None,
+        1 => {
+            let class = footprint_class(seed).ok_or(None)?;
+            if class & 0x0f00 != 0 {
+                return Err(Some("Shorline Too Steep"));
+            }
+            highway_water_origin_direction(class, city.rotation()).ok_or(None)?
+        }
+        _ => return Err(None),
     };
 
     let mut span_count = 1;
     let mut current = seed;
     let terminal = loop {
-        let next = pe_highway_route_step_coordinate_461ae0(current, direction)?;
+        let next = pe_highway_route_step_coordinate_461ae0(current, direction)
+            .ok_or(Some("Cannot Cross Ocean"))?;
         if !vacant(next) {
-            return None;
+            return Err(Some("Blocked by Another Crossing"));
         }
-        let class = footprint_class(next)?;
+        let class = footprint_class(next).ok_or(None)?;
         if class & 0x0f00 != 0 {
-            return None;
+            return Err(Some("Opposite Shore Too Steep"));
         }
         if class as u8 == 0 {
             break next;
@@ -278,7 +314,7 @@ pub(in crate::app) fn mac_highway_water_bridge_candidate(
         && pe_highway_route_step_coordinate_461ae0(seed, opposite)
             .is_some_and(|near| ramp_allowed(near, direction))
         && ramp_allowed(terminal, opposite);
-    Some(HighwayWaterBridgeCandidate {
+    Ok(HighwayWaterBridgeCandidate {
         seed,
         direction,
         span_count,

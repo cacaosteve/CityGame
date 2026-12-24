@@ -784,6 +784,15 @@ fn mac_highway_water_chooser_preserves_treasury_and_northeast_rotation() {
     assert_eq!(candidate.selector_mask, 0x60);
     assert_eq!(state.finish_highway_water_bridge(candidate, 6), 0);
     assert_eq!(state.city.building_at(44, 28), 0);
+    assert_eq!(
+        state.mac_loop_scheduler.notice.map(|notice| notice.text),
+        Some(
+            crate::app::mac_loop_scheduler::MacNoticeText::EngineersReport(
+                "Costs Exceed Operating Funds"
+            )
+        )
+    );
+    state.mac_loop_scheduler.notice = None;
 
     state.city.set_city_funds(900);
     assert_eq!(state.finish_highway_water_bridge(candidate, 6), 3);
@@ -792,6 +801,38 @@ fn mac_highway_water_chooser_preserves_treasury_and_northeast_rotation() {
     assert!(state.city.tile_bits_at(44, 28).unwrap().rotate());
     assert!(!state.city.tile_bits_at(45, 28).unwrap().rotate());
     assert!(state.city.tile_bits_at(45, 29).unwrap().rotate());
+}
+
+#[test]
+fn mac_highway_water_start_names_its_code13_refusal() {
+    use crate::app::mac_loop_scheduler::MacNoticeText;
+    for (building, message) in [
+        ((44, 29), "Shoreline Needs Clearing"),
+        ((42, 28), "Blocked by Another Crossing"),
+    ] {
+        let mut city = City::new_blank("/tmp/citygame-mac-highway-refusal.sc2", "Water").unwrap();
+        city.set_city_funds(10_000);
+        city.set_view_rotation(1);
+        for x in 38..48 {
+            for y in 28..30 {
+                let water = (41..=44).contains(&x);
+                city.set_altitude(x, y, if water { 8 } else { 9 }, 9);
+                city.set_terrain(x, y, if water { 0x3e } else { 0 });
+                city.set_tile_bits(x, y, TileBits::new(0).with_water_tile(water));
+            }
+        }
+        city.set_building(building.0, building.1, 0x0e);
+        let mut state = test_state(city);
+        state.engine_fidelity = EngineFidelity::Mac68k;
+        state.tool = EditTool::Highway;
+        state.begin_highway_drag(44, 28);
+        assert_eq!(state.release_left_mouse_drag(false).highway_segments, 0);
+        assert_eq!(state.city_info_dialog, None);
+        assert_eq!(
+            state.mac_loop_scheduler.notice.map(|notice| notice.text),
+            Some(MacNoticeText::EngineersReport(message))
+        );
+    }
 }
 
 #[test]

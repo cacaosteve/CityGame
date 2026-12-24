@@ -335,6 +335,17 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::SetIndustryWindowMode(mode) => {
+            if state.industry_window_mode != mode {
+                state.industry_window_mode = mode;
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::Win95IndustryWindowClick { x, y } => {
+            if state.win95_industry_window_click(x, y) {
+                state.update_window_title(video, window.id());
+            }
+        }
         CityInfoDialogAction::SetPopulationWindowMode(mode) => {
             if state.population_window_mode != mode {
                 state.population_window_mode = mode;
@@ -900,6 +911,17 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 _ => unreachable!("only native budget control groups are listed"),
             });
         }
+    }
+    if active_dialog == CityInfoDialog::Industry && fidelity.uses_win95() {
+        for mode in 0..WIN95_INDUSTRY_MODES.len() as u8 {
+            if point_in_float_rect(screen, win95_industry_mode_rect(dialog, mode)) {
+                return Some(CityInfoDialogAction::SetIndustryWindowMode(mode));
+            }
+        }
+        let (x, y) = win95_industry_dialog_point(dialog, screen);
+        let (l, t, r, b) = WIN95_INDUSTRY_FRAME;
+        return (x >= l && x < r && y >= t && y < b)
+            .then_some(CityInfoDialogAction::Win95IndustryWindowClick { x, y });
     }
     if active_dialog == CityInfoDialog::Industry {
         for industry_index in 0..INDUSTRY_COUNT {

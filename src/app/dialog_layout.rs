@@ -1,6 +1,6 @@
 //! Shared geometry and hit-testing for modal and city-information dialogs.
 
-use super::dialog_content::{MAC_POPULATION_BUTTONS, MAC_POPULATION_CLIENT};
+use super::dialog_content::{MAC_POPULATION_BUTTONS, MAC_POPULATION_CLIENT, WIN95_INDUSTRY_CLIENT};
 use super::dialogs::{
     ARCOLOGY_CHOICES, ARCOLOGY_DIALOG_H, ARCOLOGY_DIALOG_W, ArcologyDialogAction,
     CITY_INFO_DIALOG_H, CITY_INFO_DIALOG_W, CITY_MAP_GRID, CityInfoDialog,
@@ -258,6 +258,43 @@ pub(super) fn win95_population_client_rect(dialog: FloatRect) -> FloatRect {
         w: dialog.w - 48.0,
         h: dialog.h - 68.0,
     }
+}
+
+fn win95_industry_scale(dialog: FloatRect) -> (FloatRect, f32, f32) {
+    let client = win95_population_client_rect(dialog);
+    let sx = client.w / WIN95_INDUSTRY_CLIENT.0;
+    let sy = client.h / WIN95_INDUSTRY_CLIENT.1;
+    (client, sx, sy)
+}
+
+/// Screen point to City Industry dialog pixels (truncated like a `POINT`).
+pub(super) fn win95_industry_dialog_point(dialog: FloatRect, screen: Vec2) -> (i32, i32) {
+    let (client, sx, sy) = win95_industry_scale(dialog);
+    (
+        ((screen.x - client.x) / sx).floor() as i32,
+        ((screen.y - client.y) / sy).floor() as i32,
+    )
+}
+
+pub(super) fn win95_industry_rect(
+    dialog: FloatRect,
+    (l, t, r, b): (i32, i32, i32, i32),
+) -> FloatRect {
+    let (client, sx, sy) = win95_industry_scale(dialog);
+    FloatRect {
+        x: client.x + l as f32 * sx,
+        y: client.y + t as f32 * sy,
+        w: (r - l) as f32 * sx,
+        h: (b - t) as f32 * sy,
+    }
+}
+
+/// Dialog `0xa0` radio buttons 291..293 at DLU (7|59|114, 134, 40|46|40 x 10).
+pub(super) fn win95_industry_mode_rect(dialog: FloatRect, mode: u8) -> FloatRect {
+    let (x, w) = [(7, 40), (59, 46), (114, 40)][usize::from(mode.min(2))];
+    let px = |dlu: i32| (dlu as f32 * 1.5) as i32;
+    let py = |dlu: i32| (dlu as f32 * 1.625) as i32;
+    win95_industry_rect(dialog, (px(x), py(134), px(x + w), py(144)))
 }
 
 /// Win95 dialog `0x80` radio buttons 252..254 at DLU (32/84/136, 124, 52x12)

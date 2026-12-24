@@ -533,6 +533,12 @@ pub(super) enum CityInfoDialogAction {
     ToggleGraphSeries(usize),
     SetGraphScale(GraphScale),
     SetPopulationWindowMode(u8),
+    SetIndustryWindowMode(u8),
+    /// Win95 City Industry click in dialog pixels; resolved against the live scale.
+    Win95IndustryWindowClick {
+        x: i32,
+        y: i32,
+    },
     ToggleOrdinance(usize),
     AdjustIndustryTax {
         industry_index: usize,
@@ -1239,6 +1245,84 @@ pub(super) fn population_window_bins(city: &City, mode: u8, mac: bool) -> ([i16;
         (_, true) => mac_misc(0x4c),
     };
     (bins, headline as u16 as i16)
+}
+
+/// Win95 City Industry dialog `0xa0` (164x146 DLU) radio buttons 291..293.
+pub(super) const WIN95_INDUSTRY_MODES: [&str; 3] = ["Ratios", "Tax Rates", "Demand"];
+/// Dialog `0xa0` client, bar frame 295 and bitmap column 294, in dialog pixels.
+pub(super) const WIN95_INDUSTRY_CLIENT: (f32, f32) = (246.0, 237.0);
+pub(super) const WIN95_INDUSTRY_FRAME: (i32, i32, i32, i32) = (136, 3, 238, 208);
+pub(super) const WIN95_INDUSTRY_COLUMN_LEFT: i32 = 115;
+
+/// Win95 `0x470cdb..0x470d54`: Ratios plot `dwArrIndustrialPopulations`, Tax
+/// Rates `wArrIndustrialTaxRates`, Demand `wArrIndustrialDemands`; the scale
+/// starts at `{70, 30, 100}[mode]` (`0x4e98a4`) and grows to the largest value.
+pub(super) fn win95_industry_window_values(
+    rows: &[IndustryStats; INDUSTRY_COUNT],
+    mode: u8,
+) -> ([i32; INDUSTRY_COUNT], i32) {
+    let values = rows.map(|row| match mode {
+        0 => row.population,
+        1 => row.tax as i16 as i32,
+        _ => row.demand as i16 as i32,
+    });
+    let minimum = [70, 30, 100][usize::from(mode.min(2))];
+    (values, values.into_iter().fold(minimum, i32::max))
+}
+
+fn win95_industry_row_pitch((_, t, _, b): (i32, i32, i32, i32)) -> f32 {
+    (b - t) as f32 * (1.0_f32 / 11.0)
+}
+
+/// Win95 `0x470ef4..0x470fda`: row `i` spans `t+i*pitch+2 .. t+(i+1)*pitch-2`
+/// and `l .. l+v/max*w` (`_ftol`); empty spans are skipped. GDI fills
+/// inverted rects, so negative demand extends left of the frame edge.
+pub(super) fn win95_industry_window_bars(
+    values: &[i32; INDUSTRY_COUNT],
+    max: i32,
+    frame: (i32, i32, i32, i32),
+) -> Vec<(usize, (i32, i32, i32, i32))> {
+    let (l, t, r, _) = frame;
+    let pitch = win95_industry_row_pitch(frame);
+    let width = (r - l) as f32;
+    values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, &value)| {
+            let bottom = ((index + 1) as f32 * pitch) as i32 + t - 2;
+            let right = (value as f32 / max as f32 * width) as i32 + l;
+            let top = (t as f32 + index as f32 * pitch + 2.0) as i32;
+            (right != l).then_some((index, (l.min(right), top, l.max(right), bottom)))
+        })
+        .collect()
+}
+
+/// Win95 `0x470ffc..0x4710b0`: dotted line at the average industrial rate.
+pub(super) fn win95_industry_window_tax_line_x(
+    city_tax: i32,
+    max: i32,
+    (l, _, r, _): (i32, i32, i32, i32),
+) -> i32 {
+    (city_tax as f32 / max as f32 * (r - l) as f32) as i32 + l
+}
+
+/// Win95 OnLButtonDown `0x4715e0` (Tax Rates only): `PtInRect(frame)`, row
+/// `(y-t)/pitch`, rate `max/w*(x-l)` clamped to `0..=20`.
+pub(super) fn win95_industry_window_click_rate(
+    max: i32,
+    frame: (i32, i32, i32, i32),
+    (x, y): (i32, i32),
+) -> Option<(usize, i32)> {
+    let (l, t, r, b) = frame;
+    if x < l || x >= r || y < t || y >= b {
+        return None;
+    }
+    let row = ((y - t) as f32 / win95_industry_row_pitch(frame)) as i32;
+    let rate = (max as f32 / (r - l) as f32 * (x - l) as f32) as i32;
+    usize::try_from(row)
+        .ok()
+        .filter(|&row| row < INDUSTRY_COUNT)
+        .map(|row| (row, rate.clamp(0, 20)))
 }
 
 /// Mac Population window `0x82` (210x154): CODE 15 `0xedc` frame, CODE 11

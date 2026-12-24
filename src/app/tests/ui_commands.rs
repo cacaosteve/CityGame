@@ -1,4 +1,11 @@
 use super::*;
+use crate::app::dialog_content::{
+    WIN95_INDUSTRY_FRAME, win95_industry_window_bars, win95_industry_window_click_rate,
+    win95_industry_window_values,
+};
+use crate::app::dialog_layout::{
+    city_info_dialog_rect_for_engine, win95_industry_mode_rect, win95_industry_rect,
+};
 use crate::app::dialogs::{PickerCards, city_info_dialog_hit_test_for_engine};
 
 #[test]
@@ -1773,13 +1780,19 @@ fn budget_dialog_hit_tests_tax_and_service_controls_only_for_budget() {
 fn industry_dialog_hit_tests_tax_controls_only_for_industry() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
-    let tax = industry_tax_adjust_rect(dialog, 4, false);
+    let mac_dialog = city_info_dialog_rect_for_engine(
+        CityInfoDialog::Industry,
+        window_size,
+        EngineFidelity::Mac68k,
+    );
+    let tax = industry_tax_adjust_rect(mac_dialog, 4, false);
 
     assert_eq!(
-        city_info_dialog_hit_test(
+        city_info_dialog_hit_test_for_engine(
             Vec2::new(tax.x + 8.0, tax.y + 8.0),
             window_size,
-            CityInfoDialog::Industry
+            CityInfoDialog::Industry,
+            EngineFidelity::Mac68k,
         ),
         Some(CityInfoDialogAction::AdjustIndustryTax {
             industry_index: 4,
@@ -1801,6 +1814,69 @@ fn industry_dialog_hit_tests_tax_controls_only_for_industry() {
     assert!(!matches!(
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Industry),
         Some(CityInfoDialogAction::AdjustBudgetFunding { .. })
+    ));
+}
+
+#[test]
+fn win95_industry_window_tax_click_sets_row_and_publishes_average() {
+    let frame = WIN95_INDUSTRY_FRAME;
+    // 0x4715e0: row (y-t)/pitch, rate max/w*(x-l) with x87 single precision.
+    assert_eq!(
+        win95_industry_window_click_rate(30, frame, (136 + 68, 82)),
+        Some((4, 20))
+    );
+    assert_eq!(win95_industry_window_click_rate(30, frame, (238, 82)), None);
+    let bars = win95_industry_window_bars(&[7; INDUSTRY_COUNT], 30, frame);
+    assert_eq!(bars[4], (4, (136, 79, 159, 94)));
+    assert!(win95_industry_window_bars(&[0; INDUSTRY_COUNT], 30, frame).is_empty());
+
+    let city = City::new_blank("/tmp/sc2000-industry-click.sc2", "test").expect("blank city");
+    let mut state = test_state(city);
+    assert!(!state.win95_industry_window_click(136 + 68, 82));
+    state.industry_window_mode = 1;
+    let before = industry_stats_for_city(&state.city);
+    let (_, max) = win95_industry_window_values(&before, 1);
+    assert_eq!(max, 30);
+    assert!(state.win95_industry_window_click(136 + 68, 82));
+    let after = industry_stats_for_city(&state.city);
+    assert_eq!(after[4].tax, 20);
+    let sum: i32 = after.iter().map(|row| row.tax).sum();
+    for (index, row) in after.iter().enumerate().filter(|(index, _)| *index != 4) {
+        assert_eq!(row.tax, before[index].tax.clamp(0, MAX_TAX_RATE as i32));
+    }
+    assert_eq!(tax_rate_for_city(&state.city, 2), ((sum + 6) / 11) as u32);
+
+    state.query_debug_key_down = true;
+    assert!(state.win95_industry_window_click(136 + 34, 10));
+    assert!(
+        industry_stats_for_city(&state.city)
+            .iter()
+            .all(|row| row.tax == 10)
+    );
+    assert_eq!(tax_rate_for_city(&state.city, 2), 10);
+}
+
+#[test]
+fn win95_industry_window_hit_tests_modes_and_frame() {
+    let window_size = (1024, 768);
+    let dialog = city_info_dialog_rect_for(CityInfoDialog::Industry, window_size);
+    let tax_mode = win95_industry_mode_rect(dialog, 1);
+    assert_eq!(
+        city_info_dialog_hit_test(
+            Vec2::new(tax_mode.x + 4.0, tax_mode.y + 4.0),
+            window_size,
+            CityInfoDialog::Industry
+        ),
+        Some(CityInfoDialogAction::SetIndustryWindowMode(1))
+    );
+    let point = win95_industry_rect(dialog, (180, 50, 181, 51));
+    assert!(matches!(
+        city_info_dialog_hit_test(
+            Vec2::new(point.x + 0.5, point.y + 0.5),
+            window_size,
+            CityInfoDialog::Industry
+        ),
+        Some(CityInfoDialogAction::Win95IndustryWindowClick { x: 180, y: 50 })
     ));
 }
 

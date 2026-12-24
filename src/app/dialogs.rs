@@ -467,6 +467,9 @@ impl ViewerState {
         if next_dialog == Some(CityInfoDialog::Population) {
             self.population_window_mode = 0;
         }
+        if next_dialog == Some(CityInfoDialog::Industry) {
+            self.industry_window_mode = 0;
+        }
         if next_dialog == Some(CityInfoDialog::Budget) {
             self.info_panel_origin = None;
             self.info_panel_scale = 1.0;

@@ -4,6 +4,9 @@
 //! status/reward/redraw order. Dialog routing, native finance models and monthly
 //! accounting retain their existing owners.
 
+use super::dialog_content::{
+    WIN95_INDUSTRY_FRAME, win95_industry_window_click_rate, win95_industry_window_values,
+};
 use super::{
     BOND_DATA_MAX_COUNT, BOND_RATE_SCALE, BUDGET_BOND_AMOUNT, BUDGET_SERVICE_CURRENT_FIELD,
     BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, CityInfoDialog, DEFAULT_TAX_RATE,
@@ -337,6 +340,42 @@ impl ViewerState {
         ensure_industry_misc_defaults_before_extension(&mut self.city);
         let next = next as u32;
         self.city.set_misc_u32_at(offset, next);
+        self.refresh_live_misc_current_values();
+        self.city.mark_all_dirty();
+        true
+    }
+
+    /// Win95 City Industry Tax Rates click (`0x4715e0`): store the rate in the
+    /// clicked row (every row while Alt is held, `0x42b480`), then `0x473d80(0)`
+    /// clamps all rows and publishes `(sum + 6) / 11` as the industrial rate.
+    pub(super) fn win95_industry_window_click(&mut self, x: i32, y: i32) -> bool {
+        if self.industry_window_mode != 1 {
+            return false;
+        }
+        let rows = industry_stats_for_city(&self.city);
+        let (_, max) = win95_industry_window_values(&rows, 1);
+        let Some((row, rate)) = win95_industry_window_click_rate(max, WIN95_INDUSTRY_FRAME, (x, y))
+        else {
+            return false;
+        };
+        let all = self.query_debug_key_down;
+        if !all && rows[row].tax as i16 as i32 == rate {
+            return false;
+        }
+        ensure_industry_misc_defaults_before_extension(&mut self.city);
+        let mut sum = 0;
+        for (index, current) in rows.iter().enumerate() {
+            let value = if all || index == row {
+                rate
+            } else {
+                (current.tax as i16 as i32).clamp(0, MAX_TAX_RATE as i32)
+            };
+            if let Some(offset) = industry_tax_misc_offset(index) {
+                self.city.set_misc_u32_at(offset, value as u32);
+            }
+            sum += value;
+        }
+        self.set_win95_budget_tax_rate(2, ((sum + 6) / 11) as u32);
         self.refresh_live_misc_current_values();
         self.city.mark_all_dirty();
         true

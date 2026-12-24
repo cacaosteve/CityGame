@@ -15679,6 +15679,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         graph_series_visible: [true; GRAPH_HISTORY_TOTAL_SERIES],
         graph_scale: GraphScale::Year1,
         population_window_mode: 0,
+        industry_window_mode: 0,
         query_line: String::new(),
         query_is_inspect: false,
         query_debug_key_down: false,

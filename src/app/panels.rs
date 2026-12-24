@@ -722,6 +722,96 @@ impl ViewerState {
         }
     }
 
+    fn push_win95_industry_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let frame_px = WIN95_INDUSTRY_FRAME;
+        let frame = win95_industry_rect(rect, frame_px);
+        let (l, t, _, b) = frame_px;
+        push_ui_rect(solids, frame, [1.0, 1.0, 1.0, 1.0], depth);
+        push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let mode = self.industry_window_mode;
+        let rows = industry_stats_for_city(&self.city);
+        let (values, max) = win95_industry_window_values(&rows, mode);
+        let pitch = (b - t) as f32 / 11.0;
+        let row_top = |index: usize| {
+            win95_industry_rect(rect, (0, t + (index as f32 * pitch) as i32, 1, b)).y
+        };
+        let column = win95_industry_rect(rect, (WIN95_INDUSTRY_COLUMN_LEFT, t, l, b));
+        for (index, name) in INDUSTRY_LABELS.iter().enumerate() {
+            let y = row_top(index) + 2.0;
+            let x = win95_industry_rect(rect, (3, 0, 4, 1)).x;
+            ui::push_pixel_text(solids, name, x, y, CITY_INFO_UI_SCALE, black, depth + 0.3);
+            let half = pitch * 0.5 * frame.h / (b - t) as f32;
+            let start = x + ui::pixel_text_width(name, CITY_INFO_UI_SCALE) + 3.0;
+            push_ui_rect(
+                solids,
+                FloatRect {
+                    x: start,
+                    y: y + half,
+                    w: (column.x - start).max(0.0),
+                    h: 1.0,
+                },
+                black,
+                depth + 0.2,
+            );
+        }
+        for (_, bar_px) in win95_industry_window_bars(&values, max, frame_px) {
+            let bar = win95_industry_rect(rect, bar_px);
+            push_ui_rect(solids, bar, [0.0, 0.0, 0.5, 1.0], depth + 0.2);
+            let inner = FloatRect {
+                x: bar.x + 1.0,
+                y: bar.y + 1.0,
+                w: (bar.w - 2.0).max(0.0),
+                h: (bar.h - 2.0).max(0.0),
+            };
+            push_ui_rect(solids, inner, [0.0, 0.0, 0.75, 1.0], depth + 0.25);
+        }
+        if mode == 1 {
+            let city_tax = tax_rate_for_city(&self.city, 2).min(i32::MAX as u32) as i32;
+            let x = win95_industry_window_tax_line_x(city_tax, max, frame_px);
+            let line = win95_industry_rect(rect, (x, t, x + 1, b - 1));
+            let mut y = line.y;
+            while y < line.y + line.h {
+                let h = 2.0_f32.min(line.y + line.h - y);
+                push_ui_rect(
+                    solids,
+                    FloatRect {
+                        x: line.x,
+                        y,
+                        w: 1.0,
+                        h,
+                    },
+                    black,
+                    depth + 0.3,
+                );
+                y += 4.0;
+            }
+            for (index, row) in rows.iter().enumerate() {
+                let label = format!("{}%", row.tax as i16);
+                let w = ui::pixel_text_width(&label, CITY_INFO_UI_SCALE);
+                let y = row_top(index) + 2.0;
+                ui::push_pixel_text(
+                    solids,
+                    &label,
+                    frame.x + frame.w - w - 2.0,
+                    y,
+                    CITY_INFO_UI_SCALE,
+                    black,
+                    depth + 0.35,
+                );
+            }
+        }
+        for (index, label) in WIN95_INDUSTRY_MODES.into_iter().enumerate() {
+            push_dialog_button(
+                solids,
+                win95_industry_mode_rect(rect, index as u8),
+                label,
+                index == usize::from(mode),
+                depth + 0.2,
+            );
+        }
+    }
+
     fn push_win95_population_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
         let client = win95_population_client_rect(rect);
         let sx = client.w / WIN95_POPULATION_CLIENT.0;
@@ -954,11 +1044,11 @@ impl ViewerState {
         solids: &mut Vec<UiSolid>,
         depth: f32,
     ) {
-        let values = if self.engine_fidelity.uses_win95() {
-            industry_stats_for_city(&self.city)
-        } else {
-            mac_industry_stats_for_city(&self.city)
-        };
+        if self.engine_fidelity.uses_win95() {
+            self.push_win95_industry_panel(rect, solids, depth);
+            return;
+        }
+        let values = mac_industry_stats_for_city(&self.city);
         let label_x = rect.x + 42.0;
         let ratio_x = rect.x + 330.0;
         let tax_x = rect.x + 450.0;

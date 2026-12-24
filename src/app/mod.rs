@@ -1201,6 +1201,8 @@ struct ViewerState {
     graph_scale: GraphScale,
     /// Win95 Population window `[this+0x98]`; the constructor (`0x46d570`) resets it.
     population_window_mode: u8,
+    /// Win95 City Industry `[this+0x64]`; OnInitDialog (`0x4714b5`) resets it.
+    industry_window_mode: u8,
     query_line: String,
     query_is_inspect: bool,
     /// Win95 Alt (`GetKeyState(VK_MENU)`, `0x42b480`) / Mac Command (export 76

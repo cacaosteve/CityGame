@@ -730,11 +730,30 @@ pub(super) fn query_general_title(
     let index = query_general_title_index(city, x, y);
     if !fidelity.uses_win95() {
         // Mac STR# 2000 entries that differ from the PE strings.
-        match index {
-            2 => return "Radioactive waste",
-            8 => return "Tunnel entrance",
-            0xa1 => return "First Light (capt.J.Scirica)",
-            _ => {}
+        let mac = match index {
+            2 => "Radioactive waste",
+            8 => "Tunnel entrance",
+            12 => "Suspension bridge",
+            15 => "Highway entrance",
+            17 => "Highway bridge",
+            21 => "Luxury homes",
+            22 | 25 => "Gas station",
+            24 => "Convenience store",
+            31 => "Chemical storage",
+            41 | 42 => "Nice apartments",
+            47 => "Grocery store",
+            103 => "Microwave power receiver",
+            127 => "Building",
+            131 => "Subway station",
+            139 => "Top secret",
+            147 => "Missle silo",
+            149 => "Plymouth Arcology",
+            152 => "Launch Arcology",
+            0xa1 => "First Light (capt.J.Scirica)",
+            _ => "",
+        };
+        if !mac.is_empty() {
+            return mac;
         }
     }
     QUERY_GENERAL_TITLES[index - 1]

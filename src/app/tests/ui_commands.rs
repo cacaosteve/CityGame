@@ -3240,7 +3240,12 @@ fn query_general_titles_follow_the_native_name_index() {
         (5, "Radioactive Waste", "Radioactive waste"),
         (0x3f, "Tunnel Entrance", "Tunnel entrance"),
         (0x70, "Lower-class homes", "Lower-class homes"),
-        (0x7c, "Gas Station", "Gas Station"),
+        (0x7c, "Gas Station", "Gas station"),
+        (0x7e, "Convience Store", "Convenience store"),
+        (0x95, "Grocery story", "Grocery store"),
+        (0xcd, "Microwave power plant", "Microwave power receiver"),
+        (0xf9, "Missile silo", "Missle silo"),
+        (0xfe, "Lanch Archology", "Launch Arcology"),
         (0xff, "Braun Llama-dome", "Braun Llama-dome"),
     ] {
         city.set_building(10, 10, building);

@@ -16,25 +16,26 @@ use super::{
     AppCommand, CITY_MODE_DISASTER, CITY_MODE_EDIT_MAP, CITY_MODE_GAMEPLAY,
     CITY_OPTION_DISABLED_VALUE, CITY_OPTION_ENABLED_VALUE, CityInfoDialog, DEFAULT_WEATHER_HEAT,
     DEFAULT_WEATHER_HUMID, DEFAULT_WEATHER_TREND, DEFAULT_WEATHER_WIND, DisasterKind,
-    EDIT_MAP_COAST_MISC_OFFSET, EDIT_MAP_RIVER_MISC_OFFSET, GRAPH_HISTORY_TOTAL_SERIES, GraphScale,
-    MISC_CITY_MODE_OFFSET, MISC_DIFFICULTY_OFFSET, MISC_HEAT_OFFSET, MISC_HUMID_OFFSET,
-    MISC_NATIONAL_POPULATION_OFFSET, MISC_NATIONAL_TAX_OFFSET, MISC_NATIONAL_TREND_OFFSET,
-    MISC_NATIONAL_VALUE_OFFSET, MISC_SPEED_OFFSET, MISC_WEATHER_TREND_OFFSET, MISC_WIND_OFFSET,
-    MUSIC_MISC_OFFSET, NewspaperEdition, PeGrowthAggregate, PlacementSound, RATE_OF_GROWTH_NEUTRAL,
-    SOUND_EFFECTS_MISC_OFFSET, SpriteCache, ViewerState, Win95FileDialog,
-    auto_budget_enabled_for_engine, auto_goto_enabled_for_engine, city_display_name,
-    ensure_budget_misc_defaults_before_extension, ensure_default_city_options_for_engine,
-    ensure_industry_misc_defaults_before_extension, game_clock_from_city, init_pe_process_crt,
-    init_pe_process_lfsr, initialize_hard_start_bond, initialize_new_city_budget_rows,
-    loaded_city_info_dialog_for_city, mac_loop_scheduler, music_enabled_for_engine,
-    newspaper_extra_enabled_for_city, newspaper_subscription_enabled_for_city,
-    no_disasters_enabled_for_engine, ordinance_flags_for_city, pe_idle_scheduler,
-    pe_misc_mirror_storage_active, pe_rebuild_w_city_developed_tiles_46ab56, push_command,
-    scenario_start_clock_for_city, set_auto_budget_enabled_for_engine,
-    set_auto_goto_enabled_for_engine, set_city_newspaper_extra_enabled,
-    set_city_newspaper_subscription_enabled, set_music_enabled_for_engine,
-    set_no_disasters_enabled_for_engine, set_sound_effects_enabled_for_engine,
-    sound_effects_enabled_for_engine, terrain_generation, title_screen,
+    EDIT_MAP_COAST_MISC_OFFSET, EDIT_MAP_RIVER_MISC_OFFSET, GraphScale, MISC_CITY_MODE_OFFSET,
+    MISC_DIFFICULTY_OFFSET, MISC_HEAT_OFFSET, MISC_HUMID_OFFSET, MISC_NATIONAL_POPULATION_OFFSET,
+    MISC_NATIONAL_TAX_OFFSET, MISC_NATIONAL_TREND_OFFSET, MISC_NATIONAL_VALUE_OFFSET,
+    MISC_SPEED_OFFSET, MISC_WEATHER_TREND_OFFSET, MISC_WIND_OFFSET, MUSIC_MISC_OFFSET,
+    NewspaperEdition, PeGrowthAggregate, PlacementSound, RATE_OF_GROWTH_NEUTRAL,
+    SOUND_EFFECTS_MISC_OFFSET, SpriteCache, ViewerState, WIN95_GRAPH_DEFAULT_VISIBLE,
+    Win95FileDialog, auto_budget_enabled_for_engine, auto_goto_enabled_for_engine,
+    city_display_name, ensure_budget_misc_defaults_before_extension,
+    ensure_default_city_options_for_engine, ensure_industry_misc_defaults_before_extension,
+    game_clock_from_city, init_pe_process_crt, init_pe_process_lfsr, initialize_hard_start_bond,
+    initialize_new_city_budget_rows, loaded_city_info_dialog_for_city, mac_loop_scheduler,
+    music_enabled_for_engine, newspaper_extra_enabled_for_city,
+    newspaper_subscription_enabled_for_city, no_disasters_enabled_for_engine,
+    ordinance_flags_for_city, pe_idle_scheduler, pe_misc_mirror_storage_active,
+    pe_rebuild_w_city_developed_tiles_46ab56, push_command, scenario_start_clock_for_city,
+    set_auto_budget_enabled_for_engine, set_auto_goto_enabled_for_engine,
+    set_city_newspaper_extra_enabled, set_city_newspaper_subscription_enabled,
+    set_music_enabled_for_engine, set_no_disasters_enabled_for_engine,
+    set_sound_effects_enabled_for_engine, sound_effects_enabled_for_engine, terrain_generation,
+    title_screen,
 };
 use crate::asset_profile::{AppearancePreference, AssetProfile};
 use crate::city::{
@@ -892,6 +893,7 @@ impl ViewerState {
             // City-open scan 0x434b70 initializes the day-2 developed-tile WORD.
             pe_rebuild_w_city_developed_tiles_46ab56(&mut city);
             city.hydrate_pe_attitude_scores_from_xgrp();
+            city.recompute_pe_graph_maxima_431fd0();
         } else {
             set_mac_loaded_city_name(&mut city);
             city.prepare_mac_fidelity_from_saved_city();
@@ -1116,7 +1118,7 @@ impl ViewerState {
             info_panel_drag: None,
             founding_newspaper_pending: false,
             pe_founding_mode_transition_pending: false,
-            graph_series_visible: [true; GRAPH_HISTORY_TOTAL_SERIES],
+            graph_series_visible: WIN95_GRAPH_DEFAULT_VISIBLE,
             graph_scale: GraphScale::Year1,
             population_window_mode: 0,
             industry_window_mode: 0,
@@ -2374,6 +2376,7 @@ impl ViewerState {
             // The Win95 engine owns this count regardless of the saved-city layout.
             pe_rebuild_w_city_developed_tiles_46ab56(&mut city);
             city.hydrate_pe_attitude_scores_from_xgrp();
+            city.recompute_pe_graph_maxima_431fd0();
             city.set_pe_mayor_approval(self.city.pe_mayor_approval());
             if !city.adopt_saved_pe_newspaper_tables() {
                 city.install_pe_newspaper_tables(

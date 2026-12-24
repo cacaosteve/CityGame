@@ -1654,15 +1654,15 @@ fn win95_ordinances_dialog_follows_template_119_layout() {
 }
 
 #[test]
-fn graphs_dialog_hit_tests_legend_toggles_only_for_graphs() {
+fn graphs_dialog_hit_tests_series_checkboxes_only_for_graphs() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
-    let legend = graph_legend_rect(dialog, 5);
-    let point = Vec2::new(legend.x + 8.0, legend.y + 8.0);
+    let checkbox = graph_series_checkbox_rect(dialog, 15);
+    let point = Vec2::new(checkbox.x + 4.0, checkbox.y + 4.0);
 
     assert_eq!(
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Graphs),
-        Some(CityInfoDialogAction::ToggleGraphSeries(5))
+        Some(CityInfoDialogAction::ToggleGraphSeries(15))
     );
     assert_eq!(
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Map),
@@ -1675,7 +1675,7 @@ fn graphs_dialog_hit_tests_scale_radios_only_for_graphs() {
     let window_size = (1024, 768);
     let dialog = city_info_dialog_rect(window_size);
     let ten_year = graph_scale_rect(dialog, 1);
-    let point = Vec2::new(ten_year.x + 8.0, ten_year.y + 8.0);
+    let point = Vec2::new(ten_year.x + 4.0, ten_year.y + 4.0);
 
     assert_eq!(
         city_info_dialog_hit_test(point, window_size, CityInfoDialog::Graphs),
@@ -1688,7 +1688,7 @@ fn graphs_dialog_hit_tests_scale_radios_only_for_graphs() {
     let hundred_year = graph_scale_rect(dialog, 2);
     assert_eq!(
         city_info_dialog_hit_test(
-            Vec2::new(hundred_year.x + 8.0, hundred_year.y + 8.0),
+            Vec2::new(hundred_year.x + 4.0, hundred_year.y + 4.0),
             window_size,
             CityInfoDialog::Graphs
         ),
@@ -2709,12 +2709,12 @@ fn city_state_toggles_graph_series_without_dirtying_city() {
     let mut state = test_state(city);
     state.city.clear_dirty();
 
-    assert!(state.graph_series_visible.iter().all(|visible| *visible));
+    assert_eq!(state.graph_series_visible, WIN95_GRAPH_DEFAULT_VISIBLE);
     assert!(state.toggle_graph_series(2));
     assert!(!state.graph_series_visible[2]);
-    assert!(state.toggle_graph_series(2));
-    assert!(state.graph_series_visible[2]);
-    assert!(!state.toggle_graph_series(GRAPH_HISTORY_TOTAL_SERIES));
+    assert!(state.toggle_graph_series(12));
+    assert!(state.graph_series_visible[12]);
+    assert!(!state.toggle_graph_series(WIN95_GRAPH_SERIES));
     assert!(!state.city.has_dirty_tiles());
 }
 
@@ -2734,99 +2734,135 @@ fn city_state_sets_graph_scale_without_dirtying_city() {
 }
 
 #[test]
-fn graph_panel_reads_xgrp_monthly_samples_oldest_first() {
-    let mut values = vec![0_u32; XGRP_VALUES];
-    for month in 0..XGRP_MONTH_SAMPLES {
-        values[month] = (XGRP_MONTH_SAMPLES - month) as u32;
-    }
-    let crime_base = 7 * XGRP_SAMPLES_PER_SERIES;
-    values[crime_base] = 99;
-    values[crime_base + XGRP_MONTH_SAMPLES - 1] = 1;
-
-    let samples = xgrp_samples_oldest_first(&values, 0, GraphScale::Year1);
-    assert_eq!(samples, (1..=XGRP_MONTH_SAMPLES as u32).collect::<Vec<_>>());
-    assert_eq!(samples[0], 1, "left/oldest is PE monthly index 11");
+fn win95_graph_window_layout_matches_dialog_0x98() {
+    assert_eq!(win95_graph_frame(), (6, 7, 402, 176));
+    assert_eq!(win95_graph_axis_frame(), (6, 176, 402, 195));
+    assert_eq!(win95_graph_checkbox(0), (6, 215, 66, 231));
+    assert_eq!(win95_graph_checkbox(7), (78, 263, 122, 280));
+    assert_eq!(win95_graph_checkbox(12), (222, 215, 309, 231));
+    assert_eq!(win95_graph_scale_radio(1), (324, 234, 384, 250));
+    assert_eq!(WIN95_GRAPH_MNEMONICS, b"CRCITPVCpwheugn%");
     assert_eq!(
-        samples[XGRP_MONTH_SAMPLES - 1],
-        XGRP_MONTH_SAMPLES as u32,
-        "right/newest is PE monthly index 0"
+        WIN95_GRAPH_DEFAULT_VISIBLE.iter().filter(|v| **v).count(),
+        4,
+        "constructor 0x46ed4c checks only the four population series"
     );
-    assert_eq!(
-        xgrp_samples_oldest_first(&values, 7, GraphScale::Year1)[0],
-        1
-    );
-    assert_eq!(
-        xgrp_samples_oldest_first(&values, 7, GraphScale::Year1)[XGRP_MONTH_SAMPLES - 1],
-        99
-    );
+    assert!(WIN95_GRAPH_DEFAULT_VISIBLE[..4].iter().all(|v| *v));
 }
 
 #[test]
-fn graph_panel_reads_xgrp_half_year_and_five_year_samples_oldest_first() {
-    let mut values = vec![0_u32; XGRP_VALUES];
-    let half_year = GraphScale::Years10.xgrp_offset();
-    let five_year = GraphScale::Years100.xgrp_offset();
-    for sample in 0..XGRP_HALF_YEAR_SAMPLES {
-        values[half_year + sample] = (XGRP_HALF_YEAR_SAMPLES - sample) as u32;
-    }
-    for sample in 0..XGRP_FIVE_YEAR_SAMPLES {
-        values[five_year + sample] = 200 - sample as u32;
-    }
+fn win95_graph_window_x_steps_y_scale_and_labels_match_paint_0x46f486() {
+    let one_year = win95_graph_xs(396, GraphScale::Year1);
+    assert_eq!(
+        one_year,
+        [0, 29, 59, 89, 119, 149, 179, 209, 239, 269, 299, 329]
+    );
+    let ten_year = win95_graph_xs(396, GraphScale::Years10);
+    assert_eq!(ten_year.len(), 20);
+    assert_eq!(ten_year[19], 329);
+    assert_eq!(win95_graph_divider_x(396), 329);
 
-    let ten_year = xgrp_samples_oldest_first(&values, 0, GraphScale::Years10);
-    assert_eq!(ten_year.len(), XGRP_HALF_YEAR_SAMPLES);
-    assert_eq!(ten_year[0], 1, "left/oldest is PE half-year index 19");
-    assert_eq!(
-        ten_year[XGRP_HALF_YEAR_SAMPLES - 1],
-        XGRP_HALF_YEAR_SAMPLES as u32,
-        "right/newest is PE half-year index 0"
-    );
+    assert_eq!(win95_graph_y(0, 100, 169), 167);
+    assert_eq!(win95_graph_y(100, 100, 169), 1);
+    assert_eq!(win95_graph_y(50, 100, 169), 84);
+    assert_eq!(win95_graph_y(400, 100, 169), -497);
 
-    let hundred_year = xgrp_samples_oldest_first(&values, 0, GraphScale::Years100);
-    assert_eq!(hundred_year.len(), XGRP_FIVE_YEAR_SAMPLES);
-    assert_eq!(
-        hundred_year[0],
-        200 - (XGRP_FIVE_YEAR_SAMPLES as u32 - 1),
-        "left/oldest is PE five-year index 19"
-    );
-    assert_eq!(
-        hundred_year[XGRP_FIVE_YEAR_SAMPLES - 1],
-        200,
-        "right/newest is PE five-year index 0"
-    );
+    assert_eq!(win95_graph_label(0, 9999), "C:9999");
+    assert_eq!(win95_graph_label(4, 12_345), "T:12k");
+    assert_eq!(win95_graph_label(8, 2_500_000), "p:2m");
+    assert_eq!(win95_graph_label(14, 999), "n:999k");
+    assert_eq!(win95_graph_label(14, 1_500), "n:1m");
+    assert_eq!(win95_graph_label(14, 3_000_000), "n:3b");
+    assert_eq!(win95_graph_label(15, 7), "%:7");
 }
 
 #[test]
-fn graph_panel_maps_legend_to_pe_xgrp_series() {
-    assert_eq!(XGRP_GRAPH_LEGEND_SERIES, [0, 10, 11, 7, 4, 5]);
+fn win95_graph_window_plots_visible_series_oldest_to_newest_against_maxima() {
+    let mut xgrp = vec![0_u32; XGRP_VALUES];
+    xgrp[11] = 0;
+    xgrp[0] = 100;
+    let residents = XGRP_SAMPLES_PER_SERIES;
+    xgrp[residents + 12] = 40;
+    xgrp[residents + 31] = 10;
+    xgrp[7 * XGRP_SAMPLES_PER_SERIES] = 30;
+    let mut maxima = crate::city::PE_GRAPH_MAXIMA_INIT;
+    maxima[0] = 100;
+    maxima[1] = 100;
+    maxima[7] = 100;
+    let mut visible = [false; WIN95_GRAPH_SERIES];
+    visible[0] = true;
+    visible[7] = true;
+
+    let lines = win95_graph_lines(&xgrp, maxima, visible, GraphScale::Year1, (396, 169), 12);
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].series, 0);
+    assert_eq!(lines[0].points[0], (0, 167));
+    assert_eq!(lines[0].points[11], (329, 1));
+    assert_eq!(lines[0].label, "C:100");
+    assert_eq!(
+        lines[0].label_origin,
+        (332, 11),
+        "2v/max != 0 drops by tmHeight-2"
+    );
+    assert_eq!(lines[1].label, "C:30");
+    assert_eq!(lines[1].label_origin, (332, win95_graph_y(30, 100, 169)));
+
+    visible = [false; WIN95_GRAPH_SERIES];
+    visible[1] = true;
+    let lines = win95_graph_lines(&xgrp, maxima, visible, GraphScale::Years10, (396, 169), 12);
+    assert_eq!(lines[0].points.len(), 20);
+    assert_eq!(lines[0].points[0].1, win95_graph_y(10, 100, 169));
+    assert_eq!(lines[0].points[19].1, win95_graph_y(40, 100, 169));
+    assert_eq!(lines[0].label, "R:40");
+}
+
+#[test]
+fn win95_graph_window_axis_labels_follow_calendar_words() {
+    let months = win95_graph_axis(396, GraphScale::Year1, 2, 10, 1900);
+    assert_eq!(months.len(), 12);
+    assert_eq!(months[0], (0, Some("Apr".to_owned())));
+    assert_eq!(months[11].1.as_deref(), Some("Mar"));
+
+    let early = win95_graph_axis(396, GraphScale::Years10, 2, 10, 1900);
+    assert_eq!(early[0].1, None);
+    assert_eq!(early[1].1.as_deref(), Some("1"));
+    assert_eq!(early[3].1.as_deref(), Some("2"));
+    let late = win95_graph_axis(396, GraphScale::Years10, 7, 10, 1900);
+    assert_eq!(late[0].1.as_deref(), Some("1"));
+    assert_eq!(late[1].1, None);
+
+    let century = win95_graph_axis(396, GraphScale::Years100, 0, 12, 1900);
+    assert_eq!(century[0].1, None);
+    assert_eq!(century[1].1.as_deref(), Some("20"));
+    assert_eq!(century[3].1.as_deref(), Some("30"));
+    let century = win95_graph_axis(396, GraphScale::Years100, 0, 15, 1900);
+    assert_eq!(century[0].1.as_deref(), Some("20"));
+}
+
+#[test]
+fn win95_graph_maxima_load_monthly_and_floor_rules() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    let mut values = vec![0_u32; XGRP_VALUES];
-    for (legend, series_index) in XGRP_GRAPH_LEGEND_SERIES.into_iter().enumerate() {
-        let base = series_index * XGRP_SAMPLES_PER_SERIES;
-        values[base] = 100 + legend as u32;
-        values[base + GraphScale::Years10.xgrp_offset()] = 200 + legend as u32;
-        values[base + GraphScale::Years100.xgrp_offset()] = 300 + legend as u32;
-    }
-    city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &values);
+    assert_eq!(city.pe_graph_maxima(), crate::city::PE_GRAPH_MAXIMA_INIT);
+    let mut xgrp = vec![0_u32; XGRP_VALUES];
+    xgrp[40] = 500;
+    xgrp[2 * XGRP_SAMPLES_PER_SERIES + 5] = 900;
+    city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &xgrp);
+    city.recompute_pe_graph_maxima_431fd0();
+    let maxima = city.pe_graph_maxima();
+    assert_eq!(maxima[..4], [500; 4], "load copies series 0 into 1..3");
+    assert_eq!(maxima[8..13], [100, 100, 150, 90, 15]);
 
-    let monthly = graph_panel_xgrp_series(&city, GraphScale::Year1);
-    assert_eq!(monthly.len(), GRAPH_HISTORY_TOTAL_SERIES);
-    for (legend, samples) in monthly.iter().enumerate() {
-        assert_eq!(samples.len(), XGRP_MONTH_SAMPLES);
-        assert_eq!(samples[XGRP_MONTH_SAMPLES - 1], 100 + legend as u32);
-    }
-
-    let ten_year = graph_panel_xgrp_series(&city, GraphScale::Years10);
-    for (legend, samples) in ten_year.iter().enumerate() {
-        assert_eq!(samples.len(), XGRP_HALF_YEAR_SAMPLES);
-        assert_eq!(samples[XGRP_HALF_YEAR_SAMPLES - 1], 200 + legend as u32);
-    }
-
-    let hundred_year = graph_panel_xgrp_series(&city, GraphScale::Years100);
-    for (legend, samples) in hundred_year.iter().enumerate() {
-        assert_eq!(samples.len(), XGRP_FIVE_YEAR_SAMPLES);
-        assert_eq!(samples[XGRP_FIVE_YEAR_SAMPLES - 1], 300 + legend as u32);
-    }
+    xgrp[0] = 700;
+    xgrp[5 * XGRP_SAMPLES_PER_SERIES] = 60;
+    xgrp[13 * XGRP_SAMPLES_PER_SERIES] = 10;
+    xgrp[14 * XGRP_SAMPLES_PER_SERIES] = 2000;
+    city.set_chunk_u32_values(XGRP_CHUNK_NAME, 0, &xgrp);
+    city.update_pe_graph_maxima_413f5c();
+    let maxima = city.pe_graph_maxima();
+    assert_eq!(maxima[..4], [700; 4]);
+    assert_eq!(maxima[4..8], [60; 4], "the four scores share one maximum");
+    assert_eq!(maxima[14], 2000);
+    assert_eq!(maxima[13], 2000, "GNP is raised to the national population");
 }
 
 #[test]

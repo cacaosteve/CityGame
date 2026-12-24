@@ -348,24 +348,25 @@ pub(super) fn population_mode_rect(dialog: FloatRect, mode: u8, mac: bool) -> Fl
     }
 }
 
-pub(super) fn graph_legend_rect(dialog: FloatRect, series_index: usize) -> FloatRect {
-    let col = series_index % 3;
-    let row = series_index / 3;
+/// Dialog `0x98` client pixels mapped into the CityGame info panel.
+pub(super) fn graph_window_rect(dialog: FloatRect, (l, t, r, b): PixelRect) -> FloatRect {
+    let client = win95_population_client_rect(dialog);
+    let sx = client.w / WIN95_GRAPH_CLIENT.0;
+    let sy = client.h / WIN95_GRAPH_CLIENT.1;
     FloatRect {
-        x: dialog.x + 46.0 + col as f32 * 186.0,
-        y: dialog.y + 58.0 + row as f32 * 22.0,
-        w: 168.0,
-        h: 18.0,
+        x: client.x + l as f32 * sx,
+        y: client.y + t as f32 * sy,
+        w: (r - l) as f32 * sx,
+        h: (b - t) as f32 * sy,
     }
 }
 
+pub(super) fn graph_series_checkbox_rect(dialog: FloatRect, series: usize) -> FloatRect {
+    graph_window_rect(dialog, win95_graph_checkbox(series))
+}
+
 pub(super) fn graph_scale_rect(dialog: FloatRect, scale_index: usize) -> FloatRect {
-    FloatRect {
-        x: dialog.x + 54.0 + scale_index as f32 * 204.0,
-        y: dialog.y + dialog.h - 48.0,
-        w: 188.0,
-        h: 28.0,
-    }
+    graph_window_rect(dialog, win95_graph_scale_radio(scale_index))
 }
 
 pub(super) fn budget_row_book_rect(dialog: FloatRect, index: usize) -> FloatRect {

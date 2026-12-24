@@ -245,6 +245,11 @@ fn win95_priscilla_inserts_debug_menu_223_and_runs_its_handlers() {
         state.city.chunk_u32_values("XGRP", 8 * 52 * 4 + 30 * 4, 1),
         vec![100]
     );
+    // Each kept maximum becomes the graph scale; series 1..3 share series 0's.
+    let maxima = state.city.pe_graph_maxima();
+    assert_eq!(maxima[..4], [40; 4]);
+    assert_eq!(maxima[8], 100);
+    assert_eq!(maxima[10], 150);
 
     let mut mac = win95_city();
     mac.engine_fidelity = EngineFidelity::Mac68k;

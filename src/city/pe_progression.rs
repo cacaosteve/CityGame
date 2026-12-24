@@ -5,7 +5,63 @@ const PE_TECH_UI_DEFAULTS_4E9560: [u32; 18] = [
     0x1f, 0x3, 0x3, 0x3, 0x7, 0x0, 0x5, 0x5, 0x1, 0x3, 0x3, 0x3, 0xf, 0xf, 0x1f, 0x0, 0x0, 0x0,
 ];
 
+/// Win95 `0x42d820`: graph maxima after allocation, before any city load.
+pub(crate) const PE_GRAPH_MAXIMA_INIT: [i32; 16] =
+    [1, 1, 1, 1, 1, 1, 1, 1, 100, 100, 90, 150, 1, 1, 1, 1];
+/// Win95 `0x4e72b0`: floors for the load recompute `0x431fd0` and Graph Kludge.
+pub(crate) const PE_GRAPH_MAXIMA_FLOORS: [i32; 16] =
+    [1, 1, 1, 1, 1, 1, 1, 1, 100, 100, 150, 90, 15, 1, 1, 15];
+const PE_GRAPH_SERIES_LEN: usize = 52;
+
 impl City {
+    pub(crate) fn pe_graph_maxima(&self) -> [i32; 16] {
+        self.pe_graph_maxima
+    }
+
+    pub(crate) fn set_pe_graph_maxima(&mut self, maxima: [i32; 16]) {
+        self.pe_graph_maxima = maxima;
+    }
+
+    fn pe_graph_series(&self) -> Vec<u32> {
+        let mut values = self.chunk_u32_values("XGRP", 0, 16 * PE_GRAPH_SERIES_LEN);
+        values.resize(16 * PE_GRAPH_SERIES_LEN, 0);
+        values
+    }
+
+    /// Win95 city-open `0x431fd0`: each maximum is its floor raised to every
+    /// one of the series' 52 samples (signed), then series 1..3 copy series 0.
+    pub(crate) fn recompute_pe_graph_maxima_431fd0(&mut self) {
+        let values = self.pe_graph_series();
+        for (series, floor) in PE_GRAPH_MAXIMA_FLOORS.into_iter().enumerate() {
+            let samples = &values[series * PE_GRAPH_SERIES_LEN..][..PE_GRAPH_SERIES_LEN];
+            self.pe_graph_maxima[series] = samples
+                .iter()
+                .fold(floor, |max, &value| max.max(value as i32));
+        }
+        let size = self.pe_graph_maxima[0];
+        self.pe_graph_maxima[1..4].fill(size);
+    }
+
+    /// Win95 `UpdateGraphData` `0x413f5c..0x41412e`, after the newest samples:
+    /// series 0..3 share series 0's running maximum, series 4..7 share one over
+    /// their newest samples, 8..15 track their own, then GNP is raised to the
+    /// national-population maximum.
+    pub(crate) fn update_pe_graph_maxima_413f5c(&mut self) {
+        let values = self.pe_graph_series();
+        let newest = |series: usize| values[series * PE_GRAPH_SERIES_LEN] as i32;
+        let maxima = &mut self.pe_graph_maxima;
+        let size = maxima[0].max(newest(0));
+        maxima[0..4].fill(size);
+        let scores = (4..8).fold(0, |max: i32, series| {
+            max.max(maxima[series]).max(newest(series))
+        });
+        maxima[4..8].fill(scores);
+        for series in 8..16 {
+            maxima[series] = maxima[series].max(newest(series));
+        }
+        maxima[13] = maxima[13].max(maxima[14]);
+    }
+
     /// These PE globals survive city replacement until the calendar publishes them.
     pub(crate) fn inherit_pe_graph_calendar_words(&mut self, previous: &City) {
         self.pe_w_calendar_month_mod = previous.pe_w_calendar_month_mod;

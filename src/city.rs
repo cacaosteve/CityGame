@@ -89,6 +89,7 @@ use microsim_lifecycle::{
     MAC_MICROSIM_CLASS, PE_MICROSIM_CLASS, budget_row_misc_offset_for_city,
     initial_structure_microsim_record, mac_microsim_class, pe_microsim_class,
 };
+pub(crate) use pe_progression::{PE_GRAPH_MAXIMA_FLOORS, PE_GRAPH_MAXIMA_INIT};
 mod queries;
 pub(crate) use layers::multi_tile_building_size;
 use microsim_capacity::{
@@ -925,6 +926,8 @@ pub struct City {
     pe_attitude_totals_ready: bool,
     /// Win95 attitude pointer scores `*[0x4cc480/484/488/48c]`; PE stores full dwords.
     pe_attitude_scores: [u32; 4],
+    /// Win95 heap-only graph maxima `[0x4cc6f0]` (16 DWORDs; never saved).
+    pe_graph_maxima: [i32; 16],
     /// Win95 local fame-base word @ `0x4cb020` (graph/microsim; + year-founded for newspaper).
     pe_w_local_fame_base: u16,
     /// Win95 calendar month-mod word @ `0x4cb01c` (`(age/0x19)%0xc` from UpdateGraphData).

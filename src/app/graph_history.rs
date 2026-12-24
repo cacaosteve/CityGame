@@ -297,27 +297,11 @@ pub(super) enum GraphScale {
 impl GraphScale {
     pub(super) const ALL: [Self; GRAPH_SCALE_COUNT] = [Self::Year1, Self::Years10, Self::Years100];
 
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Year1 => "1 Year",
-            Self::Years10 => "10 Years",
-            Self::Years100 => "100 Years",
-        }
-    }
-
     pub(super) fn xgrp_offset(self) -> usize {
         match self {
             Self::Year1 => XGRP_MONTH_OFFSET,
             Self::Years10 => XGRP_HALF_YEAR_OFFSET,
             Self::Years100 => XGRP_FIVE_YEAR_OFFSET,
-        }
-    }
-
-    fn sample_count(self) -> usize {
-        match self {
-            Self::Year1 => XGRP_MONTH_SAMPLES,
-            Self::Years10 => XGRP_HALF_YEAR_SAMPLES,
-            Self::Years100 => XGRP_FIVE_YEAR_SAMPLES,
         }
     }
 }
@@ -439,22 +423,6 @@ pub(super) fn pe_xgrp_rolls_half_year(city: &City) -> bool {
 /// PE tests age-derived month zero and the signed local-year WORD modulo five.
 pub(super) fn pe_xgrp_rolls_five_year(city: &City) -> bool {
     city.pe_w_calendar_month_mod() == 0 && (city.pe_w_local_fame_base() as i16) % 5 == 0
-}
-
-pub(super) fn xgrp_samples_oldest_first(
-    values: &[u32],
-    series_index: usize,
-    scale: GraphScale,
-) -> Vec<u32> {
-    let count = scale.sample_count();
-    let start = series_index * XGRP_SAMPLES_PER_SERIES + scale.xgrp_offset();
-    let end = start + count;
-    if end > values.len() {
-        return vec![0; count];
-    }
-    let mut samples = values[start..end].to_vec();
-    samples.reverse();
-    samples
 }
 
 #[cfg(test)]

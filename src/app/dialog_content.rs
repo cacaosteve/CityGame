@@ -692,14 +692,6 @@ pub(super) struct ArcologyChoice {
     pub(super) info: &'static str,
 }
 
-pub(super) fn graph_panel_xgrp_series(city: &City, scale: GraphScale) -> Vec<Vec<u32>> {
-    let values = city.chunk_u32_values(XGRP_CHUNK_NAME, 0, XGRP_VALUES);
-    XGRP_GRAPH_LEGEND_SERIES
-        .into_iter()
-        .map(|series_index| xgrp_samples_oldest_first(&values, series_index, scale))
-        .collect()
-}
-
 pub(super) fn query_dialog_field_pair(part: &str) -> (String, String) {
     if let Some((label, value)) = part.split_once(": ") {
         return (label.trim().to_string(), value.trim().to_string());
@@ -1613,50 +1605,6 @@ pub(super) fn push_demand_row(
         color,
         depth + 0.2,
     );
-}
-
-pub(super) fn push_graph_series(
-    solids: &mut Vec<UiSolid>,
-    values: &[u32],
-    chart: FloatRect,
-    max_value: u32,
-    color: [f32; 4],
-    depth: f32,
-) {
-    if values.len() < 2 {
-        return;
-    }
-    let step = (chart.w - 8.0) / (values.len() - 1) as f32;
-    let point_y =
-        |value: u32| chart.y + chart.h - 4.0 - (value as f32 / max_value as f32) * (chart.h - 8.0);
-    for index in 0..values.len() - 1 {
-        let x0 = chart.x + 4.0 + index as f32 * step;
-        let x1 = chart.x + 4.0 + (index + 1) as f32 * step;
-        let y0 = point_y(values[index]);
-        let y1 = point_y(values[index + 1]);
-        push_ui_rect(
-            solids,
-            FloatRect {
-                x: x0,
-                y: y0.min(y1),
-                w: 2.0,
-                h: (y1 - y0).abs().max(2.0),
-            },
-            color,
-            depth,
-        );
-        push_ui_rect(
-            solids,
-            FloatRect {
-                x: x0,
-                y: y1,
-                w: (x1 - x0 + 2.0).max(2.0),
-                h: 2.0,
-            },
-            color,
-            depth,
-        );
-    }
 }
 
 pub(super) fn push_dialog_button(

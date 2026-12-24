@@ -325,13 +325,14 @@ pub(super) fn apply_city_info_dialog_action(
             state.play_click_sound(sound);
             state.update_window_title(video, window.id());
         }
+        // Win95 graph controls only refresh window `0x98` (`0x40bb10`), silently.
         CityInfoDialogAction::ToggleGraphSeries(index) => {
-            if state.toggle_graph_series(index) {
+            if state.toggle_graph_series(index) && !state.engine_fidelity.uses_win95() {
                 state.play_click_sound(sound);
             }
         }
         CityInfoDialogAction::SetGraphScale(scale) => {
-            if state.set_graph_scale(scale) {
+            if state.set_graph_scale(scale) && !state.engine_fidelity.uses_win95() {
                 state.play_click_sound(sound);
             }
         }
@@ -778,8 +779,8 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
                 return Some(CityInfoDialogAction::SetGraphScale(scale));
             }
         }
-        for index in 0..GRAPH_HISTORY_TOTAL_SERIES {
-            if point_in_float_rect(screen, graph_legend_rect(dialog, index)) {
+        for index in 0..WIN95_GRAPH_SERIES {
+            if point_in_float_rect(screen, graph_series_checkbox_rect(dialog, index)) {
                 return Some(CityInfoDialogAction::ToggleGraphSeries(index));
             }
         }

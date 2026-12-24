@@ -96,6 +96,7 @@ mod disaster_start;
 mod disasters;
 mod effect_sound;
 mod graph_history;
+mod graph_window;
 mod growth_actors;
 mod growth_bookkeeping;
 mod growth_dispatch;
@@ -359,8 +360,8 @@ use dialogs::{
     budget_bond_button_rect, city_info_close_rect, city_info_dialog_hit_test,
     city_info_dialog_rect, city_info_dialog_rect_for, city_map_cell_color,
     city_map_cell_rect_for_tile, city_map_panel_rect_and_cell, city_map_tile_for_point,
-    graph_legend_rect, graph_panel_xgrp_series, graph_scale_rect, ordinance_row_rect,
-    point_in_arcology_dialog, point_in_power_plant_dialog, population_panel_demographic_rows,
+    graph_scale_rect, graph_series_checkbox_rect, ordinance_row_rect, point_in_arcology_dialog,
+    point_in_power_plant_dialog, population_panel_demographic_rows,
     population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,
     power_plant_cancel_rect, power_plant_card_rect, power_plant_dialog_rect, power_plant_info_rect,
@@ -385,8 +386,9 @@ use graph_history::{
     GraphScale, XGRP_CHUNK_NAME, XGRP_FIVE_YEAR_OFFSET, XGRP_FIVE_YEAR_SAMPLES,
     XGRP_HALF_YEAR_OFFSET, XGRP_HALF_YEAR_SAMPLES, XGRP_MONTH_OFFSET, XGRP_MONTH_SAMPLES,
     XGRP_VALUES, pe_xgrp_rolls_five_year, pe_xgrp_rolls_half_year, roll_xgrp_history_section,
-    xgrp_history_latest_values, xgrp_samples_oldest_first,
+    xgrp_history_latest_values,
 };
+use graph_window::*;
 #[cfg(test)]
 use growth_actors::{ambient_airplane_takeoff_direction, pe_budget_transport_xbit_powered};
 use growth_bookkeeping::TransitPassengerStats;
@@ -771,18 +773,6 @@ const GRAPH_EXTRA_HISTORY_SERIES: usize = 3;
 const GRAPH_HISTORY_TOTAL_SERIES: usize = GRAPH_HISTORY_SERIES + GRAPH_EXTRA_HISTORY_SERIES;
 const GRAPH_HISTORY_VALUES: usize = GRAPH_HISTORY_SAMPLES * GRAPH_HISTORY_SERIES;
 const GRAPH_EXTRA_HISTORY_VALUES: usize = GRAPH_HISTORY_SAMPLES * GRAPH_EXTRA_HISTORY_SERIES;
-
-const GRAPH_HISTORY_LEGEND: [(&str, [f32; 4]); GRAPH_HISTORY_TOTAL_SERIES] = [
-    ("Population", [0.16, 0.62, 0.20, 1.0]),
-    ("Health", [0.82, 0.18, 0.18, 1.0]),
-    ("Education", [0.16, 0.28, 0.84, 1.0]),
-    ("Crime", [0.62, 0.18, 0.76, 1.0]),
-    ("Traffic", [0.90, 0.54, 0.12, 1.0]),
-    ("Pollution", [0.32, 0.32, 0.32, 1.0]),
-];
-/// Win95 `GRP_CITYSIZE` / `GRP_HEALTH` / `GRP_EDUCATION` / `GRP_CITYCRIME` /
-/// `GRP_TRAFFIC` / `GRP_POLLUTION` for the six legend lines.
-const XGRP_GRAPH_LEGEND_SERIES: [usize; GRAPH_HISTORY_TOTAL_SERIES] = [0, 10, 11, 7, 4, 5];
 
 const MISC_CITY_CRIME_OFFSET: usize = 0x002c;
 const MISC_CITY_TRAFFIC_OFFSET: usize = 0x0030;
@@ -1197,7 +1187,7 @@ struct ViewerState {
     info_panel_drag: Option<(bool, Vec2, Vec2, f32)>,
     founding_newspaper_pending: bool,
     pe_founding_mode_transition_pending: bool,
-    graph_series_visible: [bool; GRAPH_HISTORY_TOTAL_SERIES],
+    graph_series_visible: [bool; WIN95_GRAPH_SERIES],
     graph_scale: GraphScale,
     /// Win95 Population window `[this+0x98]`; the constructor (`0x46d570`) resets it.
     population_window_mode: u8,

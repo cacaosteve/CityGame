@@ -930,116 +930,161 @@ impl ViewerState {
     }
 
     pub(super) fn push_graphs_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
-        let series = graph_panel_xgrp_series(&self.city, self.graph_scale);
-        let chart = FloatRect {
-            x: rect.x + 54.0,
-            y: rect.y + 104.0,
-            w: rect.w - 108.0,
-            h: rect.h - 210.0,
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let white = [1.0, 1.0, 1.0, 1.0];
+        let unit = graph_window_rect(rect, (0, 0, 1, 1));
+        let text_scale = unit.h * 2.0;
+        let glyph_h = 5.0 * text_scale;
+        let label_height = 12;
+        let pixel = |(l, t): (i32, i32), (x, y): (i32, i32), w: i32| {
+            graph_window_rect(rect, (l + x, t + y, l + x + w, t + y + 1))
         };
-        push_ui_rect(solids, chart, [0.86, 0.86, 0.82, 1.0], depth);
-        push_ui_bevel(solids, chart, 2.0, true, depth + 0.1);
-        for fraction in [0.25_f32, 0.5, 0.75] {
-            push_ui_rect(
+        let colorref = |c: u32| {
+            [
+                (c & 0xff) as f32 / 255.0,
+                ((c >> 8) & 0xff) as f32 / 255.0,
+                ((c >> 16) & 0xff) as f32 / 255.0,
+                1.0,
+            ]
+        };
+
+        let (l, t, r, b) = win95_graph_frame();
+        let (w, h) = (r - l, b - t);
+        push_ui_rect(solids, graph_window_rect(rect, (l, t, r, b)), black, depth);
+        push_ui_rect(
+            solids,
+            graph_window_rect(rect, (l, t, r - 1, b - 1)),
+            white,
+            depth + 0.05,
+        );
+        let xgrp = self.city.chunk_u32_values(XGRP_CHUNK_NAME, 0, XGRP_VALUES);
+        let lines = win95_graph_lines(
+            &xgrp,
+            self.city.pe_graph_maxima(),
+            self.graph_series_visible,
+            self.graph_scale,
+            (w, h),
+            label_height,
+        );
+        for line in &lines {
+            let color = colorref(WIN95_GRAPH_COLORS[line.series]);
+            let mut pixels = win95_polyline_pixels(&line.points);
+            pixels.retain(|&(x, y)| (0..w - 1).contains(&x) && (0..h - 1).contains(&y));
+            pixels.sort_by_key(|&(x, y)| (y, x));
+            pixels.dedup();
+            let mut index = 0;
+            while index < pixels.len() {
+                let (x, y) = pixels[index];
+                let mut run = 1;
+                while pixels.get(index + run) == Some(&(x + run as i32, y)) {
+                    run += 1;
+                }
+                push_ui_rect(
+                    solids,
+                    pixel((l, t), (x, y), run as i32),
+                    color,
+                    depth + 0.1,
+                );
+                index += run;
+            }
+        }
+        for line in &lines {
+            let (x, y) = line.label_origin;
+            let origin = graph_window_rect(rect, (l + x, t + y, l + x, t + y));
+            ui::push_pixel_text_preserving_case(
                 solids,
-                FloatRect {
-                    x: chart.x + 2.0,
-                    y: chart.y + chart.h * fraction,
-                    w: chart.w - 4.0,
-                    h: 1.0,
-                },
-                [0.62, 0.62, 0.58, 1.0],
+                &line.label,
+                origin.x,
+                origin.y - glyph_h,
+                text_scale,
+                colorref(WIN95_GRAPH_COLORS[line.series]),
                 depth + 0.15,
             );
         }
-        for (index, (values, (_, color))) in series.iter().zip(GRAPH_HISTORY_LEGEND).enumerate() {
-            if !self.graph_series_visible[index] {
-                continue;
-            }
-            let max_value = values.iter().copied().max().unwrap_or(1).max(1);
-            push_graph_series(solids, values, chart, max_value, color, depth + 0.3);
+        let divider = win95_graph_divider_x(w);
+        for y in (0..h - 1).filter(|y| y % 6 < 3) {
+            push_ui_rect(solids, pixel((l, t), (divider, y), 1), black, depth + 0.12);
         }
-        for (index, (label, color)) in GRAPH_HISTORY_LEGEND.into_iter().enumerate() {
-            let button = graph_legend_rect(rect, index);
-            let visible = self.graph_series_visible[index];
-            push_ui_rect(
-                solids,
-                button,
-                if visible {
-                    [0.52, 0.52, 0.52, 1.0]
-                } else {
-                    [0.66, 0.66, 0.66, 1.0]
-                },
-                depth + 0.2,
-            );
-            push_ui_bevel(solids, button, 2.0, visible, depth + 0.25);
-            push_ui_rect(
-                solids,
-                FloatRect {
-                    x: button.x + 8.0,
-                    y: button.y + 5.0,
-                    w: 16.0,
-                    h: 10.0,
-                },
-                if visible {
-                    color
-                } else {
-                    [0.38, 0.38, 0.38, 1.0]
-                },
-                depth + 0.3,
-            );
-            ui::push_pixel_text(
+
+        let (al, at, ar, ab) = win95_graph_axis_frame();
+        push_ui_rect(
+            solids,
+            graph_window_rect(rect, (al, at, ar, ab)),
+            black,
+            depth,
+        );
+        push_ui_rect(
+            solids,
+            graph_window_rect(rect, (al, at, ar - 1, ab - 1)),
+            white,
+            depth + 0.05,
+        );
+        let axis = win95_graph_axis(
+            ar - al,
+            self.graph_scale,
+            self.city.pe_w_calendar_month_mod(),
+            self.city.pe_w_local_fame_base(),
+            self.city.pe_w_year_founded,
+        );
+        for (x, label) in axis {
+            for y in 0..2 {
+                push_ui_rect(solids, pixel((al, at), (x, y), 1), black, depth + 0.1);
+            }
+            if let Some(label) = label {
+                let width = ui::pixel_text_width(&label, text_scale);
+                let origin = graph_window_rect(rect, (al + x, at + 4, al + x, at + 4));
+                ui::push_pixel_text_preserving_case(
+                    solids,
+                    &label,
+                    origin.x - width * 0.5,
+                    origin.y,
+                    text_scale,
+                    black,
+                    depth + 0.15,
+                );
+            }
+        }
+
+        let control_label = |solids: &mut Vec<UiSolid>, control: FloatRect, label: &str| {
+            ui::push_pixel_text_preserving_case(
                 solids,
                 label,
-                button.x + 30.0,
-                button.y + 4.0,
-                2.5,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.4,
+                control.x + 16.0 * unit.w,
+                control.y + (control.h - glyph_h) * 0.5,
+                text_scale,
+                black,
+                depth + 0.3,
             );
+        };
+        for (series, label) in WIN95_GRAPH_LABELS.into_iter().enumerate() {
+            let control = graph_series_checkbox_rect(rect, series);
+            let (cl, ct, _, cb) = win95_graph_checkbox(series);
+            let top = ct + (cb - ct - 13) / 2;
+            let check = graph_window_rect(rect, (cl, top, cl + 13, top + 13));
+            push_ui_rect(solids, check, white, depth + 0.2);
+            push_ui_bevel(solids, check, 2.0 * unit.w, true, depth + 0.25);
+            if self.graph_series_visible[series] {
+                let mark = graph_window_rect(rect, (cl + 4, top + 4, cl + 9, top + 9));
+                push_ui_rect(solids, mark, black, depth + 0.3);
+            }
+            control_label(solids, control, label);
         }
-        ui::push_pixel_text(
-            solids,
-            "Oldest",
-            chart.x,
-            chart.y + chart.h + 14.0,
-            2.5,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        let newest = "Newest";
-        ui::push_pixel_text(
-            solids,
-            newest,
-            chart.x + chart.w - ui::pixel_text_width(newest, 2.5),
-            chart.y + chart.h + 14.0,
-            2.5,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.3,
-        );
-        for (index, scale) in GraphScale::ALL.into_iter().enumerate() {
-            let button = graph_scale_rect(rect, index);
-            let selected = self.graph_scale == scale;
-            push_ui_rect(
-                solids,
-                button,
-                if selected {
-                    [0.52, 0.52, 0.52, 1.0]
-                } else {
-                    [0.66, 0.66, 0.66, 1.0]
-                },
-                depth + 0.2,
-            );
-            push_ui_bevel(solids, button, 2.0, selected, depth + 0.25);
-            ui::push_pixel_text(
-                solids,
-                scale.label(),
-                button.x + 12.0,
-                button.y + 8.0,
-                2.5,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.4,
-            );
+        for (index, (scale, label)) in GraphScale::ALL
+            .into_iter()
+            .zip(WIN95_GRAPH_SCALE_LABELS)
+            .enumerate()
+        {
+            let control = graph_scale_rect(rect, index);
+            let (cl, ct, _, cb) = win95_graph_scale_radio(index);
+            let top = ct + (cb - ct - 12) / 2;
+            let dot = graph_window_rect(rect, (cl, top, cl + 12, top + 12));
+            push_ui_rect(solids, dot, white, depth + 0.2);
+            push_ui_bevel(solids, dot, 2.0 * unit.w, true, depth + 0.25);
+            if self.graph_scale == scale {
+                let mark = graph_window_rect(rect, (cl + 4, top + 4, cl + 8, top + 8));
+                push_ui_rect(solids, mark, black, depth + 0.3);
+            }
+            control_label(solids, control, label);
         }
     }
 

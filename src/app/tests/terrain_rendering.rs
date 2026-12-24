@@ -15676,7 +15676,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         info_panel_drag: None,
         founding_newspaper_pending: false,
         pe_founding_mode_transition_pending: false,
-        graph_series_visible: [true; GRAPH_HISTORY_TOTAL_SERIES],
+        graph_series_visible: WIN95_GRAPH_DEFAULT_VISIBLE,
         graph_scale: GraphScale::Year1,
         population_window_mode: 0,
         industry_window_mode: 0,

@@ -7,9 +7,6 @@ use super::*;
 
 const XGRP_SERIES: usize = 16;
 const XGRP_SERIES_LEN: usize = 52;
-/// `0x412c56`: per-series starting maximum at `0x4e72b0`.
-const PE_GRAPH_KLUDGE_FLOORS: [i32; XGRP_SERIES] =
-    [1, 1, 1, 1, 1, 1, 1, 1, 100, 100, 150, 90, 15, 1, 1, 15];
 
 impl ViewerState {
     pub(super) fn insert_pe_debug_menu(&mut self) {
@@ -77,8 +74,8 @@ impl ViewerState {
     }
 
     /// `0x412c50`: each XGRP series' maximum over its newest 12 samples
-    /// (floored by `0x4e72b0`) clamps all 52 samples. The maxima array
-    /// `[0x4cc6f0]` is heap-only display state and is not modeled.
+    /// (floored by `0x4e72b0`) becomes its graph maximum and clamps all 52
+    /// samples; series 1..3 then copy series 0's maximum.
     fn pe_graph_kludge_412c50(&mut self) {
         let mut values = self
             .city
@@ -86,17 +83,22 @@ impl ViewerState {
         if values.len() < XGRP_SERIES * XGRP_SERIES_LEN {
             return;
         }
-        for (series, floor) in PE_GRAPH_KLUDGE_FLOORS.into_iter().enumerate() {
+        let mut maxima = self.city.pe_graph_maxima();
+        for (series, floor) in crate::city::PE_GRAPH_MAXIMA_FLOORS.into_iter().enumerate() {
             let samples = &mut values[series * XGRP_SERIES_LEN..][..XGRP_SERIES_LEN];
             let max = samples[..12]
                 .iter()
                 .fold(floor, |max, &value| max.max(value as i32));
+            maxima[series] = max;
             for sample in samples.iter_mut() {
                 if *sample as i32 > max {
                     *sample = max as u32;
                 }
             }
         }
+        let size = maxima[0];
+        maxima[1..4].fill(size);
+        self.city.set_pe_graph_maxima(maxima);
         self.city.set_chunk_u32_values("XGRP", 0, &values);
         self.city.mark_all_dirty();
     }

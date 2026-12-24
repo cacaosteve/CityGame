@@ -18234,6 +18234,73 @@ fn win95_ordinance_book_follows_the_4194b0_refresh() {
 }
 
 #[test]
+fn mac_ordinance_book_and_draw_budg_match_code_11_draw_ordi() {
+    use crate::app::ordinances::{mac_draw_budget_amount, mac_ordinance_book};
+    assert_eq!(mac_draw_budget_amount(0), "0");
+    assert_eq!(mac_draw_budget_amount(9_999), "9999");
+    assert_eq!(mac_draw_budget_amount(-9_999), "-9999");
+    assert_eq!(mac_draw_budget_amount(10_000), "10k");
+    assert_eq!(mac_draw_budget_amount(-10_000), "-10k");
+    assert_eq!(mac_draw_budget_amount(9_999_999), "9999k");
+    assert_eq!(mac_draw_budget_amount(10_000_000), "10m");
+    assert_eq!(mac_draw_budget_amount(-10_000_000), "-10m");
+
+    let mut city = City::new_blank("/tmp/citygame-mac-ordinance-book.sc2", "MacOrd").unwrap();
+    city.kind = CityFileKind::MacCity;
+    for (row, value) in [(0, 7500), (1, 15000), (2, 3000)] {
+        let offset =
+            budget_row_misc_offset_for_city(&city, row, BUDGET_SERVICE_CURRENT_FIELD).unwrap();
+        city.set_budget_misc_u32_values(offset, &[value]);
+    }
+    let ytd = budget_row_misc_offset_for_city(&city, 3, 2).unwrap();
+    city.set_budget_misc_u32_values(ytd, &[9000]);
+    city.set_mac_state_misc_u32_at(0x102c, 1500);
+    assert!(set_city_ordinance_enabled(
+        &mut city,
+        ORDINANCE_SALES_TAX,
+        true
+    ));
+    assert!(set_city_ordinance_enabled(
+        &mut city,
+        ORDINANCE_ENERGY_CONSERVATION,
+        true
+    ));
+
+    let book = mac_ordinance_book(&city, 3, false);
+    assert_eq!(book.costs[ORDINANCE_SALES_TAX], Some(15000 / 75));
+    assert_eq!(book.costs[ORDINANCE_ENERGY_CONSERVATION], Some(-1500 / 75));
+    assert_eq!(book.costs[ORDINANCE_INCOME_TAX], None);
+    assert_eq!(book.groups, [200, 0, 0, 0, -20]);
+    assert_eq!(book.year_to_date, 10);
+    // Total raw 13500: (11 - 3) * 13500 + 9000 = 117000, /900 = 130.
+    assert_eq!(book.estimated, 130);
+    // Year-end flag switches estimate to 12 * total / 900.
+    assert_eq!(
+        mac_ordinance_book(&city, 3, true).estimated,
+        13500 * 12 / 900
+    );
+
+    // Toggling an ordinance via ViewerState updates budget row 3 current (+0x1b0) and est (+0x1bc).
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.toggle_ordinance(ORDINANCE_PARKING_FINES);
+    let cur_off = budget_row_misc_offset_for_city(&state.city, 3, 0).unwrap();
+    let est_off = budget_row_misc_offset_for_city(&state.city, 3, 3).unwrap();
+    let expected_total = 15000_i32 - 1500 + 7500 / 2;
+    assert_eq!(
+        state.city.budget_misc_u32_at(cur_off),
+        Some(expected_total as u32)
+    );
+    assert_eq!(
+        state.city.budget_misc_u32_at(est_off),
+        Some(
+            ((11 - pe_budget_month_index(state.game_clock.month()) as i32) * expected_total + 9000)
+                as u32
+        )
+    );
+}
+
+#[test]
 fn win95_service_book_rows_follow_the_41ede0_arithmetic() {
     use crate::app::budget::win95_service_book_rows;
     let mut city = City::new_blank("/tmp/citygame-service-book.sc2", "ServiceBook").unwrap();

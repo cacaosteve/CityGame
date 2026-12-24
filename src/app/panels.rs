@@ -253,8 +253,12 @@ impl ViewerState {
             }
             return;
         }
-        if dialog == CityInfoDialog::Ordinances && self.engine_fidelity.uses_win95() {
-            self.push_win95_ordinances_panel(rect, solids, depth);
+        if dialog == CityInfoDialog::Ordinances {
+            if self.engine_fidelity.uses_win95() {
+                self.push_win95_ordinances_panel(rect, solids, depth);
+            } else {
+                self.push_mac_ordinances_panel(rect, solids, depth);
+            }
             return;
         }
         if let Some((picture_id, bitmap, text)) =
@@ -332,7 +336,7 @@ impl ViewerState {
             | CityInfoDialog::NationalGuard
             | CityInfoDialog::ForestProtest
             | CityInfoDialog::Parade => unreachable!("picture dialog drawn above"),
-            CityInfoDialog::Ordinances => self.push_ordinances_panel(rect, solids, depth + 1.0),
+            CityInfoDialog::Ordinances => unreachable!("ordinances drawn above"),
             CityInfoDialog::Newspaper(edition) => {
                 unreachable!("newspaper edition {edition:?} drawn above")
             }
@@ -1645,99 +1649,198 @@ impl ViewerState {
         );
     }
 
-    pub(super) fn push_ordinances_panel(
-        &self,
-        rect: FloatRect,
-        solids: &mut Vec<UiSolid>,
-        depth: f32,
-    ) {
+    /// Mac CODE 11 `Ordinanc` / `DrawOrdi` (`0x1256..0x1dd8`): 356x320 port with
+    /// seven raised `#9f9f9f` panels, 20 sunken label/cost boxes, 15x15 checkboxes,
+    /// `Estimated Annual Cost` summary, `YTD Total$` / `EST Total$` bar, and `Done`.
+    fn push_mac_ordinances_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let white = [1.0, 1.0, 1.0, 1.0];
+        let panel_gray = [0x9f as f32 / 255.0; 3];
+        let panel_fill = [panel_gray[0], panel_gray[1], panel_gray[2], 1.0];
+        let unit = rect.w / 356.0;
+        let text_scale = (unit * 0.95).max(1.0);
+        let title_scale = (unit * 1.1).max(1.0);
+        let glyph_h = 5.0 * text_scale;
+        let title_h = 5.0 * title_scale;
+        let year_end = self.mac_loop_scheduler.january_budget_review_pending
+            || budget_window::budget_year_end_flag_set(&self.city, EngineFidelity::Mac68k);
+        let book = mac_ordinance_book(
+            &self.city,
+            pe_budget_month_index(self.game_clock.month()),
+            year_end,
+        );
         let flags = ordinance_flags_for_city_with_fidelity(&self.city, self.engine_fidelity);
-        let panel = FloatRect {
-            x: rect.x + 24.0,
-            y: rect.y + 58.0,
-            w: rect.w - 48.0,
-            h: rect.h - 116.0,
+
+        push_ui_rect(solids, rect, panel_fill, depth);
+        for panel in 0..7 {
+            let area = mac_ordinance_panel_rect(rect, panel);
+            push_ui_rect(solids, area, panel_fill, depth + 0.05);
+            push_ui_bevel(solids, area, (2.0 * unit).max(1.0), false, depth + 0.1);
+        }
+
+        let sunken = |solids: &mut Vec<UiSolid>, field: FloatRect, z: f32| {
+            push_ui_rect(solids, field, white, z);
+            push_ui_bevel(solids, field, (1.0 * unit).max(1.0), true, z + 0.05);
         };
-        push_ui_rect(solids, panel, [0.70, 0.70, 0.70, 1.0], depth);
-        push_ui_bevel(solids, panel, 2.0, true, depth + 0.1);
-        for col in 0..2 {
-            let heading = if col == 0 {
-                "Finance / City Services"
-            } else {
-                "Promotion / Environment"
-            };
-            ui::push_pixel_text(
+        let right_text = |solids: &mut Vec<UiSolid>, field: FloatRect, text: &str, z: f32| {
+            if text.is_empty() {
+                return;
+            }
+            let width = ui::pixel_text_width(text, text_scale);
+            ui::push_pixel_text_preserving_case(
                 solids,
-                heading,
-                rect.x + 42.0 + col as f32 * 338.0,
-                rect.y + 76.0,
-                2.0,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.2,
+                text,
+                field.x + field.w - width - 2.0 * unit,
+                field.y + (field.h - glyph_h) * 0.5,
+                text_scale,
+                black,
+                z,
+            );
+        };
+        let left_text = |solids: &mut Vec<UiSolid>, field: FloatRect, text: &str, z: f32| {
+            ui::push_pixel_text_preserving_case(
+                solids,
+                text,
+                field.x + 4.0 * unit,
+                field.y + (field.h - glyph_h) * 0.5,
+                text_scale,
+                black,
+                z,
+            );
+        };
+
+        let group_titles = [
+            "Finance",
+            "Safety & Health",
+            "Education",
+            "Promotional",
+            "Other",
+        ];
+        for (group, title) in group_titles.into_iter().enumerate() {
+            let title_box = mac_ordinance_group_title_rect(rect, group);
+            sunken(solids, title_box, depth + 0.2);
+            let width = ui::pixel_text_width(title, title_scale);
+            ui::push_pixel_text_preserving_case(
+                solids,
+                title,
+                title_box.x + (title_box.w - width) * 0.5,
+                title_box.y + (title_box.h - title_h) * 0.5,
+                title_scale,
+                black,
+                depth + 0.35,
+            );
+
+            let (summary_label, summary_total) = mac_ordinance_summary_rects(rect, group);
+            sunken(solids, summary_label, depth + 0.2);
+            left_text(solids, summary_label, title, depth + 0.35);
+            sunken(solids, summary_total, depth + 0.2);
+            right_text(
+                solids,
+                summary_total,
+                &mac_draw_budget_amount(book.groups[group]),
+                depth + 0.35,
             );
         }
+
+        // Heading above summary rows (`STRS 0x35b2`, `(186, 211)` baseline).
+        let (first_summary_label, _) = mac_ordinance_summary_rects(rect, 0);
+        ui::push_pixel_text_preserving_case(
+            solids,
+            "Estimated Annual Cost",
+            first_summary_label.x + 2.0 * unit,
+            first_summary_label.y - 4.0 * unit - glyph_h,
+            text_scale,
+            black,
+            depth + 0.35,
+        );
+
         for (index, ordinance) in ORDINANCE_CHOICES.iter().enumerate() {
-            let row_rect = ordinance_row_rect(rect, index);
-            if index % 2 == 0 {
-                push_ui_rect(solids, row_rect, [0.66, 0.66, 0.66, 1.0], depth + 0.1);
-            }
+            let label_box = mac_ordinance_label_rect(rect, index);
+            sunken(solids, label_box, depth + 0.2);
+            left_text(solids, label_box, ordinance.label_for(true), depth + 0.35);
+
+            let checkbox = mac_ordinance_checkbox_rect(rect, index);
             let enabled = (flags & (1 << ordinance.bit)) != 0;
-            let checkbox = ordinance_checkbox_rect(row_rect);
-            push_ui_rect(solids, checkbox, [0.78, 0.78, 0.78, 1.0], depth + 0.2);
-            push_ui_bevel(solids, checkbox, 2.0, enabled, depth + 0.3);
+            // Mac draws PICT 303 and inverts the 15x15 rect (`0x402`) when enabled.
+            push_ui_rect(
+                solids,
+                checkbox,
+                if enabled { black } else { white },
+                depth + 0.2,
+            );
+            push_ui_bevel(
+                solids,
+                checkbox,
+                (1.5 * unit).max(1.0),
+                enabled,
+                depth + 0.3,
+            );
             if enabled {
                 push_ui_rect(
                     solids,
                     FloatRect {
-                        x: checkbox.x + 5.0,
-                        y: checkbox.y + 5.0,
-                        w: checkbox.w - 10.0,
-                        h: checkbox.h - 10.0,
+                        x: checkbox.x + 4.0 * unit,
+                        y: checkbox.y + 4.0 * unit,
+                        w: (checkbox.w - 8.0 * unit).max(2.0),
+                        h: (checkbox.h - 8.0 * unit).max(2.0),
                     },
-                    [0.0, 0.0, 0.0, 1.0],
-                    depth + 0.45,
+                    white,
+                    depth + 0.4,
                 );
             }
-            ui::push_pixel_text(
-                solids,
-                ordinance.label_for(!self.engine_fidelity.uses_win95()),
-                row_rect.x + 34.0,
-                row_rect.y + 6.0,
-                2.0,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.4,
-            );
-            ui::push_pixel_text(
-                solids,
-                if enabled { "On" } else { "Off" },
-                row_rect.x + row_rect.w - 42.0,
-                row_rect.y + 6.0,
-                2.0,
-                [0.12, 0.12, 0.12, 1.0],
-                depth + 0.4,
-            );
+
+            let cost_box = mac_ordinance_cost_rect(rect, index);
+            sunken(solids, cost_box, depth + 0.2);
+            // Unlike Win95, Mac leaves disabled cost boxes blank (`EraseRect`).
+            if let Some(cost) = book.costs[index] {
+                right_text(
+                    solids,
+                    cost_box,
+                    &mac_draw_budget_amount(cost),
+                    depth + 0.35,
+                );
+            }
         }
-        let enabled_count = flags.count_ones();
-        let summary = format!(
-            "Enacted {} / {}   Flags 0x{:05x}",
-            enabled_count, ORDINANCE_COUNT, flags
-        );
-        ui::push_pixel_text(
+
+        let ytd_box = mac_ordinance_ytd_rect(rect);
+        let est_box = mac_ordinance_est_rect(rect);
+        for (label, field, value) in [
+            ("YTD Total$", ytd_box, book.year_to_date),
+            ("EST Total$", est_box, book.estimated),
+        ] {
+            let width = ui::pixel_text_width(label, text_scale);
+            ui::push_pixel_text_preserving_case(
+                solids,
+                label,
+                field.x - 4.0 * unit - width,
+                field.y + (field.h - glyph_h) * 0.5,
+                text_scale,
+                black,
+                depth + 0.35,
+            );
+            sunken(solids, field, depth + 0.2);
+            right_text(solids, field, &mac_draw_budget_amount(value), depth + 0.35);
+        }
+
+        push_dialog_button(
             solids,
-            &summary,
-            rect.x + 42.0,
-            rect.y + rect.h - 52.0,
-            2.0,
-            [0.0, 0.0, 0.0, 1.0],
-            depth + 0.4,
+            mac_ordinance_done_rect(rect),
+            "Done",
+            false,
+            depth + 0.2,
         );
     }
 
     pub(super) fn push_help_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
-        let budget_topic = self
-            .mac_budget_help_selector
-            .and_then(budget_window::mac_budget_help_topic);
-        let panel = if budget_topic.is_some() {
+        let context_topic = self.mac_budget_help_selector.and_then(|selector| {
+            budget_window::mac_budget_help_topic(selector)
+                .map(|(title, body)| ("Budget topic", title, body))
+                .or_else(|| {
+                    mac_ordinance_help_topic(selector)
+                        .map(|(title, body)| ("Ordinance topic", title, body))
+                })
+        });
+        let panel = if context_topic.is_some() {
             FloatRect {
                 x: rect.x + 36.0,
                 y: rect.y + 48.0,
@@ -1754,10 +1857,10 @@ impl ViewerState {
         };
         push_ui_rect(solids, panel, [0.72, 0.72, 0.72, 1.0], depth);
         push_ui_bevel(solids, panel, 3.0, false, depth + 0.1);
-        if let Some((title, description)) = budget_topic {
+        if let Some((heading, title, description)) = context_topic {
             push_info_text(
                 solids,
-                "Budget topic",
+                heading,
                 title,
                 panel.x + 36.0,
                 panel.y + 30.0,

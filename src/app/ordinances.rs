@@ -184,6 +184,47 @@ pub(super) fn pe_ordinance_raw_cash_amount(
     }
 }
 
+/// Mac CODE 11 `OrdinanceCost` (`0x1de0..0x1f6a`): raw signed amount before `/ 75`.
+/// Unlike PE's Energy Conservation input, Mac subtracts `fffff01a` (`0x102c`)
+/// and `fffffe0a` (arcology resident total) directly.
+pub(super) fn mac_ordinance_raw_cash_amount(
+    index: usize,
+    residential_tax_base: i32,
+    commercial_tax_base: i32,
+    industrial_tax_base: i32,
+    energy_zone_total: i32,
+    arcology_total: i32,
+) -> i32 {
+    let r = residential_tax_base;
+    let c = commercial_tax_base;
+    let i = industrial_tax_base;
+    match index {
+        ORDINANCE_SALES_TAX => c,
+        ORDINANCE_INCOME_TAX => r,
+        ORDINANCE_LEGALIZED_GAMBLING => c.wrapping_mul(2),
+        ORDINANCE_PARKING_FINES => r / 2,
+        ORDINANCE_VOLUNTEER_FIRE_DEPT => r.wrapping_neg() / 3,
+        ORDINANCE_PUBLIC_SMOKING_BAN => c.wrapping_neg() / 6,
+        ORDINANCE_FREE_CLINICS => r.wrapping_neg() / 2,
+        ORDINANCE_JUNIOR_SPORTS => r.wrapping_neg() / 4,
+        ORDINANCE_PRO_READING_CAMPAIGN => r.wrapping_neg() / 6,
+        ORDINANCE_ANTI_DRUG_CAMPAIGN => r.wrapping_neg() / 5,
+        ORDINANCE_CPR_TRAINING => r.wrapping_neg() / 6,
+        ORDINANCE_NEIGHBORHOOD_WATCH => r.wrapping_neg() / 3,
+        ORDINANCE_TOURIST_ADVERTISING => c.wrapping_neg(),
+        ORDINANCE_BUSINESS_ADVERTISING => i.wrapping_neg(),
+        ORDINANCE_CITY_BEAUTIFICATION => r.wrapping_neg() / 4,
+        ORDINANCE_ANNUAL_CARNIVAL => c.wrapping_neg() / 3,
+        ORDINANCE_ENERGY_CONSERVATION => energy_zone_total
+            .wrapping_neg()
+            .wrapping_sub(arcology_total),
+        ORDINANCE_NUCLEAR_FREE_ZONE => 0,
+        ORDINANCE_HOMELESS_SHELTER => r.wrapping_neg() / 2,
+        ORDINANCE_POLLUTION_CONTROLS => i.wrapping_neg(),
+        _ => 0,
+    }
+}
+
 /// Mac CODE 11 helper reached by CODE 4 `export_227`. Unlike PE's Energy
 /// Conservation input, Mac subtracts the two saved Mac globals directly.
 pub(super) fn mac_ordinance_raw_cash_total(
@@ -195,39 +236,119 @@ pub(super) fn mac_ordinance_raw_cash_total(
     let flags = city.ordinance_flags_for_saved_layout();
     let energy_zone_total = city.mac_state_misc_u32_at(0x102c).unwrap_or(0) as i32;
     let arcology_total = city.mac_arcology_resident_total() as i32;
-    let r = residential_tax_base;
-    let c = commercial_tax_base;
-    let i = industrial_tax_base;
     (0..ORDINANCE_COUNT).fold(0_i32, |total, index| {
         if !ordinance_flag_enabled(flags, index) {
             return total;
         }
-        let raw = match index {
-            ORDINANCE_SALES_TAX => c,
-            ORDINANCE_INCOME_TAX => r,
-            ORDINANCE_LEGALIZED_GAMBLING => c.wrapping_mul(2),
-            ORDINANCE_PARKING_FINES => r / 2,
-            ORDINANCE_VOLUNTEER_FIRE_DEPT => (r / 3).wrapping_neg(),
-            ORDINANCE_PUBLIC_SMOKING_BAN => (c / 6).wrapping_neg(),
-            ORDINANCE_FREE_CLINICS => (r / 2).wrapping_neg(),
-            ORDINANCE_JUNIOR_SPORTS => (r / 4).wrapping_neg(),
-            ORDINANCE_PRO_READING_CAMPAIGN => (r / 6).wrapping_neg(),
-            ORDINANCE_ANTI_DRUG_CAMPAIGN => (r / 5).wrapping_neg(),
-            ORDINANCE_CPR_TRAINING => (r / 6).wrapping_neg(),
-            ORDINANCE_NEIGHBORHOOD_WATCH => (r / 3).wrapping_neg(),
-            ORDINANCE_TOURIST_ADVERTISING => c.wrapping_neg(),
-            ORDINANCE_BUSINESS_ADVERTISING => i.wrapping_neg(),
-            ORDINANCE_CITY_BEAUTIFICATION => (r / 4).wrapping_neg(),
-            ORDINANCE_ANNUAL_CARNIVAL => (c / 3).wrapping_neg(),
-            ORDINANCE_ENERGY_CONSERVATION => energy_zone_total
-                .wrapping_neg()
-                .wrapping_sub(arcology_total),
-            ORDINANCE_NUCLEAR_FREE_ZONE => 0,
-            ORDINANCE_HOMELESS_SHELTER => (r / 2).wrapping_neg(),
-            ORDINANCE_POLLUTION_CONTROLS => i.wrapping_neg(),
-            _ => 0,
-        };
-        total.wrapping_add(raw)
+        total.wrapping_add(mac_ordinance_raw_cash_amount(
+            index,
+            residential_tax_base,
+            commercial_tax_base,
+            industrial_tax_base,
+            energy_zone_total,
+            arcology_total,
+        ))
+    })
+}
+
+/// Mac CODE 3 `DrawBudg` (`0x5f36`): signed currency formatting used by
+/// `DrawOrdi` (`0x4d2`) for ordinance row costs, group totals, YTD, and EST.
+pub(super) fn mac_draw_budget_amount(value: i32) -> String {
+    if value > -10_000 && value < 10_000 {
+        value.to_string()
+    } else if value > -10_000_000 && value < 10_000_000 {
+        format!("{}k", value / 1_000)
+    } else {
+        format!("{}m", value / 1_000_000)
+    }
+}
+
+/// Mac `TEXT` resources `1500..=1519` (`0x5dc..=0x5ef`), opened by `CODE 11`
+/// `Ordinanc` (`0x1854..0x1876`) via `0x21a(0x5dc + i)` when clicking an
+/// ordinance label box (`d5cc[i]`).
+pub(super) fn mac_ordinance_help_topic(selector: u16) -> Option<(&'static str, &'static str)> {
+    Some(match selector {
+        0x5dc => (
+            "1% Sales Tax",
+            "A 1% Sales Tax will earn the city additional revenues each year, but may inhibit local commerce.",
+        ),
+        0x5dd => (
+            "1% Income Tax",
+            "The 1% Income Tax will bring additional funds to the city coffers, but may induce city residents to move away.",
+        ),
+        0x5de => (
+            "Legalized Gambling",
+            "Legalized Gambling will increase your tourist trade and act as an incentive to commerce.  It also earns the city money as permits are sold.  Unfortunately, it tends to attract a criminal element.",
+        ),
+        0x5df => (
+            "Parking Fines",
+            "Parking Fines will earn your city revenues and encourage city residents to use mass transit.  It does, however, make people think twice before moving to your city.",
+        ),
+        0x5e0 => (
+            "Volunteer Fire Dept.",
+            "A Volunteer Fire Dept. is much cheaper than a regular fire department.  For a small monthly investment, Fire Protection is increased across the city.",
+        ),
+        0x5e1 => (
+            "Public Smoking Ban",
+            "For a small monthly fee, you can enforce a Public Smoking Ban.  This will marginally increase the Life Expectancy of your citizens due to reduced second-hand smoke inhalation.",
+        ),
+        0x5e2 => (
+            "Free Clinics",
+            "Free Clinics cost a fair sum to maintain, but they significantly increase the Life Expectancy (LE) of your citizens by helping low-income families.",
+        ),
+        0x5e3 => (
+            "Junior Sports",
+            "Junior Sports programs cost a moderate sum of money, but promote healthy habits that can last throughout the young citizen's lives.",
+        ),
+        0x5e4 => (
+            "Pro-Reading Campaign",
+            "A Pro Reading Campaign is an inexpensive advertising blitz that increases the Educational Quotient of your citizens.",
+        ),
+        0x5e5 => (
+            "Anti-Drug Campaign",
+            "An Anti-Drug Campaign is an inexpensive advertising blitz that reduces crime.",
+        ),
+        0x5e6 => (
+            "CPR Training",
+            "CPR Training programs are an inexpensive way to increase your citizens' Life Expectancy (LE).",
+        ),
+        0x5e7 => (
+            "Neighborhood Watch",
+            "A Neighborhood Watch is an all-volunteer program.  For a small city investment, police protection across the city is increased.",
+        ),
+        0x5e8 => (
+            "Tourist Advertising",
+            "Tourist Advertising is an expensive, nationwide campaign to attract tourism.  It will increase local commerce.",
+        ),
+        0x5e9 => (
+            "Business Advertising",
+            "Business Advertising is an expensive, nationwide campaign to increase business contacts.  This improves local industry.",
+        ),
+        0x5ea => (
+            "City Beautification",
+            "The City Beautification program is fairly expensive, but it improves city-wide land values and attracts tourists.",
+        ),
+        0x5eb => (
+            "Annual Carnival",
+            "The Annual Carnival is a moderately expensive way to increase your tourist trade and local commerce.",
+        ),
+        0x5ec => (
+            "Energy Conservation",
+            "The Energy Conservation program is an advertising campaign that reduces energy use. It effectively increases the number of citizens your power plants can supply.",
+        ),
+        0x5ed => (
+            "Nuclear Free Zone",
+            "Declaring your city a Nuclear Free Zone costs nothing.  It improves the desirability of your city to residents, but marginally decreases desirability for industry.  This will NOT stop the military from building missile silos or basing nuclear weapons near your city IF you give them permission to build a base.",
+        ),
+        0x5ee => (
+            "Homeless Shelters",
+            "Homeless Shelters increase the number of laborers available to local industry and marginally improves downtown land values.",
+        ),
+        0x5ef => (
+            "Pollution Controls",
+            "Pollution Controls will significantly reduce pollution emissions from local industry.  Unfortunately, this will drive away some industries.",
+        ),
+        _ => return None,
     })
 }
 
@@ -341,6 +462,114 @@ pub(super) fn win95_ordinance_book(city: &City, month_index: usize) -> Win95Ordi
         groups: group_raw.map(|raw| raw.wrapping_div(75)),
         year_to_date: ytd.wrapping_div(900),
         estimated: estimate.wrapping_div(900),
+    }
+}
+
+/// Values Mac `CODE 11` `DrawOrdi` (`0x197c..0x1dd8`) renders in the 356x320
+/// Ordinances window (`Ordinanc`).
+pub(super) fn mac_ordinance_book(
+    city: &City,
+    month_index: usize,
+    year_end: bool,
+) -> Win95OrdinanceBook {
+    let (book, _, _) = mac_ordinance_book_with_raw(city, month_index, year_end);
+    book
+}
+
+fn mac_ordinance_book_with_raw(
+    city: &City,
+    month_index: usize,
+    year_end: bool,
+) -> (Win95OrdinanceBook, i32, i32) {
+    let [r, c, i] = std::array::from_fn(|row| {
+        budget_row_misc_offset_for_city(city, row, BUDGET_SERVICE_CURRENT_FIELD)
+            .and_then(|offset| city.budget_misc_u32_at(offset))
+            .unwrap_or(0) as i32
+    });
+    let energy_zone_total = city.mac_state_misc_u32_at(0x102c).unwrap_or(0) as i32;
+    let arcology_total = city.mac_arcology_resident_total() as i32;
+    let flags = ordinance_flags_for_city(city);
+    let mut costs = [None; ORDINANCE_COUNT];
+    let mut group_raw = [0_i32; 5];
+    let mut total = 0_i32;
+    for index in 0..ORDINANCE_COUNT {
+        if !ordinance_flag_enabled(flags, index) {
+            continue;
+        }
+        let raw = mac_ordinance_raw_cash_amount(index, r, c, i, energy_zone_total, arcology_total);
+        costs[index] = Some(raw.wrapping_div(75));
+        total = total.wrapping_add(raw);
+        group_raw[index / 4] = group_raw[index / 4].wrapping_add(raw);
+    }
+    let ytd = budget_row_misc_offset_for_city(city, 3, 2)
+        .and_then(|offset| city.budget_misc_u32_at(offset))
+        .unwrap_or(0) as i32;
+    let year_end =
+        year_end || budget_window::budget_year_end_flag_set(city, EngineFidelity::Mac68k);
+    let estimate = if year_end {
+        total.wrapping_mul(12)
+    } else {
+        (11 - month_index.min(11) as i32)
+            .wrapping_mul(total)
+            .wrapping_add(ytd)
+    };
+    (
+        Win95OrdinanceBook {
+            costs,
+            groups: group_raw.map(|raw| raw.wrapping_div(75)),
+            year_to_date: ytd.wrapping_div(900),
+            estimated: estimate.wrapping_div(900),
+        },
+        total,
+        estimate,
+    )
+}
+
+/// Both Mac `CODE 11` `Ordinanc`/`DrawOrdi` (`0x16bc..0x1742`, `0x1aa0..0x1c78`)
+/// and Win95 `0x419680` (`0x41970f..0x4197eb`) immediately write budget row 3
+/// current (`+0x1b0`) and estimate (`+0x1bc`) whenever an ordinance is toggled.
+pub(super) fn sync_ordinance_budget_row(
+    city: &mut City,
+    month_index: usize,
+    year_end: bool,
+    fidelity: EngineFidelity,
+) {
+    let (total, estimate) = if fidelity.uses_win95() {
+        let [r, c, i] = std::array::from_fn(|row| {
+            budget_row_misc_offset_for_city(city, row, BUDGET_SERVICE_CURRENT_FIELD)
+                .and_then(|offset| city.budget_misc_u32_at(offset))
+                .unwrap_or(0) as i32
+        });
+        let arco = city.pe_dw_arcology_population() as i32;
+        let city_pop = city.pe_dw_city_population() as i32;
+        let flags = ordinance_flags_for_city(city);
+        let total = (0..ORDINANCE_COUNT).fold(0_i32, |sum, index| {
+            if !ordinance_flag_enabled(flags, index) {
+                return sum;
+            }
+            sum.wrapping_add(pe_ordinance_raw_cash_amount(index, r, c, i, arco, city_pop))
+        });
+        let ytd = budget_row_misc_offset_for_city(city, 3, 2)
+            .and_then(|offset| city.budget_misc_u32_at(offset))
+            .unwrap_or(0) as i32;
+        let year_end = year_end || city.misc_u32_at(MISC_YEAR_END_OFFSET).unwrap_or(0) != 0;
+        let estimate = if year_end {
+            total.wrapping_mul(12)
+        } else {
+            (11 - month_index.min(11) as i32)
+                .wrapping_mul(total)
+                .wrapping_add(ytd)
+        };
+        (total, estimate)
+    } else {
+        let (_, total, estimate) = mac_ordinance_book_with_raw(city, month_index, year_end);
+        (total, estimate)
+    };
+    if let Some(offset) = budget_row_misc_offset_for_city(city, 3, BUDGET_SERVICE_CURRENT_FIELD) {
+        city.set_budget_misc_u32_values(offset, &[total as u32]);
+    }
+    if let Some(offset) = budget_row_misc_offset_for_city(city, 3, 3) {
+        city.set_budget_misc_u32_values(offset, &[estimate as u32]);
     }
 }
 

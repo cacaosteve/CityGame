@@ -1570,24 +1570,94 @@ fn newspaper_close_button_tracks_the_scaled_page_at_all_window_sizes() {
 
 #[test]
 fn ordinances_dialog_hit_tests_rows_only_for_ordinances() {
+    use crate::app::dialog_layout::*;
     let window_size = (1024, 768);
-    let dialog = city_info_dialog_rect(window_size);
-    let row = ordinance_row_rect(dialog, 3);
-    let point = Vec2::new(row.x + 14.0, row.y + 14.0);
+    let dialog = city_info_dialog_rect_for_engine(
+        CityInfoDialog::Ordinances,
+        window_size,
+        EngineFidelity::Mac68k,
+    );
+    assert!((dialog.w / dialog.h - 356.0 / 320.0).abs() < 0.01);
 
+    for index in 0..ORDINANCE_COUNT {
+        let check = mac_ordinance_checkbox_rect(dialog, index);
+        assert_eq!(
+            city_info_dialog_hit_test_for_engine(
+                Vec2::new(check.x + check.w * 0.5, check.y + check.h * 0.5),
+                window_size,
+                CityInfoDialog::Ordinances,
+                EngineFidelity::Mac68k
+            ),
+            Some(CityInfoDialogAction::ToggleOrdinance(index)),
+            "Mac ordinance checkbox {index}"
+        );
+        // Clicking the Mac ordinance label box opens its TEXT (0x5dc + i) help topic.
+        let label = mac_ordinance_label_rect(dialog, index);
+        assert_eq!(
+            city_info_dialog_hit_test_for_engine(
+                Vec2::new(label.x + label.w * 0.5, label.y + label.h * 0.5),
+                window_size,
+                CityInfoDialog::Ordinances,
+                EngineFidelity::Mac68k
+            ),
+            Some(CityInfoDialogAction::OpenMacBudgetHelp(
+                0x5dc + index as u16
+            )),
+            "Mac ordinance label {index}"
+        );
+        let cost = mac_ordinance_cost_rect(dialog, index);
+        assert!(cost.x >= check.x + check.w);
+    }
+
+    // 2x3 panel layout: Finance/Education/Other left, Safety & Health/Promotional right.
+    assert!(mac_ordinance_checkbox_rect(dialog, 0).x < mac_ordinance_checkbox_rect(dialog, 4).x);
+    assert_eq!(
+        mac_ordinance_checkbox_rect(dialog, 0).x,
+        mac_ordinance_checkbox_rect(dialog, 8).x
+    );
+    assert!(mac_ordinance_checkbox_rect(dialog, 16).y > mac_ordinance_checkbox_rect(dialog, 8).y);
+
+    // Bottom-left Done button closes the Mac Ordinances dialog.
+    let done = mac_ordinance_done_rect(dialog);
     assert_eq!(
         city_info_dialog_hit_test_for_engine(
-            point,
+            Vec2::new(done.x + done.w * 0.5, done.y + done.h * 0.5),
             window_size,
             CityInfoDialog::Ordinances,
             EngineFidelity::Mac68k
         ),
-        Some(CityInfoDialogAction::ToggleOrdinance(3))
+        Some(CityInfoDialogAction::Close)
     );
+
+    // Ordinance checkbox coordinates do not toggle anything in Budget.
+    let check3 = mac_ordinance_checkbox_rect(dialog, 3);
     assert_eq!(
-        city_info_dialog_hit_test(point, window_size, CityInfoDialog::Budget),
+        city_info_dialog_hit_test(
+            Vec2::new(check3.x + 4.0, check3.y + 4.0),
+            window_size,
+            CityInfoDialog::Budget
+        ),
         None
     );
+
+    // Opening Mac ordinance label help returns to Ordinances when Help closes.
+    for index in 0..ORDINANCE_COUNT {
+        assert!(
+            crate::app::ordinances::mac_ordinance_help_topic(0x5dc + index as u16).is_some(),
+            "missing Mac ordinance help TEXT {}",
+            1500 + index
+        );
+    }
+    let mut state =
+        test_state(City::new_blank("/tmp/citygame-mac-ord-help.sc2", "OrdHelp").unwrap());
+    state.engine_fidelity = EngineFidelity::Mac68k;
+    state.open_city_info_dialog(CityInfoDialog::Ordinances);
+    assert!(state.open_mac_budget_context_help(0x5dc + 18));
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Help));
+    assert_eq!(state.mac_budget_help_selector, Some(0x5ee));
+    state.close_city_info_dialog();
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Ordinances));
+    assert_eq!(state.mac_budget_help_selector, None);
 }
 
 #[test]

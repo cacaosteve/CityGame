@@ -22,7 +22,9 @@ pub(super) use super::dialog_input::*;
 
 impl ViewerState {
     pub(super) fn open_mac_budget_context_help(&mut self, selector: u16) -> bool {
-        if super::budget_window::mac_budget_help_topic(selector).is_none() {
+        if super::budget_window::mac_budget_help_topic(selector).is_none()
+            && super::ordinances::mac_ordinance_help_topic(selector).is_none()
+        {
             return false;
         }
         self.mac_budget_help_selector = Some(selector);
@@ -406,9 +408,12 @@ impl ViewerState {
         }
         if dialog == CityInfoDialog::Help
             && self.engine_fidelity == EngineFidelity::Mac68k
-            && self.city_info_dialog == Some(CityInfoDialog::Budget)
+            && matches!(
+                self.city_info_dialog,
+                Some(CityInfoDialog::Budget | CityInfoDialog::Ordinances)
+            )
         {
-            self.help_return_dialog = Some(CityInfoDialog::Budget);
+            self.help_return_dialog = self.city_info_dialog;
         } else if dialog != CityInfoDialog::Help {
             self.help_return_dialog = None;
             self.mac_budget_help_selector = None;
@@ -672,6 +677,14 @@ impl ViewerState {
             if !enabled {
                 self.win95_ordinance_touched |= 1 << index;
             }
+            let year_end = self.mac_loop_scheduler.january_budget_review_pending
+                || super::budget_window::budget_year_end_flag_set(&self.city, self.engine_fidelity);
+            super::sync_ordinance_budget_row(
+                &mut self.city,
+                super::pe_budget_month_index(self.game_clock.month()),
+                year_end,
+                self.engine_fidelity,
+            );
             self.refresh_status_line();
         }
     }

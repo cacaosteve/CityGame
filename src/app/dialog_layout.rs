@@ -146,15 +146,31 @@ pub(super) fn city_info_dialog_rect_for_engine(
             mac_bridge_dialog_rect(window_size, types.len())
         };
     }
-    if dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
-        let w = 620.0_f32.min((window_size.0 as f32 - 24.0).max(310.0));
-        let h = w * 240.0 / 300.0;
-        FloatRect {
-            x: (window_size.0 as f32 - w) * 0.5,
-            y: ((window_size.1 as f32 - h) * 0.5).max(0.0),
-            w,
-            h,
-        }
+    if dialog == CityInfoDialog::Ordinances {
+        return if fidelity.uses_win95() {
+            let w = 620.0_f32.min((window_size.0 as f32 - 24.0).max(310.0));
+            let h = w * 240.0 / 300.0;
+            FloatRect {
+                x: (window_size.0 as f32 - w) * 0.5,
+                y: ((window_size.1 as f32 - h) * 0.5).max(0.0),
+                w,
+                h,
+            }
+        } else {
+            // Mac CODE 11 `Ordinanc` (`0x12ae..0x12dc`): 356x320 QuickDraw port.
+            let scale = ((window_size.0 as f32 - 24.0) / 356.0)
+                .min((window_size.1 as f32 - 24.0) / 320.0)
+                .min(2.0)
+                .max(1.0);
+            let w = 356.0 * scale;
+            let h = 320.0 * scale;
+            FloatRect {
+                x: (window_size.0 as f32 - w) * 0.5,
+                y: ((window_size.1 as f32 - h) * 0.5).max(0.0),
+                w,
+                h,
+            }
+        };
     } else if matches!(dialog, CityInfoDialog::Newspaper(_)) {
         newspaper::page_rect(window_size)
     } else if dialog == CityInfoDialog::Budget {
@@ -416,17 +432,6 @@ pub(super) fn budget_bond_button_rect(dialog: FloatRect, issue: bool) -> FloatRe
     budget_window::bond_rect(dialog, issue)
 }
 
-pub(super) fn ordinance_row_rect(dialog: FloatRect, index: usize) -> FloatRect {
-    let col = index / 10;
-    let row = index % 10;
-    FloatRect {
-        x: dialog.x + 34.0 + col as f32 * 338.0,
-        y: dialog.y + 104.0 + row as f32 * 32.0,
-        w: 308.0,
-        h: 28.0,
-    }
-}
-
 /// Win95 Ordinances (DIALOG 119, 300x240 units): scale from the dialog rect.
 fn win95_ordinance_units(dialog: FloatRect, x: f32, y: f32, w: f32, h: f32) -> FloatRect {
     let (sx, sy) = (dialog.w / 300.0, dialog.h / 240.0);
@@ -522,13 +527,98 @@ pub(super) fn win95_ordinance_total_rects(dialog: FloatRect) -> [FloatRect; 4] {
     ]
 }
 
-pub(super) fn ordinance_checkbox_rect(row: FloatRect) -> FloatRect {
+/// Mac CODE 11 `Ordinanc` (`0x12e2..0x154a`, 356x320 QuickDraw pixels):
+/// scale native coordinates `(left, top, right, bottom)` into `dialog`.
+fn mac_ordinance_pixels(
+    dialog: FloatRect,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+) -> FloatRect {
+    let (sx, sy) = (dialog.w / 356.0, dialog.h / 320.0);
     FloatRect {
-        x: row.x + 8.0,
-        y: row.y + 5.0,
-        w: 18.0,
-        h: 18.0,
+        x: dialog.x + left * sx,
+        y: dialog.y + top * sy,
+        w: (right - left) * sx,
+        h: (bottom - top) * sy,
     }
+}
+
+fn mac_ordinance_panel_coords(panel: usize) -> (f32, f32, f32, f32) {
+    if panel < 6 {
+        let left = (panel & 1) as f32 * 178.0;
+        let top = (panel / 2) as f32 * 100.0;
+        (left, top, left + 178.0, top + 100.0)
+    } else {
+        (100.0, 300.0, 356.0, 320.0)
+    }
+}
+
+/// Seven raised bevel panels (`d5c4[0..=6]`): six 178x100 panels in a 2x3 grid
+/// (5 ordinance groups + Summary) and the bottom-right totals bar `(100,300,356,320)`.
+pub(super) fn mac_ordinance_panel_rect(dialog: FloatRect, panel: usize) -> FloatRect {
+    let (l, t, r, b) = mac_ordinance_panel_coords(panel);
+    mac_ordinance_pixels(dialog, l, t, r, b)
+}
+
+/// Five sunken white group title boxes (`d5c8[0..5]`).
+pub(super) fn mac_ordinance_group_title_rect(dialog: FloatRect, group: usize) -> FloatRect {
+    let (pl, pt, _, _) = mac_ordinance_panel_coords(group.min(4));
+    mac_ordinance_pixels(dialog, pl + 6.0, pt + 7.0, pl + 112.0, pt + 20.0)
+}
+
+/// Twenty sunken white ordinance label boxes (`d5cc[0..20]`, opens help on click).
+pub(super) fn mac_ordinance_label_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let group = (index / 4).min(4);
+    let row = (index % 4) as f32;
+    let (pl, pt, pr, _) = mac_ordinance_panel_coords(group);
+    let top = pt + 27.0 + 17.0 * row;
+    mac_ordinance_pixels(dialog, pl + 6.0, top, pr - 67.0, top + 11.0)
+}
+
+/// Twenty 15x15 checkbox squares (`d5d0[0..20]`, toggles ordinance on click).
+pub(super) fn mac_ordinance_checkbox_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let group = (index / 4).min(4);
+    let row = (index % 4) as f32;
+    let (_, pt, pr, _) = mac_ordinance_panel_coords(group);
+    let top = pt + 25.0 + 17.0 * row;
+    mac_ordinance_pixels(dialog, pr - 63.0, top, pr - 48.0, top + 15.0)
+}
+
+/// Twenty sunken white cost boxes (`d5d4[0..20]`).
+pub(super) fn mac_ordinance_cost_rect(dialog: FloatRect, index: usize) -> FloatRect {
+    let group = (index / 4).min(4);
+    let row = (index % 4) as f32;
+    let (_, pt, pr, _) = mac_ordinance_panel_coords(group);
+    let top = pt + 27.0 + 17.0 * row;
+    mac_ordinance_pixels(dialog, pr - 44.0, top, pr - 6.0, top + 11.0)
+}
+
+/// Summary panel (`panel 5`) group label box (`d5cc[20..25]`) and total box (`d5d4[20..25]`).
+pub(super) fn mac_ordinance_summary_rects(
+    dialog: FloatRect,
+    group: usize,
+) -> (FloatRect, FloatRect) {
+    let top = 215.0 + 16.0 * group.min(4) as f32;
+    (
+        mac_ordinance_pixels(dialog, 184.0, top, 289.0, top + 11.0),
+        mac_ordinance_pixels(dialog, 293.0, top, 350.0, top + 11.0),
+    )
+}
+
+/// Totals bar YTD (`d5d4[25]`) and EST (`d5d4[26]`) value boxes.
+pub(super) fn mac_ordinance_ytd_rect(dialog: FloatRect) -> FloatRect {
+    mac_ordinance_pixels(dialog, 173.0, 305.0, 226.0, 315.0)
+}
+
+pub(super) fn mac_ordinance_est_rect(dialog: FloatRect) -> FloatRect {
+    mac_ordinance_pixels(dialog, 297.0, 305.0, 350.0, 315.0)
+}
+
+/// Bottom-left Done button (`d5d4[27]`, `(1, 301, 99, 319)`).
+pub(super) fn mac_ordinance_done_rect(dialog: FloatRect) -> FloatRect {
+    mac_ordinance_pixels(dialog, 1.0, 301.0, 99.0, 319.0)
 }
 
 /// How many picker cards are shown, and whether the Mac or Win95 layout applies.

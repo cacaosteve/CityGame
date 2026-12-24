@@ -751,8 +751,12 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         })?;
         return Some(mac_yes_no_action(active_dialog, answer));
     }
-    let close = if active_dialog == CityInfoDialog::Ordinances && fidelity.uses_win95() {
-        win95_ordinance_ok_rect(dialog)
+    let close = if active_dialog == CityInfoDialog::Ordinances {
+        if fidelity.uses_win95() {
+            win95_ordinance_ok_rect(dialog)
+        } else {
+            mac_ordinance_done_rect(dialog)
+        }
     } else if matches!(active_dialog, CityInfoDialog::Newspaper(_)) {
         newspaper::close_rect(dialog)
     } else if active_dialog == CityInfoDialog::Budget {
@@ -936,13 +940,16 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
     }
     if active_dialog == CityInfoDialog::Ordinances {
         for index in 0..ORDINANCE_CHOICES.len() {
-            let row = if fidelity.uses_win95() {
-                win95_ordinance_row_rect(dialog, index)
-            } else {
-                ordinance_row_rect(dialog, index)
-            };
-            if point_in_float_rect(screen, row) {
+            if fidelity.uses_win95() {
+                if point_in_float_rect(screen, win95_ordinance_row_rect(dialog, index)) {
+                    return Some(CityInfoDialogAction::ToggleOrdinance(index));
+                }
+            } else if point_in_float_rect(screen, mac_ordinance_checkbox_rect(dialog, index)) {
                 return Some(CityInfoDialogAction::ToggleOrdinance(index));
+            } else if point_in_float_rect(screen, mac_ordinance_label_rect(dialog, index)) {
+                return Some(CityInfoDialogAction::OpenMacBudgetHelp(
+                    0x5dc + index as u16,
+                ));
             }
         }
     }

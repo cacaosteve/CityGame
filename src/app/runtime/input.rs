@@ -1115,6 +1115,12 @@ fn handle_keyboard_event(
         Event::KeyDown {
             keycode: Some(Keycode::Return | Keycode::KpEnter),
             ..
+        } if state.city_info_dialog == Some(CityInfoDialog::Ordinances) => {
+            super::super::dialog_input::close_city_info_dialog_from_input(state, window);
+        }
+        Event::KeyDown {
+            keycode: Some(Keycode::Return | Keycode::KpEnter),
+            ..
         } if state.mac_loop_scheduler.january_budget_review_pending
             && state.city_info_dialog == Some(CityInfoDialog::Budget) =>
         {

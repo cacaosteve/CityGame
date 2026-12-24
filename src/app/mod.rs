@@ -360,7 +360,7 @@ use dialogs::{
     budget_bond_button_rect, city_info_close_rect, city_info_dialog_hit_test,
     city_info_dialog_rect, city_info_dialog_rect_for, city_map_cell_color,
     city_map_cell_rect_for_tile, city_map_panel_rect_and_cell, city_map_tile_for_point,
-    graph_scale_rect, graph_series_checkbox_rect, ordinance_row_rect, point_in_arcology_dialog,
+    graph_scale_rect, graph_series_checkbox_rect, point_in_arcology_dialog,
     point_in_power_plant_dialog, population_panel_demographic_rows,
     population_panel_demographic_rows_with_power,
     population_panel_demographic_rows_with_power_and_fidelity, population_panel_transit_rows,

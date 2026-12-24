@@ -881,12 +881,40 @@ impl ViewerState {
         }
     }
 
-    fn push_win95_industry_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
+    fn push_win95_industry_panel(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+    ) {
         let frame_px = WIN95_INDUSTRY_FRAME;
         let frame = industry_window_rect(rect, frame_px, false);
         let (l, t, _, b) = frame_px;
         push_ui_rect(solids, frame, WIN95_GRAPH_FACE, depth);
         push_ui_bevel(solids, frame, 1.0, true, depth + 0.1);
+        if let Some((atlas, [src_x, src_y, src_w, src_h])) = renderer.and_then(|renderer| {
+            let atlas = renderer.win95_industry_picture_atlas()?;
+            let frame =
+                renderer.sprite_frame_rect(atlas, crate::assets::WIN95_INDUSTRY_BITMAP_ID)?;
+            Some((atlas, frame))
+        }) {
+            let strip = industry_window_rect(rect, (115, 3, 129, 157), false);
+            images.push(UiImage {
+                atlas,
+                src_x,
+                src_y,
+                src_w,
+                src_h,
+                x: strip.x,
+                y: strip.y,
+                w: strip.w,
+                h: strip.h,
+                depth: depth + 0.15,
+                tint: [1.0; 4],
+            });
+        }
         let black = [0.0, 0.0, 0.0, 1.0];
         let mode = self.industry_window_mode;
         let rows = industry_stats_for_city(&self.city);
@@ -1388,7 +1416,7 @@ impl ViewerState {
         depth: f32,
     ) {
         if self.engine_fidelity.uses_win95() {
-            self.push_win95_industry_panel(rect, solids, depth);
+            self.push_win95_industry_panel(renderer, rect, solids, images, depth);
         } else {
             self.push_mac_industry_panel(renderer, rect, solids, images, depth);
         }

@@ -482,6 +482,41 @@ pub fn load_mac_industry_picture(asset_root: impl AsRef<Path>) -> Result<Option<
     )))
 }
 
+/// Win95 RT_BITMAP 178: the matching 14-by-154 City Industry icon strip.
+pub const WIN95_INDUSTRY_BITMAP_ID: u32 = 178;
+pub const WIN95_INDUSTRY_BITMAP_SIZE: (u32, u32) = (14, 154);
+
+pub fn load_win95_industry_picture(roots: &[PathBuf]) -> Result<Option<AtlasSource>> {
+    for root in roots {
+        let path = root.join("bitmaps_png/178.png");
+        if !path.is_file() {
+            continue;
+        }
+        let image = image::open(&path)?.to_rgba8();
+        if image.dimensions() != WIN95_INDUSTRY_BITMAP_SIZE {
+            continue;
+        }
+        let (w, h) = image.dimensions();
+        return Ok(Some(AtlasSource::from_rgba(
+            "win95_industry_picture",
+            image,
+            vec![AtlasFrame {
+                file: path.to_string_lossy().into_owned(),
+                index: 0,
+                id: WIN95_INDUSTRY_BITMAP_ID,
+                source_offset: 0,
+                x: 0,
+                y: 0,
+                w,
+                h,
+                logical_size: None,
+                anchor: None,
+            }],
+        )));
+    }
+    Ok(None)
+}
+
 /// Project-authored high-density toolbar sheets are used with every original game edition.
 pub fn load_ui_palette_sources(asset_root: impl AsRef<Path>) -> Result<Vec<AtlasSource>> {
     fn bundled(name: &str, bytes: &[u8]) -> Result<AtlasSource> {

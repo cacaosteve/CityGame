@@ -194,6 +194,7 @@ pub struct Renderer<'window> {
     ui_classic_edit_atlas: usize,
     mac_power_menu_atlas: Option<usize>,
     mac_industry_picture_atlas: Option<usize>,
+    win95_industry_picture_atlas: Option<usize>,
     mac_outcome_picture_atlas: Option<usize>,
     win95_outcome_picture_atlas: Option<usize>,
     citygame_toolbar_palette: bool,
@@ -599,6 +600,7 @@ impl<'window> Renderer<'window> {
             ui_classic_edit_atlas: 0,
             mac_power_menu_atlas: None,
             mac_industry_picture_atlas: None,
+            win95_industry_picture_atlas: None,
             mac_outcome_picture_atlas: None,
             win95_outcome_picture_atlas: None,
             citygame_toolbar_palette: true,
@@ -763,6 +765,11 @@ impl<'window> Renderer<'window> {
         self.mac_industry_picture_atlas = None;
         if let Some(picture) = crate::assets::load_mac_industry_picture(toolbar_root)? {
             self.mac_industry_picture_atlas = Some(atlases.len());
+            atlases.push(self.upload_ui_atlas(&picture)?);
+        }
+        self.win95_industry_picture_atlas = None;
+        if let Some(picture) = crate::assets::load_win95_industry_picture(graphics_roots)? {
+            self.win95_industry_picture_atlas = Some(atlases.len());
             atlases.push(self.upload_ui_atlas(&picture)?);
         }
         self.mac_outcome_picture_atlas = None;
@@ -934,6 +941,10 @@ impl<'window> Renderer<'window> {
 
     pub fn mac_industry_picture_atlas(&self) -> Option<usize> {
         self.mac_industry_picture_atlas
+    }
+
+    pub fn win95_industry_picture_atlas(&self) -> Option<usize> {
+        self.win95_industry_picture_atlas
     }
 
     pub fn mac_outcome_picture_atlas(&self) -> Option<usize> {

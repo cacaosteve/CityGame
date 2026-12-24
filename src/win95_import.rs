@@ -5,7 +5,7 @@
 //! run in the game process without Python or Pillow.
 
 use anyhow::{Context, Result, ensure};
-use image::{GenericImage, ImageReader, Rgba, RgbaImage};
+use image::{GenericImage, GenericImageView, ImageReader, Rgba, RgbaImage};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,6 +54,7 @@ pub fn import(source: &Path, output: &Path) -> Result<()> {
     fs::create_dir_all(output).with_context(|| format!("creating {}", output.display()))?;
 
     convert_bmps(&source, output);
+    extract_industry_picture(&source, output);
     convert_pcx_files(&source, output);
     extract_tile_sets(&source, output)?;
     // PAL_MSTR repeats the same RGB values across the animation slots. Keep a separate
@@ -138,6 +139,26 @@ fn convert_bmps(source: &Path, output: &Path) {
         if let Err(error) = save_image(&dest, &image.to_rgba8()) {
             log::warn!("could not convert {}: {error:#}", path.display());
         }
+    }
+}
+
+fn extract_industry_picture(source: &Path, output: &Path) {
+    let Some(executable) = find_case_insensitive(source, &["SIMCITY.EXE"]) else {
+        return;
+    };
+    let result = fs::read(&executable)
+        .map_err(anyhow::Error::from)
+        .and_then(|bytes| crate::win95_resources::bitmap_file(&bytes, 178))
+        .and_then(|bytes| image::load_from_memory(&bytes).map_err(anyhow::Error::from));
+    match result {
+        Ok(image) if image.dimensions() == (14, 154) => {
+            let dest = output.join("bitmaps_png/178.png");
+            if let Err(error) = save_image(&dest, &image.to_rgba8()) {
+                log::warn!("could not save Win95 industry bitmap: {error:#}");
+            }
+        }
+        Ok(_) => log::warn!("Win95 industry bitmap resource 178 has unexpected dimensions"),
+        Err(error) => log::warn!("could not extract Win95 industry bitmap: {error:#}"),
     }
 }
 

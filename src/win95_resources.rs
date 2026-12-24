@@ -20,6 +20,101 @@ fn dword(data: &[u8], offset: usize) -> Result<u32> {
     ))
 }
 
+fn resource_data(data: &[u8], wanted_type: u16, wanted_id: u16) -> Result<Vec<u8>> {
+    ensure!(data.get(..2) == Some(b"MZ"), "not a DOS executable");
+    let pe = usize::try_from(dword(data, 0x3c)?)?;
+    ensure!(
+        data.get(pe..pe + 4) == Some(b"PE\0\0"),
+        "missing PE signature"
+    );
+    let coff = pe + 4;
+    let sections = usize::from(word(data, coff + 2)?);
+    let optional_len = usize::from(word(data, coff + 16)?);
+    let optional = coff + 20;
+    ensure!(word(data, optional)? == 0x10b, "not PE32");
+    let resource_rva = dword(data, optional + 96 + 16)?;
+    let resource_size = dword(data, optional + 96 + 20)?;
+    ensure!(
+        resource_rva != 0 && resource_size >= 16,
+        "missing resources"
+    );
+    let section_table = optional + optional_len;
+    let rva_offset = |rva: u32, size: u32| -> Result<usize> {
+        for i in 0..sections {
+            let s = section_table + i * 40;
+            let va = dword(data, s + 12)?;
+            let raw_size = dword(data, s + 16)?;
+            let raw = dword(data, s + 20)?;
+            if let Some(delta) = rva.checked_sub(va)
+                && delta.checked_add(size).is_some_and(|end| end <= raw_size)
+            {
+                let offset =
+                    usize::try_from(raw.checked_add(delta).context("raw offset overflow")?)?;
+                ensure!(
+                    offset
+                        .checked_add(size as usize)
+                        .is_some_and(|end| end <= data.len()),
+                    "truncated resource data"
+                );
+                return Ok(offset);
+            }
+        }
+        Err(anyhow!("resource RVA is outside file sections"))
+    };
+    let root = rva_offset(resource_rva, resource_size)?;
+    let resource = &data[root..root + resource_size as usize];
+    let entry = |dir: usize, wanted: u16| -> Result<u32> {
+        let count = usize::from(word(resource, dir + 12)?) + usize::from(word(resource, dir + 14)?);
+        for index in 0..count {
+            let at = dir + 16 + index * 8;
+            let name = dword(resource, at)?;
+            if name & 0x8000_0000 == 0 && name as u16 == wanted {
+                return Ok(dword(resource, at + 4)?);
+            }
+        }
+        Err(anyhow!("resource entry {wanted} not found"))
+    };
+    let type_dir = (entry(0, wanted_type)? & 0x7fff_ffff) as usize;
+    let id_dir = (entry(type_dir, wanted_id)? & 0x7fff_ffff) as usize;
+    let language = entry(id_dir, 0x409).or_else(|_| {
+        let count =
+            usize::from(word(resource, id_dir + 12)?) + usize::from(word(resource, id_dir + 14)?);
+        ensure!(count > 0, "resource has no language variant");
+        Ok::<u32, anyhow::Error>(dword(resource, id_dir + 20)?)
+    })?;
+    let entry = language as usize;
+    let rva = dword(resource, entry)?;
+    let size = dword(resource, entry + 4)?;
+    let offset = rva_offset(rva, size)?;
+    Ok(data[offset..offset + size as usize].to_vec())
+}
+
+/// Read an RT_BITMAP resource and wrap its DIB in a BMP file header.
+pub(crate) fn bitmap_file(data: &[u8], id: u16) -> Result<Vec<u8>> {
+    let dib = resource_data(data, 2, id)?;
+    ensure!(dib.len() >= 40, "bitmap DIB header is truncated");
+    let header = u32::from_le_bytes(dib[..4].try_into()?);
+    ensure!(
+        header >= 40 && header as usize <= dib.len(),
+        "unsupported bitmap DIB header"
+    );
+    let colors = u32::from_le_bytes(dib[32..36].try_into()?);
+    let bits = u16::from_le_bytes(dib[14..16].try_into()?);
+    let colors = if colors == 0 && bits <= 8 {
+        1u32 << bits
+    } else {
+        colors
+    };
+    let pixel_offset = 14u32 + header + colors * 4;
+    let mut bmp = Vec::with_capacity(dib.len() + 14);
+    bmp.extend_from_slice(b"BM");
+    bmp.extend_from_slice(&((dib.len() as u32) + 14).to_le_bytes());
+    bmp.extend_from_slice(&[0; 4]);
+    bmp.extend_from_slice(&pixel_offset.to_le_bytes());
+    bmp.extend_from_slice(&dib);
+    Ok(bmp)
+}
+
 /// Read one PE32 RT_STRING block, preferring US English when available.
 fn string_block(data: &[u8], block: u16) -> Result<Vec<String>> {
     ensure!(data.get(..2) == Some(b"MZ"), "not a DOS executable");

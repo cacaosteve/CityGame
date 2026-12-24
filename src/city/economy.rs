@@ -764,6 +764,28 @@ impl City {
         neighbor_city_name(stored?, mac)
     }
 
+    pub fn neighbor_population(&self, index: usize, mac: bool) -> u32 {
+        let offset = pe_neighbor_field_offset(index, PE_NEIGHBOR_POP_FIELD);
+        if mac {
+            self.mac_state_misc_u32_at(offset)
+        } else {
+            self.misc_u32_at(offset)
+        }
+        .unwrap_or(0)
+    }
+
+    /// The player's population in the Neighbors window: PE `0x46c747..0x46c7d0`
+    /// adds the arcology tile bonus; Mac CODE 11 `0x3eb6` sums `fffff01a` and
+    /// `fffffe0a` only.
+    pub fn neighbors_window_city_population(&self, mac: bool) -> u32 {
+        if mac {
+            let read = |offset| self.mac_state_misc_u32_at(offset).unwrap_or(0);
+            read(MISC_NORMAL_POPULATION_OFFSET).wrapping_add(read(MISC_ARCOLOGY_POPULATION_OFFSET))
+        } else {
+            super::microsim_lifecycle::pe_initialize_capacity_pop(self)
+        }
+    }
+
     /// Mac CODE 8 export 238's industry update (0x39770..0x39dea).
     pub(crate) fn advance_mac_industry_mix_month(
         &mut self,

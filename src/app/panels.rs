@@ -700,66 +700,31 @@ impl ViewerState {
         solids: &mut Vec<UiSolid>,
         depth: f32,
     ) {
-        let values = self.city.misc_u32_values(0x06d8, 16);
-        for index in 0..4 {
-            let col = index % 2;
-            let row = index / 2;
-            let card = FloatRect {
-                x: rect.x + 34.0 + col as f32 * (rect.w * 0.5 - 8.0),
-                y: rect.y + 76.0 + row as f32 * 174.0,
-                w: rect.w * 0.5 - 50.0,
-                h: 148.0,
-            };
-            push_ui_rect(solids, card, [0.70, 0.70, 0.70, 1.0], depth);
-            push_ui_bevel(solids, card, 2.0, false, depth + 0.1);
-            let base = index * 4;
-            let title = self
-                .city
-                .neighbor_name(index, self.engine_fidelity == EngineFidelity::Mac68k)
-                .unwrap_or("");
-            ui::push_pixel_text(
-                solids,
-                title,
-                card.x + 14.0,
-                card.y + 14.0,
-                CITY_INFO_UI_SCALE,
-                [0.0, 0.0, 0.0, 1.0],
-                depth + 0.2,
-            );
-            push_info_text(
-                solids,
-                "Population",
-                &format_number(values.get(base + 1).copied().unwrap_or(0)),
-                card.x + 14.0,
-                card.y + 52.0,
-                depth + 0.2,
-            );
-            push_info_text(
-                solids,
-                "Value",
-                &format_number(values.get(base + 2).copied().unwrap_or(0)),
-                card.x + 14.0,
-                card.y + 84.0,
-                depth + 0.2,
-            );
-            push_info_text(
-                solids,
-                "Fame",
-                &format_number(values.get(base + 3).copied().unwrap_or(0)),
-                card.x + 14.0,
-                card.y + 116.0,
-                depth + 0.2,
-            );
+        let area = FloatRect {
+            x: rect.x + 24.0,
+            y: rect.y + 58.0,
+            w: rect.w - 48.0,
+            h: rect.h - 82.0,
+        };
+        push_ui_rect(solids, area, [0.70, 0.70, 0.70, 1.0], depth);
+        push_ui_bevel(solids, area, 2.0, true, depth + 0.1);
+        let line_height = 10.0 * CITY_INFO_UI_SCALE;
+        let mac = self.engine_fidelity == EngineFidelity::Mac68k;
+        for (x, y, lines) in neighbors_window_texts(&self.city, mac) {
+            let center_x = area.x + x * area.w / NEIGHBORS_FRAME.0;
+            let top = area.y + y * area.h / NEIGHBORS_FRAME.1;
+            for (row, line) in lines.iter().enumerate() {
+                ui::push_pixel_text(
+                    solids,
+                    line,
+                    center_x - ui::pixel_text_width(line, CITY_INFO_UI_SCALE) * 0.5,
+                    top + row as f32 * line_height,
+                    CITY_INFO_UI_SCALE,
+                    [0.0, 0.0, 0.0, 1.0],
+                    depth + 0.2,
+                );
+            }
         }
-        let connections = neighbor_connection_tiles_for_city(&self.city);
-        push_info_text(
-            solids,
-            "Connection Tiles",
-            &format_number(connections),
-            rect.x + 42.0,
-            rect.y + rect.h - 46.0,
-            depth + 0.2,
-        );
     }
 
     pub(super) fn push_graphs_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
@@ -1912,6 +1877,57 @@ impl ViewerState {
     }
 }
 
+/// PE `0x46c540` scales this logical frame with `MulDiv` and centers text
+/// (`SetTextAlign(6)`); Mac CODE 11 `0x3db8` uses the same neighbor points.
+const NEIGHBORS_FRAME: (f32, f32) = (204.0, 160.0);
+
+/// Centered text blocks `(x, y, lines)` of the Neighbors window. Each city is
+/// its name over its population, which `0x46ce20` / CODE 11 `0x414e` omit
+/// when zero.
+pub(super) fn neighbors_window_texts(city: &City, mac: bool) -> Vec<(f32, f32, Vec<String>)> {
+    let block = |name: &str, population: u32| {
+        let mut lines = vec![name.to_owned()];
+        if population != 0 {
+            lines.push(population.to_string());
+        }
+        lines
+    };
+    let city_y = if mac { 70.0 } else { 75.0 };
+    let mut texts = vec![(
+        100.0,
+        city_y,
+        block(&city.name, city.neighbors_window_city_population(mac)),
+    )];
+    let rotation = usize::from(city.rotation());
+    for ((x, y), turn) in [
+        ((40.0, 39.0), 2),
+        ((160.0, 39.0), 3),
+        ((160.0, 100.0), 0),
+        ((40.0, 100.0), 1),
+    ] {
+        let index = (rotation + turn) & 3;
+        texts.push((
+            x,
+            y,
+            block(
+                city.neighbor_name(index, mac).unwrap_or(""),
+                city.neighbor_population(index, mac),
+            ),
+        ));
+    }
+    let national = city.pe_dw_national_population;
+    texts.push(if mac {
+        (
+            100.0,
+            133.0,
+            block("SimNation", national.wrapping_mul(1000)),
+        )
+    } else {
+        (100.0, 143.0, vec![format!("Nat. Pop: {national}000")])
+    });
+    texts
+}
+
 #[cfg(test)]
 mod fiscal_notice_tests {
     use super::*;
@@ -1992,5 +2008,50 @@ mod fiscal_notice_tests {
             assert_eq!(mismatch, 0, "srgb={srgb}, first mismatch {first:?}");
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod neighbors_window_tests {
+    use super::*;
+
+    #[test]
+    fn neighbors_window_shows_native_names_populations_and_nation() {
+        let mut city =
+            City::new_blank("/tmp/sc2000-neighbors-window.sc2", "Riverton").expect("blank city");
+        let rows = [(0, 0), (9, 1_234), (36, 50), (4, 7)];
+        for (index, (name, population)) in rows.into_iter().enumerate() {
+            let base = 0x06d8 + index * 16;
+            city.set_misc_u32_at(base, name);
+            city.set_misc_u32_at(base + 4, population);
+            city.set_mac_state_misc_u32_at(base, name);
+            city.set_mac_state_misc_u32_at(base + 4, population);
+        }
+        city.set_pe_dw_city_population(9_000);
+        city.set_mac_state_misc_u32_at(0x102c, 8_000);
+        // The arcology slot is shared by both engines.
+        city.set_mac_state_misc_u32_at(0x1020, 300);
+        city.pe_dw_national_population = 42;
+        let lines = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        assert_eq!(
+            neighbors_window_texts(&city, false),
+            [
+                (100.0, 75.0, lines(&["Riverton", "9300"])),
+                (40.0, 39.0, lines(&["Lister", "50"])),
+                (160.0, 39.0, lines(&["Schwinton", "7"])),
+                (160.0, 100.0, lines(&["Ocean"])),
+                (40.0, 100.0, lines(&["Eubancs", "1234"])),
+                (100.0, 143.0, lines(&["Nat. Pop: 42000"])),
+            ]
+        );
+
+        city.set_rotation(1);
+        let mac = neighbors_window_texts(&city, true);
+        assert_eq!(mac[0], (100.0, 70.0, lines(&["Riverton", "8300"])));
+        assert_eq!(mac[1], (40.0, 39.0, lines(&["Schwinton", "7"])));
+        assert_eq!(mac[4], (40.0, 100.0, lines(&["Lister", "50"])));
+        assert_eq!(mac[3], (160.0, 100.0, lines(&["Eubanks", "1234"])));
+        assert_eq!(mac[5], (100.0, 133.0, lines(&["SimNation", "42000"])));
     }
 }

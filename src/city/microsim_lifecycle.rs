@@ -211,7 +211,7 @@ fn apply_pe_initialize_system_microsim(record: &mut MicrosimRecord, tile_id: u8)
 
 /// Win95 `FUN_0044f7d0` pop load at place: leftover `0x4caa74` + arco residents
 /// (`0x4c94c4`) + tile-count bonus.
-fn pe_initialize_capacity_pop(city: &City) -> u32 {
+pub(super) fn pe_initialize_capacity_pop(city: &City) -> u32 {
     pe_microsim_population_load(
         city.pe_dw_city_population(),
         city.pe_dw_arcology_population(),

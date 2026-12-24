@@ -794,6 +794,7 @@ fn tool_menu_items_match_observed_sc2k_choices() {
             "Dispatch Military"
         ]
     );
+    // Win95 MENU 136 popup BUILDINGS item 0x8051 reads "Arcologies...".
     assert_eq!(
         tool_menu_items(ToolMenu::Rewards)
             .iter()
@@ -804,7 +805,7 @@ fn tool_menu_items_match_observed_sc2k_choices() {
             "City Hall",
             "Statue",
             "Braun Llama Dome",
-            "Arcologies"
+            "Arcologies..."
         ]
     );
 }

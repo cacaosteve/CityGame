@@ -427,7 +427,7 @@ const REWARDS_MENU_ITEMS: &[ToolMenuItem] = &[
         tool: EditTool::BraunLlamaDome,
     },
     ToolMenuItem {
-        label: "Arcologies",
+        label: "Arcologies...",
         tool: EditTool::Arcologies,
     },
 ];

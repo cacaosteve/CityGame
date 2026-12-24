@@ -900,7 +900,7 @@ impl ViewerState {
                 renderer.sprite_frame_rect(atlas, crate::assets::WIN95_INDUSTRY_BITMAP_ID)?;
             Some((atlas, frame))
         }) {
-            let strip = industry_window_rect(rect, (115, 3, 129, 157), false);
+            let strip = industry_window_rect(rect, (115, 3, 136, 208), false);
             images.push(UiImage {
                 atlas,
                 src_x,

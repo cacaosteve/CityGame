@@ -190,6 +190,7 @@ pub struct Renderer<'window> {
     ui_citygame_edit_atlas: usize,
     ui_citygame_light_city_atlas: usize,
     ui_citygame_light_edit_atlas: usize,
+    win95_neighbors_atlas: Option<usize>,
     ui_classic_city_atlas: usize,
     ui_classic_edit_atlas: usize,
     mac_power_menu_atlas: Option<usize>,
@@ -596,6 +597,7 @@ impl<'window> Renderer<'window> {
             ui_citygame_edit_atlas: 0,
             ui_citygame_light_city_atlas: 0,
             ui_citygame_light_edit_atlas: 0,
+            win95_neighbors_atlas: None,
             ui_classic_city_atlas: 0,
             ui_classic_edit_atlas: 0,
             mac_power_menu_atlas: None,
@@ -753,6 +755,7 @@ impl<'window> Renderer<'window> {
         for source in &ui_sources {
             atlases.push(self.upload_ui_atlas(source)?);
         }
+        self.win95_neighbors_atlas = Some(self.ui_citygame_light_edit_atlas + 1);
         if let Some(pictures) = crate::assets::load_newspaper_pictures(graphics_roots)? {
             atlases.push(self.upload_ui_atlas(&pictures)?);
         }
@@ -835,6 +838,10 @@ impl<'window> Renderer<'window> {
 
     pub fn ui_edit_atlas(&self) -> usize {
         self.ui_edit_atlas
+    }
+
+    pub fn win95_neighbors_atlas(&self) -> Option<usize> {
+        self.win95_neighbors_atlas
     }
 
     pub fn animation_frame_count(&self, atlas: usize, base_sprite_id: u32) -> u8 {

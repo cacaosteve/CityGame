@@ -613,6 +613,10 @@ pub fn load_ui_palette_sources(asset_root: impl AsRef<Path>) -> Result<Vec<Atlas
         )?,
         city_light,
         edit_light,
+        bundled(
+            "win95_neighbor_population_icons",
+            include_bytes!("../assets/ui/win95-neighbor.png"),
+        )?,
     ])
 }
 

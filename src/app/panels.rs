@@ -306,7 +306,9 @@ impl ViewerState {
                 self.push_city_map_panel(rect, window_size, pixel_scale, solids, depth + 1.0)
             }
             CityInfoDialog::Population => self.push_population_panel(rect, solids, depth + 1.0),
-            CityInfoDialog::Neighbors => self.push_neighbors_panel(rect, solids, depth + 1.0),
+            CityInfoDialog::Neighbors => {
+                self.push_neighbors_panel(renderer, rect, solids, images, depth + 1.0)
+            }
             CityInfoDialog::Graphs => self.push_graphs_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Industry => {
                 self.push_industry_panel(renderer, rect, solids, images, depth + 1.0)
@@ -1080,8 +1082,10 @@ impl ViewerState {
 
     pub(super) fn push_neighbors_panel(
         &self,
+        renderer: Option<&Renderer<'_>>,
         rect: FloatRect,
         solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
         depth: f32,
     ) {
         let area = FloatRect {
@@ -1094,6 +1098,47 @@ impl ViewerState {
         push_ui_bevel(solids, area, 2.0, true, depth + 0.1);
         let line_height = 10.0 * CITY_INFO_UI_SCALE;
         let mac = self.engine_fidelity == EngineFidelity::Mac68k;
+        if !mac && let Some(atlas) = renderer.and_then(Renderer::win95_neighbors_atlas) {
+            let icon_positions: [(f32, f32); 5] = [
+                (38.0, 31.0),
+                (-1.0, -26.0),
+                (102.0, -1.0),
+                (102.0, 63.0),
+                (-26.0, 63.0),
+            ];
+            let rotation = usize::from(self.city.rotation());
+            let mut populations = vec![self.city.neighbors_window_city_population(false)];
+            for turn in [2, 3, 0, 1] {
+                populations.push(self.city.neighbor_population((rotation + turn) & 3, false));
+            }
+            for (index, ((x, y), population)) in
+                icon_positions.into_iter().zip(populations).enumerate()
+            {
+                let row = win95_neighbor_population_icon_row(population, index != 0);
+                let left = x.max(0.0);
+                let top = y.max(0.0);
+                let right = (x + 128.0).min(NEIGHBORS_FRAME.0);
+                let bottom = (y + 64.0).min(NEIGHBORS_FRAME.1);
+                if right <= left || bottom <= top {
+                    continue;
+                }
+                let scale_x = area.w / NEIGHBORS_FRAME.0;
+                let scale_y = area.h / NEIGHBORS_FRAME.1;
+                images.push(UiImage {
+                    atlas,
+                    src_x: (left - x) as u32,
+                    src_y: u32::from(row) * 64 + (top - y) as u32,
+                    src_w: (right - left) as u32,
+                    src_h: (bottom - top) as u32,
+                    x: area.x + left * scale_x,
+                    y: area.y + top * scale_y,
+                    w: (right - left) * scale_x,
+                    h: (bottom - top) * scale_y,
+                    depth: depth + 0.15,
+                    tint: [1.0, 1.0, 1.0, 1.0],
+                });
+            }
+        }
         for (x, y, lines) in neighbors_window_texts(&self.city, mac) {
             let center_x = area.x + x * area.w / NEIGHBORS_FRAME.0;
             let top = area.y + y * area.h / NEIGHBORS_FRAME.1;
@@ -2565,6 +2610,23 @@ impl ViewerState {
             }
             _ => true,
         }
+    }
+}
+
+/// Win95 `0x402e64` chooses a 128×64 row from `_neighbor.bmp`.
+fn win95_neighbor_population_icon_row(population: u32, neighbor: bool) -> u8 {
+    if population == 0 && neighbor {
+        0
+    } else if population < 2_000 {
+        1
+    } else if population < 10_000 {
+        2
+    } else if population < 50_000 {
+        3
+    } else if population < 100_000 {
+        4
+    } else {
+        5
     }
 }
 

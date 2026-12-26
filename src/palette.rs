@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 
 pub const MAX_ANIM_FRAMES: usize = 24;
+/// The native Win95 palette's combined first and second tracks repeat every 16 pulses.
+pub const ANIMATION_CYCLE_FRAMES: usize = 16;
 /// Win95's first native palette track advances on its 200 ms pulse.
 pub const ANIMATION_FPS: f32 = 5.0;
 /// Mac CODE 6 `export_130` advances the 49-entry water/smoke palette track
@@ -428,15 +430,27 @@ impl AnimatedPalette {
         self.apply_cycle(208, 211, &[208, 211, 210, 209]);
         self.apply_cycle(212, 219, &[212, 219, 218, 217, 216, 215, 214, 213]);
         self.apply_cycle(220, 223, &[220, 220, 220, 220]);
-        self.apply_cycle(224, 225, &[224, 224, 225, 225]);
-        self.apply_cycle(226, 227, &[226, 226, 227, 227]);
-        self.apply_cycle(228, 229, &[228, 228, 229, 229]);
-        self.apply_cycle(230, 231, &[230, 230, 231, 231]);
+        for start in (224..=236).step_by(2) {
+            self.apply_cycle_at_rate(start, start + 1, &[start, start + 1], 8);
+        }
+        // The last native map slot copies the preceding animated pair. Model
+        // its repeated two-pulse state after the initial handoff.
+        self.apply_cycle_at_rate(239, 239, &[225, 224], 8);
 
-        self.global_cycle = 24;
+        self.global_cycle = ANIMATION_CYCLE_FRAMES as u8;
     }
 
     fn apply_cycle(&mut self, start: u8, end: u8, order: &[u8]) {
+        self.apply_cycle_at_rate(start, end, order, 1);
+    }
+
+    fn apply_cycle_at_rate(
+        &mut self,
+        start: u8,
+        end: u8,
+        order: &[u8],
+        frame_hold: usize,
+    ) {
         let order_len = order.len().max(1);
         for index in start..=end {
             let count = self.frame_count[index as usize];
@@ -445,7 +459,7 @@ impl AnimatedPalette {
                 .position(|candidate| *candidate == index)
                 .unwrap_or_else(|| (index as usize - start as usize) % order_len);
             for frame in 0..count as usize {
-                let cycle_index = (frame + base_offset) % order_len;
+                let cycle_index = (frame / frame_hold + base_offset) % order_len;
                 let mapped = order[cycle_index];
                 self.frames[index as usize][frame] = self.primary[mapped as usize];
             }
@@ -1130,16 +1144,11 @@ pub fn frame_count_from_index(color: u8) -> u8 {
             | 221
             | 222
             | 223
-            | 224
-            | 225
-            | 226
-            | 227
-            | 228
-            | 229
-            | 230
-            | 231
     ) {
         return 4;
+    }
+    if (224..=237).contains(&color) || color == 239 {
+        return ANIMATION_CYCLE_FRAMES as u8;
     }
     1
 }
@@ -1185,6 +1194,9 @@ mod tests {
         assert_eq!(frame_count_from_index(195), 4);
         assert_eq!(frame_count_from_index(200), 8);
         assert_eq!(frame_count_from_index(208), 4);
+        assert_eq!(frame_count_from_index(224), 16);
+        assert_eq!(frame_count_from_index(238), 1);
+        assert_eq!(frame_count_from_index(239), 16);
         assert_eq!(frame_count_from_index(64), 1);
     }
 

@@ -15702,7 +15702,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
     assert_ne!(before, after);
     assert_eq!(
         after,
-        ((43.4_f32 * ANIMATION_FPS).floor() as u64 % MAX_ANIM_FRAMES as u64) as u8
+        ((43.4_f32 * ANIMATION_FPS).floor() as u64 % ANIMATION_CYCLE_FRAMES as u64) as u8
     );
 
     state.engine_fidelity = EngineFidelity::Mac68k;

@@ -119,6 +119,7 @@ mod pe_idle_scheduler;
 mod power_water;
 mod power_water_refresh;
 mod rci;
+mod win95_help;
 
 /// Evaluate the isolated Mac demand-candidate model for native-oracle
 /// comparisons. This is not connected to live monthly simulation.
@@ -1180,7 +1181,7 @@ struct ViewerState {
     /// restored when it closes.
     picture_return_dialog: Option<CityInfoDialog>,
     /// Native Mac budget Help selector currently shown in the Help panel.
-    mac_budget_help_selector: Option<u16>,
+    help_context_selector: Option<u16>,
     pending_newspaper_music: Option<u16>,
     status_panel_origin: Option<Vec2>,
     status_panel_grab: Option<Vec2>,

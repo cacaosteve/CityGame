@@ -29,7 +29,7 @@ impl ViewerState {
         {
             return false;
         }
-        self.mac_budget_help_selector = Some(selector);
+        self.help_context_selector = Some(selector);
         self.open_city_info_dialog(CityInfoDialog::Help);
         true
     }
@@ -55,7 +55,7 @@ impl ViewerState {
         self.city_info_dialog = None;
         self.budget_book_open = None;
         self.help_return_dialog = None;
-        self.mac_budget_help_selector = None;
+        self.help_context_selector = None;
         self.mac_newspaper.detail_open = false;
         self.mac_newspaper.paint = None;
         self.pe_newspaper_paint = None;
@@ -399,11 +399,14 @@ impl ViewerState {
         if dialog == CityInfoDialog::Scenario && self.city.kind != CityFileKind::WinScenario {
             return;
         }
+        if dialog == CityInfoDialog::Help && self.engine_fidelity.uses_win95() {
+            self.help_context_selector = None;
+        }
         if dialog == CityInfoDialog::Help
             && self.city_info_dialog == Some(CityInfoDialog::Help)
             && let Some(return_dialog) = self.help_return_dialog.take()
         {
-            self.mac_budget_help_selector = None;
+            self.help_context_selector = None;
             self.city_info_dialog = Some(return_dialog);
             self.sync_pe_city_info_modal_state();
             return;
@@ -418,7 +421,7 @@ impl ViewerState {
             self.help_return_dialog = self.city_info_dialog;
         } else if dialog != CityInfoDialog::Help {
             self.help_return_dialog = None;
-            self.mac_budget_help_selector = None;
+            self.help_context_selector = None;
         }
         // The custom newspaper UI uses Win95 MISC fields. On Mac those same
         // offsets are CODE 4 state-vector slots, so keep this PE-only dialog
@@ -604,7 +607,7 @@ impl ViewerState {
             Some(CityInfoDialog::Help | CityInfoDialog::Ordinances)
         ) && let Some(return_dialog) = self.help_return_dialog.take()
         {
-            self.mac_budget_help_selector = None;
+            self.help_context_selector = None;
             self.city_info_dialog = Some(return_dialog);
             self.sync_pe_city_info_modal_state();
             return;

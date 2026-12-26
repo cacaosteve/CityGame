@@ -39,9 +39,9 @@ impl ViewerState {
                 self.city.pe_clear_neighbor_fame_ranks_and_rebuild_412290();
                 self.refresh_status_line();
             }
-            // `0x412320` is `CWinApp::WinHelp(0, HELP_FINDER)` despite its label;
-            // CityGame has no WinHelp file to open.
-            3 => {}
+            // `0x412320` is `CWinApp::WinHelp(0, HELP_FINDER)` despite its
+            // label; open the extracted Win95 topic browser.
+            3 => self.open_city_info_dialog(CityInfoDialog::Help),
             4 => self.set_pe_trigger_disaster_at(DisasterKind::Meltdown, (0, 0)),
             5 => self.set_pe_trigger_disaster_at(DisasterKind::Microwave, (0, 0)),
             6 => {

@@ -1111,7 +1111,7 @@ impl ViewerState {
             city_info_dialog: None,
             help_return_dialog: None,
             picture_return_dialog: None,
-            mac_budget_help_selector: None,
+            help_context_selector: None,
             pending_newspaper_music: None,
             status_panel_origin: None,
             status_panel_grab: None,

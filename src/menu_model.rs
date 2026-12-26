@@ -157,9 +157,10 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
         ];
     }
     if menu.title == "Help" && !checks.mac_fidelity {
-        // MENU 3 rows. Contents and Search both reach `CWinApp::WinHelp`,
-        // so they open the host help panel; Using Help is Windows' own
-        // WinHelp tutorial. Scenario Progress is a host-only addition.
+        // MENU 3 rows. Contents and Search both reach `CWinApp::WinHelp`
+        // `HELP_FINDER`; CityGame opens its extracted Win95 topic browser.
+        // Using Help is Windows' own WinHelp tutorial. Scenario Progress is
+        // a host-only addition.
         let pe_row = |id, label| MenuEntry::Command {
             id,
             label,

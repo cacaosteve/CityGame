@@ -525,6 +525,10 @@ pub(super) enum CityInfoDialogAction {
     DismissGameOver,
     OpenHelp,
     OpenMacBudgetHelp(u16),
+    SelectWin95HelpRow(u8),
+    NavigateWin95HelpTopics(i8),
+    NavigateWin95HelpArticle(i8),
+    ShowWin95HelpContents,
     CenterMapOn {
         x: usize,
         y: usize,

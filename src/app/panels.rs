@@ -2084,7 +2084,11 @@ impl ViewerState {
     }
 
     pub(super) fn push_help_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
-        let context_topic = self.mac_budget_help_selector.and_then(|selector| {
+        if self.engine_fidelity.uses_win95() {
+            win95_help::push_panel(self.help_context_selector, rect, solids, depth);
+            return;
+        }
+        let context_topic = self.help_context_selector.and_then(|selector| {
             budget_window::mac_budget_help_topic(selector)
                 .map(|(title, body)| ("Budget topic", title, body))
                 .or_else(|| {

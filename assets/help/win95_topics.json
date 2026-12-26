@@ -1,0 +1,1492 @@
+{
+  "catalog": [
+    {
+      "title": "Help Contents",
+      "topic_id": 1
+    },
+    {
+      "title": "Welcome to SimCity 2000",
+      "topic_id": 2
+    },
+    {
+      "title": "From SimCity to SimCity 2000",
+      "topic_id": 3
+    },
+    {
+      "title": "Special Windows Version Features",
+      "topic_id": 4
+    },
+    {
+      "title": "Getting Help",
+      "topic_id": 5
+    },
+    {
+      "title": "The City Toolbar",
+      "topic_id": 6
+    },
+    {
+      "title": "Bulldozer",
+      "topic_id": 7
+    },
+    {
+      "title": "Landscape Tool",
+      "topic_id": 8
+    },
+    {
+      "title": "Emergency",
+      "topic_id": 9
+    },
+    {
+      "title": "Power",
+      "topic_id": 10
+    },
+    {
+      "title": "Water System",
+      "topic_id": 11
+    },
+    {
+      "title": "Rewards",
+      "topic_id": 12
+    },
+    {
+      "title": "Roads",
+      "topic_id": 13
+    },
+    {
+      "title": "Rails",
+      "topic_id": 14
+    },
+    {
+      "title": "Ports",
+      "topic_id": 15
+    },
+    {
+      "title": "Residential Zones",
+      "topic_id": 16
+    },
+    {
+      "title": "Commercial Zones",
+      "topic_id": 17
+    },
+    {
+      "title": "Industrial Zones",
+      "topic_id": 18
+    },
+    {
+      "title": "Education",
+      "topic_id": 19
+    },
+    {
+      "title": "City Services",
+      "topic_id": 20
+    },
+    {
+      "title": "Recreation",
+      "topic_id": 21
+    },
+    {
+      "title": "Signs",
+      "topic_id": 22
+    },
+    {
+      "title": "Query",
+      "topic_id": 23
+    },
+    {
+      "title": "Rotate Counter-Clockwise",
+      "topic_id": 24
+    },
+    {
+      "title": "Rotate Clockwise",
+      "topic_id": 25
+    },
+    {
+      "title": "Zoom In",
+      "topic_id": 26
+    },
+    {
+      "title": "Zoom Out",
+      "topic_id": 27
+    },
+    {
+      "title": "Center",
+      "topic_id": 28
+    },
+    {
+      "title": "Map Window Button",
+      "topic_id": 29
+    },
+    {
+      "title": "Graphs Window Button",
+      "topic_id": 30
+    },
+    {
+      "title": "Population Window Button",
+      "topic_id": 31
+    },
+    {
+      "title": "City Industry Window Button",
+      "topic_id": 32
+    },
+    {
+      "title": "Neighbors Window Button",
+      "topic_id": 33
+    },
+    {
+      "title": "Budget Window Button",
+      "topic_id": 34
+    },
+    {
+      "title": "Show Buildings",
+      "topic_id": 35
+    },
+    {
+      "title": "Show Signs",
+      "topic_id": 36
+    },
+    {
+      "title": "Show Infrastructure",
+      "topic_id": 37
+    },
+    {
+      "title": "Show Zones",
+      "topic_id": 38
+    },
+    {
+      "title": "Show Underground",
+      "topic_id": 39
+    },
+    {
+      "title": "Help",
+      "topic_id": 40
+    },
+    {
+      "title": "Demand Indicator",
+      "topic_id": 41
+    },
+    {
+      "title": "The Terrain Toolbar",
+      "topic_id": 42
+    },
+    {
+      "title": "Coast",
+      "topic_id": 43
+    },
+    {
+      "title": "River",
+      "topic_id": 44
+    },
+    {
+      "title": "Mountain, Water And Tree Sliders",
+      "topic_id": 45
+    },
+    {
+      "title": "Make",
+      "topic_id": 46
+    },
+    {
+      "title": "Raise Terrain",
+      "topic_id": 47
+    },
+    {
+      "title": "Lower Terrain",
+      "topic_id": 48
+    },
+    {
+      "title": "Stretch Terrain",
+      "topic_id": 49
+    },
+    {
+      "title": "Level Terrain",
+      "topic_id": 50
+    },
+    {
+      "title": "Raise Sea Level",
+      "topic_id": 51
+    },
+    {
+      "title": "Lower Sea Level",
+      "topic_id": 52
+    },
+    {
+      "title": "Place Water",
+      "topic_id": 53
+    },
+    {
+      "title": "Place Stream",
+      "topic_id": 54
+    },
+    {
+      "title": "Place Tree",
+      "topic_id": 55
+    },
+    {
+      "title": "Place Forest",
+      "topic_id": 56
+    },
+    {
+      "title": "Zoom Out",
+      "topic_id": 57
+    },
+    {
+      "title": "Zoom In",
+      "topic_id": 58
+    },
+    {
+      "title": "Rotate Counter-Clockwise",
+      "topic_id": 59
+    },
+    {
+      "title": "Rotate Clockwise",
+      "topic_id": 60
+    },
+    {
+      "title": "Center",
+      "topic_id": 61
+    },
+    {
+      "title": "Help",
+      "topic_id": 62
+    },
+    {
+      "title": "Done",
+      "topic_id": 63
+    },
+    {
+      "title": "The Map Toolbar",
+      "topic_id": 64
+    },
+    {
+      "title": "City Form",
+      "topic_id": 65
+    },
+    {
+      "title": "Roads",
+      "topic_id": 66
+    },
+    {
+      "title": "Power Grid",
+      "topic_id": 67
+    },
+    {
+      "title": "Water System",
+      "topic_id": 68
+    },
+    {
+      "title": "Population",
+      "topic_id": 69
+    },
+    {
+      "title": "Crime",
+      "topic_id": 70
+    },
+    {
+      "title": "Pollution",
+      "topic_id": 71
+    },
+    {
+      "title": "Land Value",
+      "topic_id": 72
+    },
+    {
+      "title": "City Services",
+      "topic_id": 73
+    },
+    {
+      "title": "Map Mode Button",
+      "topic_id": 74
+    },
+    {
+      "title": "City Window",
+      "topic_id": 75
+    },
+    {
+      "title": "In General",
+      "topic_id": 76
+    },
+    {
+      "title": "Modes",
+      "topic_id": 77
+    },
+    {
+      "title": "The View",
+      "topic_id": 78
+    },
+    {
+      "title": "The Landscape",
+      "topic_id": 79
+    },
+    {
+      "title": "Introduction to the City Toolbar",
+      "topic_id": 80
+    },
+    {
+      "title": "Introduction to the Terrain Toolbar",
+      "topic_id": 81
+    },
+    {
+      "title": "Map Window",
+      "topic_id": 82
+    },
+    {
+      "title": "Budget Window",
+      "topic_id": 83
+    },
+    {
+      "title": "The Numbers",
+      "topic_id": 84
+    },
+    {
+      "title": "Property Taxes",
+      "topic_id": 85
+    },
+    {
+      "title": "City Ordinances",
+      "topic_id": 86
+    },
+    {
+      "title": "Bond Payments",
+      "topic_id": 87
+    },
+    {
+      "title": "Police Department",
+      "topic_id": 88
+    },
+    {
+      "title": "Fire Department",
+      "topic_id": 89
+    },
+    {
+      "title": "Health & Welfare",
+      "topic_id": 90
+    },
+    {
+      "title": "Education",
+      "topic_id": 91
+    },
+    {
+      "title": "Transit Authority",
+      "topic_id": 92
+    },
+    {
+      "title": "The Totals",
+      "topic_id": 93
+    },
+    {
+      "title": "Ordinance Window",
+      "topic_id": 94
+    },
+    {
+      "title": "Finance Programs",
+      "topic_id": 95
+    },
+    {
+      "title": "Safety & Health Programs",
+      "topic_id": 96
+    },
+    {
+      "title": "Education Programs",
+      "topic_id": 97
+    },
+    {
+      "title": "Promotional Programs",
+      "topic_id": 98
+    },
+    {
+      "title": "Other Programs",
+      "topic_id": 99
+    },
+    {
+      "title": "Estimated Annual Cost",
+      "topic_id": 100
+    },
+    {
+      "title": "Population Window",
+      "topic_id": 101
+    },
+    {
+      "title": "Industries Window",
+      "topic_id": 102
+    },
+    {
+      "title": "Graphs Window",
+      "topic_id": 103
+    },
+    {
+      "title": "Neighbors Window",
+      "topic_id": 104
+    },
+    {
+      "title": "Power Plant Dialog Box",
+      "topic_id": 105
+    },
+    {
+      "title": "Arcology Dialog Box",
+      "topic_id": 106
+    },
+    {
+      "title": "File Menu",
+      "topic_id": 107
+    },
+    {
+      "title": "Load City",
+      "topic_id": 108
+    },
+    {
+      "title": "New City",
+      "topic_id": 109
+    },
+    {
+      "title": "Edit New Map",
+      "topic_id": 110
+    },
+    {
+      "title": "Load Scenario",
+      "topic_id": 111
+    },
+    {
+      "title": "Save City",
+      "topic_id": 112
+    },
+    {
+      "title": "Save City As...",
+      "topic_id": 113
+    },
+    {
+      "title": "Exit",
+      "topic_id": 114
+    },
+    {
+      "title": "Speed Menu",
+      "topic_id": 115
+    },
+    {
+      "title": "Pause",
+      "topic_id": 116
+    },
+    {
+      "title": "Turtle",
+      "topic_id": 117
+    },
+    {
+      "title": "Llama",
+      "topic_id": 118
+    },
+    {
+      "title": "Cheetah",
+      "topic_id": 119
+    },
+    {
+      "title": "Options Menu",
+      "topic_id": 120
+    },
+    {
+      "title": "Auto-Budget",
+      "topic_id": 121
+    },
+    {
+      "title": "Auto-Goto",
+      "topic_id": 122
+    },
+    {
+      "title": "Sound Effects",
+      "topic_id": 123
+    },
+    {
+      "title": "Music",
+      "topic_id": 124
+    },
+    {
+      "title": "Disasters Menu",
+      "topic_id": 125
+    },
+    {
+      "title": "Fire",
+      "topic_id": 126
+    },
+    {
+      "title": "Flood",
+      "topic_id": 127
+    },
+    {
+      "title": "Air Crash",
+      "topic_id": 128
+    },
+    {
+      "title": "Tornado",
+      "topic_id": 129
+    },
+    {
+      "title": "Earthquake",
+      "topic_id": 130
+    },
+    {
+      "title": "Monster",
+      "topic_id": 131
+    },
+    {
+      "title": "Hurricane",
+      "topic_id": 132
+    },
+    {
+      "title": "Rioters",
+      "topic_id": 133
+    },
+    {
+      "title": "No Disasters",
+      "topic_id": 134
+    },
+    {
+      "title": "Windows Menu",
+      "topic_id": 135
+    },
+    {
+      "title": "Map",
+      "topic_id": 136
+    },
+    {
+      "title": "Budget",
+      "topic_id": 137
+    },
+    {
+      "title": "Ordinances",
+      "topic_id": 138
+    },
+    {
+      "title": "Population",
+      "topic_id": 139
+    },
+    {
+      "title": "Industry",
+      "topic_id": 140
+    },
+    {
+      "title": "Graphs",
+      "topic_id": 141
+    },
+    {
+      "title": "Neighbors",
+      "topic_id": 142
+    },
+    {
+      "title": "Newspaper Menu",
+      "topic_id": 143
+    },
+    {
+      "title": "Subscription",
+      "topic_id": 144
+    },
+    {
+      "title": "Extra!!!",
+      "topic_id": 145
+    },
+    {
+      "title": "The Newspapers",
+      "topic_id": 146
+    },
+    {
+      "title": "Help Menu",
+      "topic_id": 147
+    },
+    {
+      "title": "Contents",
+      "topic_id": 148
+    },
+    {
+      "title": "Search for Help On...",
+      "topic_id": 149
+    },
+    {
+      "title": "Using Help",
+      "topic_id": 150
+    },
+    {
+      "title": "About SimCity 2000...",
+      "topic_id": 151
+    },
+    {
+      "title": "Game Play Hints and Tips",
+      "topic_id": 152
+    },
+    {
+      "title": "Problem with the Tutorial",
+      "topic_id": 153
+    },
+    {
+      "title": "Power",
+      "topic_id": 154
+    },
+    {
+      "title": "Zones",
+      "topic_id": 155
+    },
+    {
+      "title": "Roads, Bridges and Transportation",
+      "topic_id": 156
+    },
+    {
+      "title": "Ports and Connections",
+      "topic_id": 157
+    },
+    {
+      "title": "Water System",
+      "topic_id": 158
+    },
+    {
+      "title": "General City-Building Strategies",
+      "topic_id": 159
+    },
+    {
+      "title": "Industry, EQ and Pollution",
+      "topic_id": 160
+    },
+    {
+      "title": "Arcologies",
+      "topic_id": 161
+    },
+    {
+      "title": "Microsimulation Limitations",
+      "topic_id": 162
+    },
+    {
+      "title": "Other Stuff",
+      "topic_id": 163
+    },
+    {
+      "title": "Glossary of Terms",
+      "topic_id": 164
+    }
+  ],
+  "topics": [
+    {
+      "id": 1,
+      "title": "Contents",
+      "body": "Introduction\nWelcome to SimCity 2000\nFrom SimCity to SimCity 2000\nSpecial Windows 95 Version Features\nGetting Help\nToolbars\nThe City Toolbar\nThe Terrain Toolbar\nThe Map Toolbar\nWindows\nCity Window\nMap Window\nBudget Window\nOrdinance Window\nPopulation Window\nIndustries Window\nGraphs Window\nNeighbors Window\nPower Plant Dialog Box\nArcology Dialog Box\nMenus\nFile Menu\nSpeed Menu\nOptions Menu\nDisasters Menu\nWindows Menu\nNewspaper Menu\nHelp Menu\nHints and Tips\nGame Play Hints and Tips"
+    },
+    {
+      "id": 2,
+      "title": "Welcome to SimCity 2000",
+      "body": "When you play SimCity 2000, you become the planner, designer and Mayor of an unlimited number of cities. You can take over and run any of the included scenario cities, or build your own from the ground up.\nYou're in charge. You can choose to build small, rural towns, or huge bustling megalopolises. As you design and build your cities, simulated citizens, known as Sims, move in and build their homes, stores and workplaces, raise their families and invite their friends. If your city is a nice place to live, your population will increase. If it's not, your Sims will leave town. And be assured that they'll let you know what they think about you and your policies.\nOne of the toughest challenges of SimCity 2000 is to maintain a huge city without sacrificing your Sims' quality of life, without going broke trying to maintain the infrastructure, and without raising taxes so high that businesses relocate. SimCity 2000 lets you face the same dilemmas that mayors all over the world are facing. We've all said at one time or another that we could do a better job than our elected officials--here's your chance to prove it.\nSimCity 2000 is primarily a \"building\" game, where you create and try to increase the size of your cities--but you also have plenty of opportunities to destroy. From bulldozers to earthquakes to air crashes, the implements of destruction are only a mouse-click away. But remember, it's a lot more challenging to build than to destroy, and the lives, hopes and dreams of millions of Sims are in your hands."
+    },
+    {
+      "id": 3,
+      "title": "From SimCity to SimCity 2000",
+      "body": "If you are already familiar with an earlier version of SimCity, then you should have no trouble moving into SimCity 2000. If you haven't played SimCity before, then skip the rest of this section. You will not be quizzed on this material.\nA few major features have changed and some tools have moved since the earlier versions of the game, so you may have just a little trouble finding things. A summary of all the changes and differences between the programs can be found in Appendix 1 of the Users Manual. But to help you get started, here are the three most asked questions by SimCity users when we sat them down in front of SimCity 2000:\n1.\tWhere the heck are the power plants?\nThey're in a submenu under the power icon. Select Power Plants from the submenu and you'll have a choice of nine different power sources. \n2.\tI click and click--why won't the durn thing set down zones?\nInstead of the fixed-size zones that you plop down, SimCity 2000 lets you make any size square or rectangular zone by clicking and dragging the mouse where you want to zone. You can zone over roads and rails, and place roads and rails in zones. By the way, airports and seaports are placed the same way as zones.\n3.\tWhat's the deal with the water system?\nWe've added a water system to the game, including pumps, pipes, treatment plants, storage tanks and desalinization plants. You don't need to worry about water to start a city. But you will need a water system before the population can grow very dense."
+    },
+    {
+      "id": 4,
+      "title": "Special Windows 95 Version Features",
+      "body": "There are a number of changes, additions  and Windows 95-specific features in this version of SimCity 2000 that aren't covered in the manual.\n1.\tSimCity 2000 follows all the standard Windows 95 conventions for loading and saving files, opening and closing menus, and opening, closing, maximizing and minimizing windows, \n2.\tSimCity 2000 has on-screen help. You can access help through the Help menu or by hitting the F1 key. Place the cursor inside any window and hit F1 to open the help system to information on that window.\n3.\tClicking on a window button in the City toolbar opens the appropriate window. There are no momentary windows, and no clicking and dragging buttons to open windows.\n4.\tThe Status box that displayed messages, showed the weather and listed the active tool is now a Status bar at the bottom of the screen.\n5.\tThere are actually two names for each city in SimCity 2000, the FULL NAME that you give your city when you create it, and the FILE NAME it is saved under. The full name can be up to 256 characters, including letters, numbers, spaces and symbols, but only 32 characters will show in the title bar and in newspapers. The file name (thank you Windows 95) can be up to 256 characters. If you give your city a Full Name and no File name, SimCity 2000 will automatically take the Full Name and add .SC2 to the end an use it for the File Name. If you give your city a File Name and no Full Name, SimCity 2000 will take the first 32 characters of the File Name and use it as the Full Name.\n6.\tShift-clicking as described in the manual for getting help and opening Query windows does not work in this Windows version.\n7.\tHold onto your hats for this one! A super-duper wonderful feature has been added to the Windows version of SimCity 2000 that is available nowhere else--a fourth zoom level! There are still the three different zooms, each a different set of artwork, but in this Windows version, you can zoom in even closer. It's the same artwork as the old closest zoom, but blown up in size. This will be most useful for those people who run Windows in high resolutions, like 1024 x 768 on a 14 or 15 inch monitor, or 1280 x 1024 on a 17 inch monitor. In high resolutions on small screens, the old zoom left many of the finer details too small for careful building. This new view will allow easy, careful placement of even the tiniest power line."
+    },
+    {
+      "id": 5,
+      "title": "Getting Help",
+      "body": "There are all sorts of ways to get help while playing SimCity 2000 for Windows:\n·\tHelp Menu--Open this menu to access help.\n·\tF1--Any time you want help, hit the F1 key. Move the cursor over a window and hit F1 for help about that window.\n·\tButton Help--Many windows and dialog boxes have Help buttons. Click on these to open the Help system."
+    },
+    {
+      "id": 6,
+      "title": "The City Toolbar",
+      "body": "The City toolbar is your main method of building and controlling your city.\nClick on the name of a button below for a complete explanation of what it does.\nRelated Topics:\n{ewc D2HTools, D2H_256Color, help0001.bmp} Bulldozer\n{ewc D2HTools, D2H_256Color, help0002.bmp} Landscape Tool\n{ewc D2HTools, D2H_256Color, help0003.bmp} Emergency\n{ewc D2HTools, D2H_256Color, help0004.bmp} Power\n{ewc D2HTools, D2H_256Color, help0005.bmp} Water System\n{ewc D2HTools, D2H_256Color, help0006.bmp} Rewards\n{ewc D2HTools, D2H_256Color, help0007.bmp} Roads\n{ewc D2HTools, D2H_256Color, help0008.bmp} Rails\n{ewc D2HTools, D2H_256Color, help0009.bmp} Ports\n{ewc D2HTools, D2H_256Color, help0010.bmp} Residential Zones\n{ewc D2HTools, D2H_256Color, help0011.bmp} Commercial Zones\n{ewc D2HTools, D2H_256Color, help0012.bmp} Industrial Zones\n{ewc D2HTools, D2H_256Color, help0013.bmp} Education\n{ewc D2HTools, D2H_256Color, help0014.bmp} City Services\n{ewc D2HTools, D2H_256Color, help0015.bmp} Recreation\n{ewc D2HTools, D2H_256Color, help0016.bmp} Signs\n{ewc D2HTools, D2H_256Color, help0017.bmp} Query\n{ewc D2HTools, D2H_256Color, help0018.bmp} Rotate Counter-Clockwise\n{ewc D2HTools, D2H_256Color, help0019.bmp} Rotate Clockwise\n{ewc D2HTools, D2H_256Color, help0020.bmp} Zoom In\n{ewc D2HTools, D2H_256Color, help0021.bmp} Zoom Out\n{ewc D2HTools, D2H_256Color, help0022.bmp} Center\n{ewc D2HTools, D2H_256Color, help0023.bmp} Map Window Button\n{ewc D2HTools, D2H_256Color, help0024.bmp} Graphs Window Button\n{ewc D2HTools, D2H_256Color, help0025.bmp} Population Window Button\n{ewc D2HTools, D2H_256Color, help0026.bmp} City Industry Window Button\n{ewc D2HTools, D2H_256Color, help0027.bmp} Neighbors Window Button\n{ewc D2HTools, D2H_256Color, help0028.bmp} Budget Window Button\n{ewc D2HTools, D2H_256Color, help0029.bmp} Show Buildings\n{ewc D2HTools, D2H_256Color, help0030.bmp} Show Signs\n{ewc D2HTools, D2H_256Color, help0031.bmp} Show Infrastructure\n{ewc D2HTools, D2H_256Color, help0032.bmp} Show Zones\n{ewc D2HTools, D2H_256Color, help0033.bmp} Show Underground\n{ewc D2HTools, D2H_256Color, help0034.bmp} Help\n{ewc D2HTools, D2H_256Color, help0035.bmp} Demand Indicator"
+    },
+    {
+      "id": 7,
+      "title": "Bulldozer",
+      "body": "The bulldozer is a multi-function multi-level tool, with a default setting and a submenu to choose between four additional actions. Click and hold on the Bulldozer button to open the submenu. When the bulldozer is active, the cursor will appear as a bulldozer.\nTo operate the bulldozer, choose the function you want, then click or click and drag where you want to do your 'dozin'. \nDemolish/Clear (the default) destroys and removes trees, rubble, and man-made (Sim-made?) objects without affecting the terrain or zoning status. Just click on anything to destroy it.\nCost: $1 per tile.\nLevel Terrain lets you choose an altitude level and slice off hills and mountains at your chosen height. Level also clears, removing all trees, roads, power lines and buildings. \nCost: $25 per tile per altitude change.\nRaise Terrain lets you make mountains out of molehills. \nCost: $25 per tile per altitude change.\nLower Terrain lets you lower mountains and dig canyons. (If you lower the terrain below sea level, it will fill with water.) \nCost: $25 per tile per altitude change.\nDe-zone lets you change residential, commercial or industrial zones to unzoned land. \nCost: $1 per tile.\nRaising, lowering and leveling terrain can be very expensive, so do it sparingly. If you want to make a lot of changes to the landscape, do it in terrain-editing mode before you start your city, or save up a lot of cash."
+    },
+    {
+      "id": 8,
+      "title": "Landscape Tool",
+      "body": "The Landscape Tool lets you add trees and water to your city. When active the cursor will appear as a tree. Clicking and holding on it opens a submenu that allows you to choose between trees and water.\nThe Tree tool lets you place trees onto the landscape. Each click will place either one or two trees. You can click repeatedly on a single tile to create dense thickets, and click and drag across many tiles to create forests. \nCost: $3 per click.\nThe Water tool lets you create lakes and streams by clicking where you want your water to appear. \nCost: $100 per tile."
+    },
+    {
+      "id": 9,
+      "title": "Emergency",
+      "body": "The Emergency Tool lets you dispatch police and/or fire departments to the scene of a disaster. This tool will be ghosted and unavailable unless a disaster is occurring. When active the cursor will appear as an emergency beacon. Clicking and holding on it opens a submenu that allows you to choose between dispatching police and fire.\nOnce you activate the tool and choose the department you want to dispatch, click on the area of the city where you want your city's finest to go. An icon representing either your dispatched fire or police troops will be placed where you click. You can place one icon for each station you have. After you have placed them all, clicking again will move the first one you placed to the last place you clicked, enabling you to block, surround and contain a fire or riot. There is no cost for dispatching police or firesims."
+    },
+    {
+      "id": 10,
+      "title": "Power",
+      "body": "Power is a multi-use tool. Clicking and holding on it opens a submenu that allows you to choose between two functions: laying power lines and placing power plants. When this tool is active, the cursor appears as a lightning bolt.\nPower Lines (the default setting) lets you \"paint\" your power lines onto the land by clicking in the place where you want the line to start, dragging the cursor to the place where you want the line to stop, and releasing the mouse button. If you start laying a power line and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button.\nPower lines blink warning lights to let you know if they're not hooked to a power source. Power lines can only be run in straight lines and 90 degree angles. They can cross roads or rails, but not on curved sections or straight sections that run at 45 degrees. Laying power lines across water is a little more expensive. If you lay power lines across water, a dialog box will open and let you know how much it will cost.\nCost: $2 per tile across land, $10 per tile across water.\nPower Plant... lets you choose power sources for your city. Depending on the year and the technology level of you city, there may be from three to nine types of power plants available. Click on the power source you want, then click on the terrain where you want it to go. There is an info button for each power plant that tells you the advantages, disadvantages and costs for each type of power plant, as well as the approximate year it becomes available."
+    },
+    {
+      "id": 11,
+      "title": "Water System",
+      "body": "The Water System tool is a multi-use tool. Clicking and holding on it opens a submenu that allows you to choose between five different water-related functions: laying water pipes, installing water pumps, buying storage tanks, and building treatment and desalinization plants. When this tool is active, the cursor appears as a water faucet.\nDepending on the year and technology level in your city, you may only have access to pumps and water towers. As time passes and inventions are invented, the other options become available. A city can exist without a water system, but population density will be limited. When the Sims build, they install the underground water pipes for their buildings. Your only responsibility is to hook the buildings up to the water system. \nPipes (the default setting) lets you \"paint\" your water pipes onto the landscape by clicking in the place where you want the pipe to start, dragging the cursor to the place you want the pipe to stop, and releasing the mouse button. If you start laying a water pipe and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. Water pipes are always laid underground. Activating Pipes automatically turns on the underground view so you can see your pipes. \nCost: $3 per tile.\nWater Pumps, when placed on land act as wells, a good source of water. Water pumps need to be hooked to the power grid to function. When pumps are placed right next to a lake or river, they supply twice as much water as a well. A pump placed next to a coastline (salt water) only produces as much water as a well.\nCost: $100 per pump.\nWater Towers lets you store precious water so you won't have summer shortages in arid climates. \nCost: $250 per tower.\nTreatment plants clean and recycle your city's water, lessening seasonal shortages. \nCost: $500 per treatment plant.\nDesalinization plants remove the salt from sea water. They are expensive, but sometimes necessary in beach communities with little or no other source of water. Desalinization plants, which need power to function, have internal pumps, and don't require extra water pumps. They produce approximately twice as much water as two water pumps next to a river.\nCost: $1,000 per desalinization plant."
+    },
+    {
+      "id": 12,
+      "title": "Rewards",
+      "body": "This button is like a surprise package. It will be ghosted and unavailable until you deserve a reward. Rewards are based on your city's population, and consist of special buildings and monuments to your mayoral prowess. When this tool is active, the cursor appears as a mayor tipping his hat.\nThe rewards you can strive to gain are... No, I won't tell you. You'll just have to wait and see for yourself."
+    },
+    {
+      "id": 13,
+      "title": "Roads",
+      "body": "Roads is a multi-use tool. Clicking and holding on it opens a submenu that allows you to choose between five different road-related functions: placing roads and highways, and building tunnels, onramps and bus depots. When this tool is active, the cursor appears as a piece of paved road.\nDepending on the year and technology level of your city, you may only have access to roads and tunnels. As time passes, the other options become available. \nRoad (the default setting) lets you \"paint\" your roads onto the land by clicking in the place where you want the road to start, dragging the cursor to the place you want the road to stop, and releasing the mouse button. If you start laying a road and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button.\nRoads can run in straight lines, 90 degree angles and 45 degree angles. When roads cross, they form an intersection. If you lay a road across water and it is possible to build a bridge, you will be told how much it will cost. If a bridge can't be built, you will be notified. \nCost: $10 per road tile.\nHighways are high-capacity roads that are raised above the ground on pylons. They can handle four times as many cars as regular roads. They are placed the same way as roads. You will need to place onramps to allow cars to get on and off highways. When highways cross, they form cloverleaves. If you lay a highway across water and it is possible to build a bridge, you will be told how much it will cost. If a bridge can't be built, you will be notified. \nCost: $100 per highway section (4 tiles).\nTunnel lets you road pathways through hills and mountains. Tunnels cannot curve, and you cannot cross tunnels, even at different altitudes. To place a tunnel, click on the tile that you want as your entrance point. The entrance point must be a sloped tile. Your highway engineers won't try to build a tunnel where it's impossible to build, or where it is unsafe, due to unstable terrain. If you pick a good spot, an engineer's report will tell you how much the tunnel will cost and ask if you want to go ahead or not. \nCost: $150 per tile of tunnel.\nOnramps allow cars and buses to travel back and forth between roads and highways. Onramps are a little tricky to place. You can only put them at intersections between roads and highways. \nCost: $25 per tile.\nBus Depots allow commuters to take the bus to work and help alleviate traffic. They must be placed on level ground. You will need at least two bus depots since buses travel between them. Passengers can get on and off between depots.\nCost: $250 per depot."
+    },
+    {
+      "id": 14,
+      "title": "Rails",
+      "body": "Rails is a multi-use tool. Clicking and holding on it opens a submenu that allows you to choose between four different rail-related functions: placing rails, placing subways (underground rails), building rail depots and building subway stations. When this tool is active, the cursor appears as length of track.\nDepending on the year and technology level of your city, you may only have access to rails and rail depots. As time passes, the other options become available. \nRail (the default setting) lets you \"paint\" your tracks onto the land by clicking in the place where you want the rail to start, dragging the cursor to the place where you want it to stop, and releasing the mouse button. If you start laying a rail and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. Rails are useless without rail depots.\nCost: $25 per tile.\nSubway is an underground rail system. Subways are placed in the same way as rails, but while looking at the underground view. Subways are useless without subway stations.\nCost: $100 per tile.\nRail Depots allow commuters to get on and off trains. Without depots, rails are useless. They must be placed on level ground, and adjacent to tracks. \nCost: $500 per depot.\nSubway Stations allow passengers access to subway trains. Subway trains only stop at stations. They must be placed on level ground, adjacent to a subway line. It's usually easiest to place subway stations while looking at the underground level.\nCost: $250 per depot.\nSubway to Rail junction allows you to hook up your subways and above-ground rails for a continuous transit system. They must be placed adjacent to a rail tile.\nCost $250 per tile."
+    },
+    {
+      "id": 15,
+      "title": "Ports",
+      "body": "Ports is a dual-purpose tool that allows you to place both airports and seaports. Click and hold on the Ports button to open a menu and choose the type of port you want to place. When this tool is active, the cursor will appear as an airplane.\nPorts are placed by clicking and dragging to form a square or rectangle, then release the mouse button.  If you start placing a port and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. Ports must be powered before they will develop. Seaports must be on a shoreline to be of any use.\nCost: $150 per seaport tile, $250 per airport tile."
+    },
+    {
+      "id": 16,
+      "title": "Residential Zones",
+      "body": "The Residential Zone tool lets you, as mayor, designate areas of your city as places where people live. Clicking and holding on Residential Zones opens a submenu that lets you choose whether the zones will be low density (light) or high density (dense). When this tool is active, the cursor will appear as a little house.\nTo zone an area as residential, click and hold on the terrain, then drag the mouse, creating a rectangle, then release the mouse button. If you start laying down a zone line and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. If you zone residential over an area that includes some tiles that are already the same density residential, you will not be charged for rezoning those tiles. If you zone residential over an undeveloped area that is already commercial industrial or a different density residential, it will be rezoned and you will be charged. You cannot rezone an area that is already developed.\nCost: Light Residential $5 per tile, Dense Residential $10 per tile."
+    },
+    {
+      "id": 17,
+      "title": "Commercial Zones",
+      "body": "The Commercial Zone tool lets you, as mayor, designate areas of your city as places where people build stores, offices and other places of commerce. Clicking and holding on Commercial Zones opens a submenu that lets you choose whether the zones will be low density (light) or high density (dense). When this tool is active, the cursor will appear as a little office building.\nTo zone an area as commercial, click and hold on the terrain, then drag the mouse, creating a rectangle, then release the mouse button. If you start laying down a zone line and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. If you zone commercial over an area that includes some tiles that are already the same density commercial, you will not be charged for rezoning those tiles. If you zone commercial over an undeveloped area that is already residential, industrial or a different density commercial, it will be rezoned and you will be charged. You cannot rezone an area that is already developed.\nCost: Light Commercial $5 per tile, Dense Commercial $10 per tile."
+    },
+    {
+      "id": 18,
+      "title": "Industrial Zones",
+      "body": "The Industrial Zone tool lets you, as mayor, designate areas of your city as places where people build factories. Clicking and holding on Industrial Zones opens a submenu that lets you choose whether the zones will be low density (light) or high density (dense). When this tool is active, the cursor will appear as a little factory.\nTo zone an area as industrial, click and hold on the terrain, then drag the mouse, creating a rectangle, then release the mouse button. If you start placing a zone and change your mind, you can cancel the operation by holding down the shift key before you release the mouse button. If you zone industrial over an area that includes some tiles that are already the same density industrial, you will not be charged for rezoning those tiles. If you zone industrial over an undeveloped area that is already commercial, residential or a different density industrial, it will be rezoned and you will be charged. You cannot rezone an area that is already developed.\nCost: Light Industrial $5 per tile, Dense Industrial $10 per tile."
+    },
+    {
+      "id": 19,
+      "title": "Education",
+      "body": "Education is a multi-function tool that lets you provide your citizens with everything they need to improve their minds. Click and hold on the Education button to open a submenu with the following smart choices: school, college, library and museum. When this tool is active, the cursor will appear as a mortarboard. \nCost: $250 per school, $1,000 per college, $500 per library, $500 per museum."
+    },
+    {
+      "id": 20,
+      "title": "City Services",
+      "body": "City Services is a multi-function tool that lets you provide your city with those necessities of life that we all wish weren't necessary. Click and hold on the City Services button to open a submenu with the following unpleasant choices: police, fire station, hospital and prison. When this tool is active, the cursor will appear as a badge. \nCost: $500 per police station, $500 per fire station, $500 per hospital, $1000 per prison."
+    },
+    {
+      "id": 21,
+      "title": "Recreation",
+      "body": "Recreation is a multi-function tool that lets you provide your citizens with places to have a little rest, relaxation and plain old fun. Click and hold on the Recreation button to open a submenu with the following exciting choices: park, zoo, stadium, marina. When this tool is active, the cursor will appear as a bunch of balloons! \nCost: $5 per small park, $25 per large park, $500 per zoo, $1,000 per stadium, $500 per marina."
+    },
+    {
+      "id": 22,
+      "title": "Signs",
+      "body": "The Sign tool lets you label streets, buildings and points of interest in your city. When this tool is active, the cursor will appear as a little sign. To make a sign, activate the Sign tool and click on the place where you want it to appear. When the dialog box opens, type in the words you want the sign to say, then click DONE.\nThere is no cost for placing signs.\nThe display of your signs can be turned on and off with the Display Signs button."
+    },
+    {
+      "id": 23,
+      "title": "Query",
+      "body": "Query is a tool for closely inspecting different parts of your city. When this tool is active, the cursor appears as a magnifying glass. To get information, activate the tool, then click somewhere or on something on the terrain. A dialog box will open, and display fascinating facts about the spot where you clicked. \nOnce you have viewed the dialog box, you can usually just click anywhere to make it go away. Sometimes the Query dialog box allows you to rename buildings (like stadiums). In these cases, you will have to click on the DONE button to close the box. Click on RENAME if you want to change the name of the queried building. There is no cost to use the Query tool.\nThere is a keyboard shortcut for the Query tool--just hold down the shift key and click anywhere in the terrain."
+    },
+    {
+      "id": 24,
+      "title": "Rotate Counter-Clockwise",
+      "body": "Click on this button to rotate the entire city limits 90 degrees counter-clockwise. There is no cost for rotating."
+    },
+    {
+      "id": 25,
+      "title": "Rotate Clockwise",
+      "body": "Click on this button to rotate the entire city limits 90 degrees clockwise. There is no cost for rotating."
+    },
+    {
+      "id": 26,
+      "title": "Zoom In",
+      "body": "Click here to zoom in for an enlarged, closer view in the City window. There are four zoom levels. If you are currently zoomed all the way in, this button will be ghosted and unavailable. There is no cost for zooming."
+    },
+    {
+      "id": 27,
+      "title": "Zoom Out",
+      "body": "Click here to zoom out for a smaller, farther-out view in the City window. There are four zoom levels. If you are currently zoomed all the way out, this button will be ghosted and unavailable. There is no cost for zooming."
+    },
+    {
+      "id": 28,
+      "title": "Center",
+      "body": "The Center tool lets you pick a place in your city to be centered in the City window. Just activate the tool and click anywhere in the city. When Center is active, the cursor will appear as a target sight. There is a keyboard shortcut for activating the center tool--hold down the Option key if you have one, or the Control key if you don't. There is no cost for centering."
+    },
+    {
+      "id": 29,
+      "title": "Map Window Button",
+      "body": "Click the Map Window button to open the Map window. Complete information on the Map window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 30,
+      "title": "Graphs Window Button",
+      "body": "Click the Graphs Window button to open the Map window. Complete information on the Graphs window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 31,
+      "title": "Population Window Button",
+      "body": "Click the Population Window button to open the Map window. Complete information on the Population window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 32,
+      "title": "City Industry Window Button",
+      "body": "Click the City Industry Window button to open the Map window. Complete information on the City Industry window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 33,
+      "title": "Neighbors Window Button",
+      "body": "Click the Neighbors Window button to open the Map window. Complete information on the Neighbors window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 34,
+      "title": "Budget Window Button",
+      "body": "Click here to open the Budget window. Complete information on the Budget window can be found under the Windows section of this help file."
+    },
+    {
+      "id": 35,
+      "title": "Show Buildings",
+      "body": "Click here to toggle on and off the display of all buildings in the City window. The buildings won't really go away, they'll just be invisible until you turn them back on."
+    },
+    {
+      "id": 36,
+      "title": "Show Signs",
+      "body": "Click here to toggle on and off the display of all signs in the City window. The signs will be invisible until you turn them back on."
+    },
+    {
+      "id": 37,
+      "title": "Show Infrastructure",
+      "body": "Click here to toggle on and off the display of all miscellaneous city infrastructure items in the City window (roads, rails, subway lines, power lines, water pumps and subway stations)."
+    },
+    {
+      "id": 38,
+      "title": "Show Zones",
+      "body": "This button works differently depending on whether you're looking at the normal or underground view. In the normal view, clicking here toggles on and off the display of all  buildings in zones. It doesn't affect city-owned buildings like police and fire stations, educational facilities, depots or power plants, but does include ports and military bases. In underground view, it toggles on and off a color display that lets you know where your zones are without jumping back upstairs."
+    },
+    {
+      "id": 39,
+      "title": "Show Underground",
+      "body": "Click here to toggle between the surface and the underground displays."
+    },
+    {
+      "id": 40,
+      "title": "Help",
+      "body": "Click here for help with the City toolbar."
+    },
+    {
+      "id": 41,
+      "title": "Demand Indicator",
+      "body": "The Demand Indicator gives you a constant readout of what types of zones the Sims in your city need. Depending on the size of your city, the indicator can take up to a few minutes to respond to your changes, so be patient."
+    },
+    {
+      "id": 42,
+      "title": "The Terrain Toolbar",
+      "body": "The Terrain toolbar is your control center for modifying landscapes.\nClick on the buttons below for a complete explanation of what each one does.\nRelated Topics:\n{ewc D2HTools, D2H_256Color, help0037.bmp} Coast\n{ewc D2HTools, D2H_256Color, help0038.bmp} River\n{ewc D2HTools, D2H_256Color, help0039.bmp} Mountain, Water And Tree Sliders\n{ewc D2HTools, D2H_256Color, help0040.bmp} Make\n{ewc D2HTools, D2H_256Color, help0041.bmp} Raise Terrain\n{ewc D2HTools, D2H_256Color, help0042.bmp} Lower Terrain\n{ewc D2HTools, D2H_256Color, help0043.bmp} Stretch Terrain\n{ewc D2HTools, D2H_256Color, help0044.bmp} Level Terrain\n{ewc D2HTools, D2H_256Color, help0045.bmp} Raise Sea Level\n{ewc D2HTools, D2H_256Color, help0046.bmp} Lower Sea Level\n{ewc D2HTools, D2H_256Color, help0047.bmp} Place Water\n{ewc D2HTools, D2H_256Color, help0048.bmp} Place Stream\n{ewc D2HTools, D2H_256Color, help0049.bmp} Place Tree\n{ewc D2HTools, D2H_256Color, help0050.bmp} Place Forest\n{ewc D2HTools, D2H_256Color, help0051.bmp} Zoom Out\n{ewc D2HTools, D2H_256Color, help0052.bmp} Zoom In\n{ewc D2HTools, D2H_256Color, help0053.bmp} Rotate Counter-Clockwise\n{ewc D2HTools, D2H_256Color, help0054.bmp} Rotate Clockwise\n{ewc D2HTools, D2H_256Color, help0055.bmp} Center\n{ewc D2HTools, D2H_256Color, help0056.bmp} Help\n{ewc D2HTools, D2H_256Color, help0057.bmp} Done"
+    },
+    {
+      "id": 43,
+      "title": "Coast",
+      "body": "The Coast button, when depressed, creates a coastline along one side of the next landscape that is generated."
+    },
+    {
+      "id": 44,
+      "title": "River",
+      "body": "The River button, when depressed, creates a river through the next landscape that is generated."
+    },
+    {
+      "id": 45,
+      "title": "Mountain, Water And Tree Sliders",
+      "body": "These sliders let you adjust the amount of the surface of your city that is covered by mountains, water and trees. Click and drag the slider bars to the levels you want. The higher the sliders, the more mountains, water or trees you get. The lower the sliders, the less you get."
+    },
+    {
+      "id": 46,
+      "title": "Make",
+      "body": "Click here to generate a new landscape based on the Coast button, the River button and the three sliders."
+    },
+    {
+      "id": 47,
+      "title": "Raise Terrain",
+      "body": "Click on the Raise Terrain button, then click or click and drag on the terrain to raise the land. Clicking on water will eventually raise the waterbed above sea level and turn it into dry land. When Raise Terrain is active, the cursor will appear as three upward-pointing arrows."
+    },
+    {
+      "id": 48,
+      "title": "Lower Terrain",
+      "body": "Click on the Lower Terrain button, then click or click and drag on the terrain to lower the land. Clicking on dry land will eventually lower it below sea level and turn it into a lake or stream. When Lower Terrain is active, the cursor will appear as three downward-pointing arrows."
+    },
+    {
+      "id": 49,
+      "title": "Stretch Terrain",
+      "body": "The Stretch Terrain button lets you grab the land and stretch it up or down. Just click and hold on the terrain, then drag it either up or down. When Stretch Terrain is active, the cursor will appear as an up-and-down-pointing arrow."
+    },
+    {
+      "id": 50,
+      "title": "Level Terrain",
+      "body": "The Level Terrain button lets you pick an altitude and quickly bring the land around it either up or down to match your chosen level. Just click and hold at the altitude you want, then drag the cursor around the area you want leveled. When Level Terrain is active, the cursor will appear as a flat, four-way arrow."
+    },
+    {
+      "id": 51,
+      "title": "Raise Sea Level",
+      "body": "Click here to raise the sea level in the terrain by one tile."
+    },
+    {
+      "id": 52,
+      "title": "Lower Sea Level",
+      "body": "Click here to lower the sea level in the terrain by one tile."
+    },
+    {
+      "id": 53,
+      "title": "Place Water",
+      "body": "The Place Water tool lets you create lakes and streams by clicking where you want your water to appear. When this tool is active, the cursor appears as a water droplet."
+    },
+    {
+      "id": 54,
+      "title": "Place Stream",
+      "body": "The Place Stream tool lets you send streams flowing down slopes into the valleys below. Click where you want the stream to begin. When this tool is active, the cursor appears as a tiny babbling brook."
+    },
+    {
+      "id": 55,
+      "title": "Place Tree",
+      "body": "The Place Tree tool lets you add trees to the landscape. When active, the cursor will appear as a tree. Each click will place either one or two trees. You can click repeatedly on a single tile to create dense thickets, and click and drag across many tiles to create forests."
+    },
+    {
+      "id": 56,
+      "title": "Place Forest",
+      "body": "The Place Forest tool works like Place Tree, except it places trees on a number of tiles with each click. When active, the cursor will appear as a tiny little forest."
+    },
+    {
+      "id": 57,
+      "title": "Zoom Out",
+      "body": "Click here to zoom out for a smaller, farther-out view in the City window. There are three zoom levels. If you are currently zoomed all the way out, this button will be ghosted and unavailable."
+    },
+    {
+      "id": 58,
+      "title": "Zoom In",
+      "body": "Click here to zoom in for an enlarged, closer view in the City window. There are three zoom levels. If you are currently zoomed all the way in, this button will be ghosted and unavailable."
+    },
+    {
+      "id": 59,
+      "title": "Rotate Counter-Clockwise",
+      "body": "Click on this button to rotate the entire city limits 90 degrees counter-clockwise."
+    },
+    {
+      "id": 60,
+      "title": "Rotate Clockwise",
+      "body": "Click on this button to rotate the entire city limits 90 degrees clockwise."
+    },
+    {
+      "id": 61,
+      "title": "Center",
+      "body": "The Center tool lets you pick a place in your city to be centered in the City window. Just activate the tool and click anywhere in the city. There is a keyboard shortcut for activating the Center tool--hold down the Option key if you have one, or the Control key if you don't. When Center is active, the cursor will appear as a target sight."
+    },
+    {
+      "id": 62,
+      "title": "Help",
+      "body": "Click here for help with the Terrain toolbar."
+    },
+    {
+      "id": 63,
+      "title": "Done",
+      "body": "Click here when you are done editing the terrain and are ready to switch over to city-building mode."
+    },
+    {
+      "id": 64,
+      "title": "The Map Toolbar",
+      "body": "The Map toolbar lets you choose different map views for the Map window.\nClick on a map button below for a complete explanation of what it does.\nRelated Topics:\n{ewc D2HTools, D2H_256Color, help0059.bmp} City Form\n{ewc D2HTools, D2H_256Color, help0060.bmp} Roads\n{ewc D2HTools, D2H_256Color, help0061.bmp} Power Grid\n{ewc D2HTools, D2H_256Color, help0062.bmp} Water System\n{ewc D2HTools, D2H_256Color, help0063.bmp} Population\n{ewc D2HTools, D2H_256Color, help0064.bmp} Crime\n{ewc D2HTools, D2H_256Color, help0065.bmp} Pollution\n{ewc D2HTools, D2H_256Color, help0066.bmp} Land Value\n{ewc D2HTools, D2H_256Color, help0067.bmp} City Services\n{ewc D2HTools, D2H_256Color, help0068.bmp} Map Mode Button"
+    },
+    {
+      "id": 65,
+      "title": "City Form",
+      "body": "The City Form button controls two map displays. Click and hold on it to open a submenu that lets you choose between displaying structures and zones.\nStructures shows buildings and city infrastructure, including roads, rails, etc. Zones shows the areas that have been zoned. Residential zones are shown green, commercial zones are blue and industrial zones are yellow."
+    },
+    {
+      "id": 66,
+      "title": "Roads",
+      "body": "The Roads button controls three map displays. Click and hold on it to open a submenu that lets you choose between displaying roads, rails and traffic density.\nRoads and rails show the transportation pathways in your city. Traffic density shows the relative amount of traffic in different parts of the city in shades of gray. The darker the gray, the heavier the traffic."
+    },
+    {
+      "id": 67,
+      "title": "Power Grid",
+      "body": "The Power Grid button activates a display of the power grid in your city. Powered zones are shown in yellow, zones that have lost power are shown in red, and power lines are shown in white."
+    },
+    {
+      "id": 68,
+      "title": "Water System",
+      "body": "The Water System button activates a display of the power grid in your city. Zones that are hooked to the water supply are shown in yellow, zones that have no water are shown in red, and water pipes are shown in white."
+    },
+    {
+      "id": 69,
+      "title": "Population",
+      "body": "The Population button controls two map displays. Click and hold on it to open a submenu that lets you choose between displaying population density and the rate of population growth.\nPopulation density shows the relative number of Sims in each part of your city in shades of gray. The darker the gray, the denser the population. Rate of growth shows where in the city the population is increasing in shades of green, and where it is decreasing in shades of red. The darker the green or red, the more drastic the population change."
+    },
+    {
+      "id": 70,
+      "title": "Crime",
+      "body": "The Crime button controls three map displays. Click and hold on it to open a submenu that lets you choose between displaying crime rate, police power, and police department location.\nCrime rate shows the relative amount of crime in each area of your city in shades of gray. The darker the gray, the worse the crime. Police power shows the relative amount of police coverage in different areas of the city, also in shades of gray. Police departments shows each of your stations as a white square."
+    },
+    {
+      "id": 71,
+      "title": "Pollution",
+      "body": "The Pollution button activates a display of the relative amounts of pollution in your city. This is a reading of all types of pollution combined, and is shown in shades of gray. The darker the gray, the worse the pollution."
+    },
+    {
+      "id": 72,
+      "title": "Land Value",
+      "body": "The Land Value button activates a display of the relative property values in the city, shown in shades of gray. The darker the gray, the higher the value. There is a red + in the window that indicates the financial center of the city."
+    },
+    {
+      "id": 73,
+      "title": "City Services",
+      "body": "The City Services button controls four map displays. Click and hold on it to open a submenu that lets you choose between displaying fire department power, fire department location, schools and colleges.\nFire Power shows the relative fire coverage of different parts of your city in shades of gray. The darker the gray, the more the coverage. Fire Departments, Schools and Colleges show the locations of these buildings as white squares."
+    },
+    {
+      "id": 74,
+      "title": "Map Mode Button",
+      "body": "This button toggles the City window between its current mode and map mode. In map mode the terrain in the City window displays the same information as the Map window. You can return the City window to its previous mode by either clicking the Map Mode button again or closing the Map window."
+    },
+    {
+      "id": 75,
+      "title": "City Window",
+      "body": "In General\nModes\nThe View\nThe Landscape\nIntroduction to the City Toolbar\nIntroduction to the Terrain Toolbar"
+    },
+    {
+      "id": 76,
+      "title": "In General",
+      "body": "The City window is your main work area for molding, shaping and growing your city and the land under it. It is always open while SimCity 2000 is running (on most computers). \nAt the top of the window is the Title bar, containing the simulation date, the name of the city and your current funds.\nOn the right end of the Title bar are the usual Windows window control buttons. Maximize button toggles the window between full-screen size and the last previously set window size. The Minimize button shrinks the window to an icon.\nYou can resize the City window by clicking and dragging the Resize box.\nThe Scroll Bars and Scroll Arrows let you move the city around in the City window.\nThe Toolbar provides all the tools you'll need to zone, build and run your city. It appears differently, depending on the mode you are in. And speaking of modes..."
+    },
+    {
+      "id": 77,
+      "title": "Modes",
+      "body": "The City window has three modes: City-Building, Terrain-Editing and Map.\nCity-Building is the main, most-used mode. It lets you build and grow your city. You can also edit the terrain, but there are physical and financial limitations. \nIn Terrain-Editing mode, you can make all the changes and modifications you could ever desire to the new, empty landscape without being charged. Once you leave Terrain-Editing mode and enter City-Building mode to start your city, you can never return that same landscape to Terrain-Editing mode. \nMap mode turns the entire City window into a giant, scaleable display that mirrors the information in the Map window. The City window's Map mode is toggled on and off from the Map window."
+    },
+    {
+      "id": 78,
+      "title": "The View",
+      "body": "The view in the City window is an isometric, simulated 3-D landscape. It can be viewed in three different sizes, allowing you to see more or less of your city at once, at various levels of detail."
+    },
+    {
+      "id": 79,
+      "title": "The Landscape",
+      "body": "Each time you start a new city in SimCity 2000, a new landscape is generated. You can regenerate the landscape as many times as you like. You can modify the landscape as much as you like.\nWhen the City window is in terrain-editing mode, you can make drastic changes to the land at no cost to the city. You can raise or level mountains, dig streams, raise or lower sea level, and place individual trees or forests.\nOnce the City window is in city-building mode, you can still make drastic changes to the landscape, but you'll have to pay for the work out of the city's funds.\nThere are three basic elements to the landscape: land, water and trees.\nThe land in SimCity 2000 is divided into small squares, called tiles. Tiles can be raised or lowered to provide 32 levels of altitude. Land that is below sea level will be under water.\nWater in SimCity 2000 flows downhill, as all good water should. When you generate a new landscape in terrain-editing mode, you can choose whether or not you want a river running through the landscape, and you can, if you want, have one edge of your city be a coastline. Your landscape can also have streams, ponds and lakes. And you can raise or lower sea level, to make your city either a desert or a chain of islands.\nTrees in SimCity 2000, as in the real world, are big plants that provide shade and homes for wildlife. They add an aesthetic touch to cities, and improve land value."
+    },
+    {
+      "id": 80,
+      "title": "Introduction to the City Toolbar",
+      "body": "When the City window is in city-building mode, it has the City Toolbar--your main control center for building, modifying and running your city. It can be moved around your screen by clicking and dragging the bar at the top.\nFor ease of use, especially for newcomers to SimCity 2000, you can simply click on any button, then use the default setting of the tool. When you're ready for more power, more features and more flexibility, you can make use of the submenus that are hidden below many of the buttons. If you click and hold on a button with a submenu, the submenu will pop up, allowing you to access many more choices and options. The submenus, and their available options, change over the years, reflecting the available technology. \nIt contains tools that let you:\n·\tModify the landscape\n·\tZoom in and out for close-up and far-out views\n·\tCenter on different areas of the city in the City window\n·\tRotate the city in the City window\n·\tZone residential, commercial and industrial areas\n·\tBuild the city infrastructure\n·\tAdd special-purpose buildings (museums, zoos, etc.)\n·\tClosely inspect city areas\n·\tAdd signs or markers\n·\tTurn on and off the display of various objects and layers in the City window\n·\tOpen various information windows\nIt also has a Demand Indicator for various zones.\nAny time you need a reminder of what each of the buttons does, just place the cursor over it and wait a second. A small label will pop up and set you straight.\nFor a complete explanation of each of the buttons and tools in the City toolbar, see The City Toolbar under the Toolbars topic."
+    },
+    {
+      "id": 81,
+      "title": "Introduction to the Terrain Toolbar",
+      "body": "When the City window is in terrain-editing mode, it has the Terrain Toolbar--your control center for modifying and customizing landscapes. It can be moved around your screen by clicking and dragging the bar at the top. There is no charge for any terrain modifications in terrain-editing mode.\nFor a complete explanation of each of the buttons and tools in the Terrain toolbar, see The Terrain Toolbar under the Toolbars topic."
+    },
+    {
+      "id": 82,
+      "title": "Map Window",
+      "body": "The Map window shows your complete city limits at once with vital information in a number of different map displays. It can be opened by selecting Map from the Windows menu. It can also be opened with the Map button on the City toolbar. \nThe Map window can be moved around the screen by clicking and dragging the Title bar. It can be closed by double-clicking in the upper-left corner.\nAll map displays include the terrain. Trees and forests are green, water is blue and the land is different shades of brown--the higher the altitude, the lighter the shade.\nSomewhere in the map is a rectangle that outlines the area of the city that currently shows in the City window. Clicking on the map moves the rectangle to the place where you clicked, then redraws the City window to show the rectangle's new contents.\nThe Map toolbar has a number of buttons that let you see a number of different map displays. The pop-up map, which has no toolbar, always shows the last-selected display. Some of the buttons on the toolbar have submenus for even more displays.\nFor more information see The Map Toolbar under the Toolbar topic."
+    },
+    {
+      "id": 83,
+      "title": "Budget Window",
+      "body": "The Budget window reports and lets you adjust your city's budget. It automatically opens every January, unless Auto-Budget (in the Options menu) is on. It can also be opened manually by selecting Budget in the Windows menu, or by clicking on the Budget Window button in the City toolbar.\nThe Budget window closes automatically all by itself after about two minutes. The two-minute timer is reset whenever you click on the window. You can close it any time you want by clicking on the Done button.\nThe upper-left corner of the Budget window displays your city's name, the current year and month, and the timer. \nClick the Help button to open this help file to this page.\nRelated Topics:\nThe Numbers\nProperty Taxes\nCity Ordinances\nBond Payments\nPolice Department\nFire Department\nHealth & Welfare\nEducation\nTransit Authority\nThe Totals"
+    },
+    {
+      "id": 84,
+      "title": "The Numbers",
+      "body": "The Budget window has eight rows of figures that cover all the city's revenues and expenses. Below those figures is a summary of the current financial situation and an estimate of what your finances will be at the end of the year.\nEach revenue or expense has:\n·\tThe name of the revenue or expense.\n·\tA percentage setting (in most cases) where you set either the tax rate you are charging or the amount of funding you are allotting.\n·\tA year-to-date figure showing the up-to-the-moment amount that you've spent or made.\n·\tAn annual estimate of what you will have spent or made at the end of the year at the current budget settings.\n·\tDetailed books showing a monthly breakdown of the revenue or expense. In some cases the book dialog just shows information, but some of the books also allow access to other, more detailed budgeting functions. \n·\tAn advisor who reports current status and/or gives suggestions about what you should do.\nNote: When the Budget window opens automatically at the beginning of a new year, the Year-to-Date column shows the total for the year that just ended and the Annual Estimate column shows estimated cost for the year that is just beginning."
+    },
+    {
+      "id": 85,
+      "title": "Property Taxes",
+      "body": "Property taxes are your main source of cash for maintaining and expanding your city. You can set the overall tax rate for all zones by clicking on the up- and down-arrows. The minimum tax is 0%, the maximum is 20%. Any taxes you set here will be equally applied to all zones. You can independently set the tax rates for residential, commercial and industrial zones in the Property Taxes Books. \nClicking on the Books icon displays a detailed report of the year's past and projected tax income. For each month, the following information is given:\n·\tThe residential zone tax rate and tax amount\n·\tThe commercial zone tax rate and tax amount\n·\tThe industrial zone tax rate and tax amount\n·\tA running total of the taxes that will come due at the end of the year\nAt the bottom of the dialog box, you can set individual tax rates for the three types of zones. If you change the tax rates here, the overall rate as shown in the Budget window will display the average of the three rates.\nClick on Done to close the Property Taxes Books."
+    },
+    {
+      "id": 86,
+      "title": "City Ordinances",
+      "body": "This line item is a summary of the costs and revenues of all combined city ordinances. These range from education drives to sales taxes to neighborhood watch to an annual carnival. \nUsually, you, as mayor, must approve and establish these programs, but if your city is doing very well, the City Council may take it upon itself to enact some programs that benefit the city. These programs are viewed and established in the Ordinance window, which can opened from the Budget window by clicking on the Community Programs Book icon. The Ordinance window is described in detail elsewhere in this help file.\nClick Done to return to the Budget window."
+    },
+    {
+      "id": 87,
+      "title": "Bond Payments",
+      "body": "This is the interest you pay on bond issues.\nIf you need cash above and beyond the money you make from property taxes, you can issue municipal bonds, which is basically a loan from your citizens. All bonds are issued for $10,000. The interest you pay on outstanding bonds is prime rate plus 1% plus an additional percentage based on your city's current value and loan rating. \nClicking on the Interest book icon opens a dialog box with detailed information and buttons for extra financial transactions.\nFor each month of the year, the following information in given: (Actual amounts are shown in blue, projected amounts are shown in red.)\n·\tThe bonds you have outstanding\n·\tThe average interest rate you pay on the bonds\n·\tThe monthly amount of interest you pay on the bonds\n·\tThe accumulated total interest paid\nShow Bonds displays:\n·\tYour city's current loan rating\n·\tThe total number of bonds you have outstanding\n·\tThe current interest rate the bank is paying on your account\n·\tThe interest rate you will pay on a bond if you issue it now\n·\tThe current value of your city (the infrastructure)\nLoan ratings range from AAA to F. Your rating is based on your city value. The higher your rating, the more bonds you can issue and the lower the interest rate you pay on them.\nIssue Bond opens a dialog that tells you the current interest rate for bonds and asks you if you want to issue one. All bonds are $10,000. If you need or want more than $10,000, then you can issue two bonds. If you need or want less, too bad--take the $10,000 and keep what you don't spend in the bank. If your loan rating or city value is too low, you won't be allowed to issue any more bonds.\nRepay Bond opens a dialog that tells you the interest rate on the oldest outstanding bond, and asks if you want to repay it. Bonds are always repaid from the oldest to the newest. During the life of the bond, interest accrues monthly, and is paid out at the end of each year from your city funds. You will pay the interest every year until you repay the bond, so once you're flush with cash, pay them off and get out of debt.\nClicking on Done closes the book."
+    },
+    {
+      "id": 88,
+      "title": "Police Department",
+      "body": "This is the cost and funding level for police departments in your city. You can set the percentage of funding for your departments by clicking on the up- and down-arrows. In general, try to keep police funding as high as possible to prevent rampant crime. Any funding you set will be equally distributed to all police departments. Complete funding for a police station is $100 per year.\nClicking on the Books icon displays a detailed report of the year's past and projected police funding costs. For each month, the following information is given:\n·\tThe number of police stations in the city\n·\tThe funding level you have set\n·\tThe actual monthly cost to fund your stations\n·\tA running total of the yearly cost\nClick Done to close the books."
+    },
+    {
+      "id": 89,
+      "title": "Fire Department",
+      "body": "This is the cost and funding level for fire departments in your city. You can set the percentage of funding for your departments by clicking on the up- and down-arrows. In general, try to keep fire funding as high as possible for both preventing fires and responding to emergencies. Any funding you set will be equally distributed to all fire departments. A fully-funded fire station costs $100 per year.\nClicking on the Books icon displays a detailed report of the year's past and projected fire funding costs. For each month, the following information is given:\n·\tThe number of fire stations in the city\n·\tThe funding level you have set\n·\tThe actual monthly cost to fund your stations\n·\tA running total of the yearly cost\nClick Done to close the books."
+    },
+    {
+      "id": 90,
+      "title": "Health & Welfare",
+      "body": "This is the cost and funding level for medical services in your city. You can set the percentage of funding for your hospitals by clicking on the up- and down-arrows. In general, try to keep funding as high as possible to keep your Sims healthy. If you keep your funding at 100% for several decades, the average life expectancy in your city will increase. Any funding you set will be equally distributed to all hospitals. Complete funding for a hospital is $75 per year.\nClicking on the Books icon displays a detailed report of the year's past and projected medical funding costs. For each month, the following information is given:\n·\tThe number of hospitals in the city\n·\tThe funding level you have set\n·\tThe actual monthly cost to fund your hospitals\n·\tA running total of the yearly cost\nClick Done to close the books."
+    },
+    {
+      "id": 91,
+      "title": "Education",
+      "body": "This is the cost and funding level for education in your city. This funding supports both schools for the children and colleges for higher learning. Without schools, education in your city will be entirely based on verbal lore, and you will be unable to support high-technology industries.\nYou can set the percentage of funding for education by clicking on the up- and down-arrows. Any funding you set here will be equally distributed to all schools and colleges. You can independently set the funding rates for schools and colleges in the Education Books. Complete funding for a school costs $25 per year, and a college costs $100 per year.\nClicking on the Books icon displays a detailed report of the year's past and projected education funding. For each month, the following information is given:\n·\tThe number of schools in the city\n·\tThe funding level for schools\n·\tThe monthly cost to fund schools\n·\tThe number of colleges in the city\n·\tThe funding level for colleges\n·\tThe monthly cost to fund colleges\n·\tA running total of the yearly cost\nAt the bottom of the dialog box, you can set individual funding levels for schools and colleges. If you change the funding levels here, the overall level as shown in the Budget window will display the average of school and college funding levels.\nClick on Done to close the Education books."
+    },
+    {
+      "id": 92,
+      "title": "Transit Authority",
+      "body": "This is the cost and funding level for maintaining the transportation system in your city. This funding maintains roads, rails, highways, subways, bridges and tunnels. Without proper funding, your transit systems will deteriorate and commuting and commerce in your city will fall to pieces.\nYou can set the overall percentage of funding for your transportation systems by clicking on the up- and down-arrows. Any funding you set here will be equally distributed to types of transportation. You can independently set the funding rates for roads, rails, highways, subways, bridges and tunnels in the Transit Authority Books. Complete transit authority funding per year is: \n·\tRoads \t\t$1 per 10 tiles\n·\tRails \t\t$1 per 5 tile\n·\tHighways \t$1 per section (4 tiles)\n·\tSubways \t$2 per 5 tiles\n·\tBridges \t$2 per 5 tiles \n·\tTunnels \t$2 per 5 tiles\nClicking on the Books icon displays a detailed report of the year's past and projected transit authority funding. For each month, the following information is given:\n·\tThe cost of road maintenance\n·\tThe cost of rail maintenance\n·\tThe cost of highway maintenance\n·\tThe cost of subway maintenance\n·\tThe cost of bridge maintenance\n·\tThe cost of tunnel maintenance\n·\tA running total of all transit costs\nAt the bottom of the dialog box, you can set individual funding levels for roads, rails, highways, subways, bridges and tunnels. If you change the funding levels here, the overall level as shown in the Budget window will display the average of all these funding levels.\nClick on Done to close the Transit Authority Books."
+    },
+    {
+      "id": 93,
+      "title": "The Totals",
+      "body": "The bottom of the Budget window shows the totals for:\n·\tYear-to-Date Cash Flow\n·\tEstimated Annual Cash Flow\n·\tCurrent Funds\n·\t(Estimated) End of Year Funds"
+    },
+    {
+      "id": 94,
+      "title": "Ordinance Window",
+      "body": "The Ordinance window is where many community programs and city ordinances can be established and inspected. This window can be opened either by selecting Ordinance from the Windows menu or by clicking on the City Ordinance Book icon in the Budget window.\nThere are five different categories of programs and ordinances: finance, health and safety, education, promotional and other.\nTo enact a program, click in the checkbox to the right of the program's name. The cost or projected revenue will appear to the right of the check. These amounts will vary with the size and development of your city. The Estimated Annual Costs for all programs is provided in the lower-right corner of the window.\nClick Done to return to close the Ordinance window.\nRelated Topics:\nFinance Programs\nSafety & Health Programs\nEducation Programs\nPromotional Programs\nOther Programs\nEstimated Annual Cost"
+    },
+    {
+      "id": 95,
+      "title": "Finance Programs",
+      "body": "1% Sales Tax will add cash to your coffers, but may also inhibit local commerce.\n1% Income Tax is a source of city revenues, but may discourage residential growth, and even cause some tax-haters to move away.\nLegalized Gambling can provide extra money that can be put to good use, but brings with it an increase in crime.\nParking Fines are a small, steady source of the green, but tend to hinder commercial growth a little."
+    },
+    {
+      "id": 96,
+      "title": "Safety & Health Programs",
+      "body": "A Volunteer Fire Department can be an economical way to fight fires in small communities, but can't replace the professionals in a big city or during a forest fire.\nA Public Smoking Ban can increase the overall health level in your city and eventually increase the average life expectancy, but will cost a small fee to administer.\nFree Clinics increase the overall health level in the city, but free clinics aren't free--at least not to you.\nJunior Sports increases the overall health level of the youth of your city."
+    },
+    {
+      "id": 97,
+      "title": "Education Programs",
+      "body": "A Pro-Reading Campaign will increase the overall education level in your city, preparing it for an influx of new, high-tech industries.\nAn Anti-Drug Campaign can help reduce crime.\nProviding CPR Training as a service to your Sims increases the overall level of health in your city.\nNeighborhood Watch helps reduce crime in residential areas, but at a price."
+    },
+    {
+      "id": 98,
+      "title": "Promotional Programs",
+      "body": "Tourism Advertising may or may not pay off in bringing visitors with their loose dollars to your fair city. If you do advertise for tourists, make sure you have the right attractions, like marinas, stadiums, parks, zoos, rivers, etc.\nBusiness Advertising can bring new industry into town, but make sure you can support the businesses with ample water, power, transportation, and enough residential and commercial space to hold the influx of new citizens. And low taxes won't hurt, either.\nCity Beautification is good publicity with neighboring cities, and increases residential desirability and land value.\nAn Annual Carnival can increase tourist trade and local commerce, and show your Sims a darn good time. The size, cost and benefit of the carnival varies with your city size."
+    },
+    {
+      "id": 99,
+      "title": "Other Programs",
+      "body": "Energy Conservation established an educational drive to conserve electricity by, among other things, adding insulation to homes and water heaters. This program takes a few years to ramp up to full effect, but will eventually allow your power plants to power up to 15% more buildings.\nDeclaring your city a Nuclear Free Zone costs nothing, but can make some of your citizens feel safer, and may even attract new citizens to your fair town. It's a small plus for residential desirability and a small minus for industry. A Nuclear Free Zone will not stop the military from building missile silos or basing nuclear weapons near your city if you give them permission to build a base.\nHomeless Shelters are expensive, but decrease the number of homeless people and increase the number of residents, increasing the labor pool for commerce and industry and marginally increasing land value.\nPollution Controls slightly lower the amount of industrial pollution in your city, but also makes the city slightly less desirable to industry."
+    },
+    {
+      "id": 100,
+      "title": "Estimated Annual Cost",
+      "body": "This section of the ordinance window summarizes the cost or income from each category, and gives both year-to-date and full-year estimated totals."
+    },
+    {
+      "id": 101,
+      "title": "Population Window",
+      "body": "The Population window displays graphs of statistics about your city's population. It can be opened by selecting Population from the Windows menu. It can also be opened with the Population button on the City toolbar. \nThe Population window can be moved around the screen by clicking and dragging the Title bar. It can be closed by double-clicking the upper-left corner. The three buttons on the bottom of the window let you choose between three different population-related graphic displays:\nPopulation shows the age distribution of your population, and gives the percentage of the population that is your potential work force.\nHealth shows the Life Expectancy (LE) of your population, by age, and summarizes the LE of your work force. \nEducation shows the average education level of your citizens at various ages, expressed in their Education Quotient (EQ). A high EQ attracts high-tech industry to your city. EQ is affected by the presence of schools, colleges, libraries and museums."
+    },
+    {
+      "id": 102,
+      "title": "Industries Window",
+      "body": "The Industries window displays graphs of statistics about your city's industry. It can be opened by selecting Industry from the Windows menu. It can also be opened with the Industry button on the City toolbar. \nThe Industries window can be moved around the screen by clicking and dragging the Title bar. It can be closed by double-clicking the upper-left corner. The three buttons on the bottom of the window let you choose between three different industry-related graphic displays:\nRatios shows the distribution of various different types of industries in your city.\nTax Rates shows the rate at which various industries are taxed. This is the property tax for industry as set in the Budget window. You can change the rate for individual industries by dragging the blue bar to the right (increase tax) or left (decrease tax). You may want to lower taxes on an industry to encourage its growth within your city. You may want to increase taxes to discourage an industry, or to fine it for causing excess pollution.\nDemand shows a graph of which industries' products are in demand nationally."
+    },
+    {
+      "id": 103,
+      "title": "Graphs Window",
+      "body": "The Graphs window displays statistical graphs about many elements of your city. It can be opened by selecting Graphs from the Windows menu. It can also be opened- with the Graphs button on the City toolbar. \nThe Graphs window can be moved around the screen by clicking and dragging the Title bar. It can be closed by double-clicking the upper-left corner. The many buttons on the bottom of the window let you toggle on and off various graphic displays. Click on the 1 year, 10 year or 100 year button to set the time scale for the graphs.\nEach graph:\n·\tIs shown in a different color\n·\tHas a \"marker\" letter or symbol at its right end to help you identify it\n·\tIs followed by a number that gives its current value\nCity Size, marked with an \"S,\" is the total city population.\nResidents, marked with a \"R,\" shows the population that isn't part of the job market, including children, elderly and spouses not employed outside of the home.\nCommerce, marked with a  \"C,\" shows the number of people employed in commercial jobs.\nIndustry, marked with an \"I,\" shows the number of people employed in industrial jobs.\nTraffic, marked with a \"T,\" shows the average density of your road network, including buses but not trains or subways. For this graph, traffic is considered road congestion, not the total amount of travel.\nPollution, marked with a \"P,\" shows the growth or decline in the general level of pollution in the city.\nValue, marked with a \"V,\" shows the fluctuations of the average land value in the city by graphing the median home price.\nCrime, marked with an \"X,\" shows the changing crime rate in your city.\nPower%, marked with a \"p,\" shows the remaining capacity of your power plant(s). When you get to 0 you'll start to have brownouts.\nWater%, marked with a \"w,\" shows the remaining capacity of your water system. When you get to 0 you'll need more wells and pumps.\nHealth, marked with an \"h,\" shows the growth or decline of the overall health level of the citizens of your city.\nEducation, marked with an \"e,\" shows the ever-changing average level of education that the citizens of your city have reached.\nUnemployment (Unemp.), marked with a \"u,\" shows the changing number of people that are out of work in your city.\nGross National Product (GNP), marked with a \"g,\" shows the total value of goods and services produced by the residents of SimNation. This affects the market for industrial goods produced in your city.\nNational Population (Nat'l Pop), marked with an \"n,\" shows the changes in SimNation's total population.\nFed Rate, marked with \"%,\" is the prime interest rate as set by SimNation's Federal Reserve Board."
+    },
+    {
+      "id": 104,
+      "title": "Neighbors Window",
+      "body": "The Neighbors window displays your city's population along with the population of its neighboring cities and the total population of SimNation. Use this window to compare your city with the cities that you compete with for people and other resources, and to see just how big a part of the whole nation you are (or aren't).\nThe Neighbors window can be opened by selecting Neighbors from the Windows menu. It can also be opened with the Neighbors button on the City toolbar. \nYou can move the window around on the screen by clicking and dragging the Title bar."
+    },
+    {
+      "id": 105,
+      "title": "Power Plant Dialog Box",
+      "body": "COAL POWER - coal plants generate large amounts of vile black smoke that will cover your buildings in soot.  Your citizens may start complaining when they have to repaint their buildings every two years.\nHYDRO ELECTRIC - water generators are very clean and efficient, but require a large investment of capital.  They require only minimal maintenance.\nOIL POWER - the use of oil power fluctuates with the cost of petroleum.  It is marginally cleaner than coal power.\nGAS POWER - natural gas is much cleaner than coal, but very expensive.  Many cities save their gas plants for reserve power due to their cost.\nNUCLEAR POWER - nuclear power is clean, efficient and relatively cheap.  Unfortunately, there is always the risk of a deadly meltdown.\nWIND POWER - very clean and relatively reliable, wind power is less cost-effective than solar power.\nSOLAR POWER - solar power is clean and cheap but unreliable.  Cloudy seasons will leave your citizens shivering without light.\nMICROWAVE RECEIVER DISH - launch a satellite to collect solar power, then beam it down to Earth.  Microwave power is very efficient, clean and reliable.  Unfortunately, the effects of a mis-targeted beam are as yet unknown.\nFUSION POWER - Fusion energy is clean, reliable, efficient, and expensive.  Accidents may destroy the plant but will not spread radioactive havoc."
+    },
+    {
+      "id": 106,
+      "title": "Arcology Dialog Box",
+      "body": "The Plymouth Arco is \"Solid as a Rock\", or so claims Plymouth Arcologies, Inc.  It is known that they have stood through several earthquakes, notably in the NeoRepublic of Mexico and the Taiwan CoProsperity Region.  Plymouth Arcologies are designed primarily to support heavy industries, as witness Greenland Motors, maker of the Narwhal 3000.  This might not be such a good choice if you are overly concerned about pollution.\nPlymouth Arcos cost $100,000 and can attract up to 55,000 residents.\nThe Forest Arcology is named for its attractive forest setting on the top level.  Throughout the structure, citizens utilize recycling, operate ecologically sound industries, and maintain a rich verbal heritage that replaces television and radio.  Unfortunately, the youth of Forest Arcos are bored silly and roam out into your city where they stare mindlessly at soap operas and sports programs displayed in the electronics department at local malls.\nBuilding a Forest Arcology costs $120,000 and can attract up to 30,000 residents.\n'Darco' is slang for \"De-Urbanized Arcological Construct\".  Originally designed by the twisted genius of Dante McCallavre, the artist/architect proclaimed it a reactionary response to the rigid, archetypal Arcologies of his day.  No one really knows what this means, and many engineers are frankly baffled at how the thing stays standing.  Inside, the ill-lit corridors twist into odd, meandering corkscrews that mysteriously turn back on themselves.  There are rumors that a strange sub-species of man inhabits the air ducts.\nDarcos cost $150,000 and can attract up to 45,000 brave souls. \n'Launch' Arcologies were nicknamed for their resemblance to modern orbital launchers.  The resemblance is not entirely coincidental, as sophisticated methods of biological support were necessary to oxygenate and feed the thousands of inhabitants. While never tested, the manufacturers claim the occupants could stay self-contained for up to two decades.  The sides of the Arcology are equipped with vernier jets to stabilize the structure during storms and earthquakes.  A small nuclear facility independently powers the building; spare energy is stored by electrolyzing water into two tanks for oxygen and hydrogen.\nThe 'Launch Arco' is the largest, costing $200,000 and holding 65,000 inhabitants.  Build enough of these and you may discover the final secret of SimEarth¨."
+    },
+    {
+      "id": 107,
+      "title": "File Menu",
+      "body": "This menu has the commands for file management, starting new games and scenarios and quitting SimCity 2000. \nRelated Topics:\nLoad City\nNew City\nEdit New Map\nLoad Scenario\nSave City\nSave City As...\nExit"
+    },
+    {
+      "id": 108,
+      "title": "Load City",
+      "body": "Opens a file-loading dialog box allowing you to load in and play a previously-saved SimCity 2000 city. This command can also be used to import a city from SimCity or SimCity Classic."
+    },
+    {
+      "id": 109,
+      "title": "New City",
+      "body": "First asks if you want to save your existing city, then generates a new, empty terrain, prompts you for the city's name and game level, then begins the game."
+    },
+    {
+      "id": 110,
+      "title": "Edit New Map",
+      "body": "First asks you if you want to save your existing city, then generates a new, empty terrain and provides you with the tools to customize and/or regenerate the terrain to your heart's content--without being charged. Once you start a game it will cost you to change the terrain."
+    },
+    {
+      "id": 111,
+      "title": "Load Scenario",
+      "body": "Opens a dialog box that allows you to view all the different scenarios, then select one."
+    },
+    {
+      "id": 112,
+      "title": "Save City",
+      "body": "Saves the current city to disk under the same name and in the same place as it was last saved. If it hasn't been saved before, the Save City As... dialog box will open, allowing you to name/rename the city and choose the destination disk and directory or folder."
+    },
+    {
+      "id": 113,
+      "title": "Save City As...",
+      "body": "Opens a dialog box that allows you to name/rename a city and choose the disk and directory or folder where you want to save it."
+    },
+    {
+      "id": 114,
+      "title": "Exit",
+      "body": "Rips SimCity from your computer's memory and makes it go away until you're ready to resume your mayoral responsibilities. It will first ask if you want to save your existing city."
+    },
+    {
+      "id": 115,
+      "title": "Speed Menu",
+      "body": "This menu has the commands for setting the simulation to different speeds, including pause. The currently set speed will be marked by a check mark. Actual speeds will vary, depending on your computer, its microprocessor and its clock speed.\nRelated Topics:\nPause\nTurtle\nLlama\nCheetah"
+    },
+    {
+      "id": 116,
+      "title": "Pause",
+      "body": "Stops time in the simulation."
+    },
+    {
+      "id": 117,
+      "title": "Turtle",
+      "body": "Sets the simulation to run slower than molasses on a cold day."
+    },
+    {
+      "id": 118,
+      "title": "Llama",
+      "body": "Sets the simulation to run at a medium speed."
+    },
+    {
+      "id": 119,
+      "title": "Cheetah",
+      "body": "Sets the simulation to run as fast as your computer will go."
+    },
+    {
+      "id": 120,
+      "title": "Options Menu",
+      "body": "This menu controls a number of simulation and sound options so you can tailor the game to your style of play. Options that are active have a check mark next to them.\nRelated Topics:\nAuto-Budget\nAuto-Goto\nSound Effects\nMusic"
+    },
+    {
+      "id": 121,
+      "title": "Auto-Budget",
+      "body": "When selected, Auto-Budget stops the Budget window from opening at the end of each year, and automatically repeats the previous budget."
+    },
+    {
+      "id": 122,
+      "title": "Auto-Goto",
+      "body": "When active, Auto-Goto automatically centers the City window over an important occurrence, such as a disaster. When inactive, you will still receive messages to notify of important goings on in your city."
+    },
+    {
+      "id": 123,
+      "title": "Sound Effects",
+      "body": "Toggles sound effects on and off. The audio quality of the sound effects will vary greatly depending on the sound capabilities of your computer."
+    },
+    {
+      "id": 124,
+      "title": "Music",
+      "body": "Toggles the musical soundtrack on and off. The audio quality of the music will vary greatly depending on the sound capabilities of your computer."
+    },
+    {
+      "id": 125,
+      "title": "Disasters Menu",
+      "body": "This menu lets you activate various disasters, or disable them entirely. For more information on disasters, see Dealing with Disasters in the Strategies section below.\nRelated Topics:\nFire\nFlood\nAir Crash\nTornado\nEarthquake\nMonster\nHurricane\nRioters\nNo Disasters"
+    },
+    {
+      "id": 126,
+      "title": "Fire",
+      "body": "Causes a fire to break out somewhere within the city limits."
+    },
+    {
+      "id": 127,
+      "title": "Flood",
+      "body": "Causes a wave of raised water to come in off the coast or down a river, washing away anything that isn't tied down."
+    },
+    {
+      "id": 128,
+      "title": "Air Crash",
+      "body": "Causes an airplane to crash somewhere within the city limits."
+    },
+    {
+      "id": 129,
+      "title": "Tornado",
+      "body": "Sets a tornado loose to wreak havoc across the city limits."
+    },
+    {
+      "id": 130,
+      "title": "Earthquake",
+      "body": "Sets the earth to quakin' and the ground to shakin'."
+    },
+    {
+      "id": 131,
+      "title": "Monster",
+      "body": "Releases the terror of the year 2000."
+    },
+    {
+      "id": 132,
+      "title": "Hurricane",
+      "body": "Whips up a monstrous tropical storm.."
+    },
+    {
+      "id": 133,
+      "title": "Rioters",
+      "body": "Sets some angry Sims loose in the city."
+    },
+    {
+      "id": 134,
+      "title": "No Disasters",
+      "body": "Prevents disasters from occurring. No Disasters will not prevent the \"official\" scenario disasters, or stop disasters already in progress.\nNote: All power plants have a 50 year lifespan, and then they blow up. They don't cause fires or spread radiation--they just stop working and collapse. Watch your newspapers for warnings that power plants are getting old. If you have No Disasters active, when power plants reach the end of their lives, they are automatically rebuilt and you are automatically charged. If you don't have enough cash in your city funds to pay for the power plant replacement, it goes boom."
+    },
+    {
+      "id": 135,
+      "title": "Windows Menu",
+      "body": "This menu lets you access the various windows in SimCity 2000. \nRelated Topics:\nMap\nBudget\nOrdinances\nPopulation\nIndustry\nGraphs\nNeighbors"
+    },
+    {
+      "id": 136,
+      "title": "Map",
+      "body": "Opens the Map window for various displays of your entire city."
+    },
+    {
+      "id": 137,
+      "title": "Budget",
+      "body": "Opens the Budget window for fiddling with your city's finances."
+    },
+    {
+      "id": 138,
+      "title": "Ordinances",
+      "body": "Opens the Ordinance window for setting and inspecting various city bonds, bills and ordinances."
+    },
+    {
+      "id": 139,
+      "title": "Population",
+      "body": "Opens the Population window to see a demographic breakdown of the Sims in your city."
+    },
+    {
+      "id": 140,
+      "title": "Industry",
+      "body": "Opens the Industry window to see the different types of industries currently operating in your city, and to set individual tax rates for different industries."
+    },
+    {
+      "id": 141,
+      "title": "Graphs",
+      "body": "Opens the Graphs window to see graphical displays of city data and statistics over time."
+    },
+    {
+      "id": 142,
+      "title": "Neighbors",
+      "body": "Opens the Neighbors window to see how you compare with your surrounding neighbor cities."
+    },
+    {
+      "id": 143,
+      "title": "Newspaper Menu",
+      "body": "This menu lets you set your newspaper delivery rate and read various local papers. Even with both delivery options below turned off, newspapers announcing disasters will be delivered.\nRelated Topics:\nSubscription\nExtra!!!\nThe Newspapers"
+    },
+    {
+      "id": 144,
+      "title": "Subscription",
+      "body": "When active, a newspaper will be delivered (popped up on the screen) twice a year."
+    },
+    {
+      "id": 145,
+      "title": "Extra!!!",
+      "body": "When active, only newspapers that report important occurrences--inventions and major steps in city--growth will be delivered."
+    },
+    {
+      "id": 146,
+      "title": "The Newspapers",
+      "body": "Opens and/or activates the various local newspapers. There will be from none (at the start of a city) to six (in a very large city) different local newspapers. The newspaper that is marked with a circle to left of its name is the paper that will be delivered. Opening a newspaper manually changes it to the one that will be delivered."
+    },
+    {
+      "id": 147,
+      "title": "Help Menu",
+      "body": "This menu lets you access the Windows help system.\nRelated Topics:\nContents\nSearch for Help On...\nUsing Help\nAbout SimCity 2000..."
+    },
+    {
+      "id": 148,
+      "title": "Contents",
+      "body": "Opens the Windows help system to the Contents page."
+    },
+    {
+      "id": 149,
+      "title": "Search for Help On...",
+      "body": "Opens a dialog box that lets you choose a help topic and search for help on it."
+    },
+    {
+      "id": 150,
+      "title": "Using Help",
+      "body": "Opens a help file that explains how to use the Windows Help system."
+    },
+    {
+      "id": 151,
+      "title": "About SimCity 2000...",
+      "body": "Brings up exciting and thrilling information about the game and its makers."
+    },
+    {
+      "id": 152,
+      "title": "Game Play Hints and Tips",
+      "body": "Here are a number of SimCity 2000 hints and tips divided into different subject categories for your hint-hunting convenience. They are presented in a question and answer format.\nRelated Topics:\nProblem with the Tutorial\nPower\nZones\nRoads, Bridges and Transportation\nPorts and Connections\nWater System\nGeneral City-Building Strategies\nIndustry, EQ and Pollution\nArcologies\nMicrosimulation Limitations\nOther Stuff"
+    },
+    {
+      "id": 153,
+      "title": "Problem with the Tutorial",
+      "body": "Q: I'm running the tutorial, and I can't lay down the power plant.\nA: You probably made your zones so big that you used up all your money. Try again with smaller zones."
+    },
+    {
+      "id": 154,
+      "title": "Power",
+      "body": "Q: Do undeveloped zones conduct power?\nA: No. Only tiles that have immediate contact to power (either next to another building or next to a power line) are powered.\nQ: What type of power plant should I use?\nA: If you aren't concerned with initial cost, fusion plants are the most efficient, and don't pollute or cause disasters - like nuclear and microwave. If you are concerned about initial cost, then hydro is a good option. They don't pollute and don't need to be replaced every 50 years. Of course they don't produce a lot of power, so you need a lot of them.\nQ: Why did my power plant blow up?\nA: Power plants (with the exception of hydro and wind) have a 50 year life. After that, they blow up and need to be replaced. Watch the newspapers for warnings that your power plants are getting old.\nQ: Why don't my power plants ever blow up?\nA: If you have disasters off, your power plants are automatically replaced when they reach 50 years of age--if you have the money to replace them. Their replacement cost is deducted from your city treasury."
+    },
+    {
+      "id": 155,
+      "title": "Zones",
+      "body": "Q: Why should I use light zones over heavy zones?\nA: Aesthetics and lifestyle. Not everyone wants to live or work in high rise apartment or office building. Light zones have a lower population, therefore less crime, therefore requires less police protection than heavy zones. If you need to zone an oddly shaped piece of land that wouldn't hold a 2X2 or 3X3 building, you might as well use light instead of heavy and save a little cash.\nQ: Why should I use heavy zones over light zones?\nA: Heavy zoning lets you build a larger population, and a larger population pays more taxes in a given space. Of course, your taxes will take a hit due to the lower property values."
+    },
+    {
+      "id": 156,
+      "title": "Roads, Bridges and Transportation",
+      "body": "Q: How do I get on ramps to work? I can't even place them.\nA: The trick to placing onramps is to follow these steps:\n1.\tLay down your stretch of highway.\n2.\tRun a road along and immediately adjacent to the highway. \n3.\tSelect the Onramp tool and place the onramp at the end of the road. It will automatically hook to the highway.\nRoad adjacent to highway.\tOnramp placed.\nYou can also place onramps between highways and roads that are perpendicular to the highway, and you can use onramps to connect roads to the ends of highways. The trick is to place the highway, then the road, then the onramp.\nQ: What's the difference between causeways, raising bridges, and suspension bridges?\nA: Causeways do not allow ships to pass. Raising bridges and suspension bridges both allow ships to pass. Raising bridges are cheaper than suspension bridges, but can only be a maximum of eleven tiles long.\nQ: What's the difference between a highway bridge and a reinforced bridge?\nA: Highway bridges don't allow ships to pass, but are cheaper.\nQ: How do I place a reinforced bridge?\nA: First, select the Highway tool.  Now, put your mouse cursor over the water where you'd like a reinforced bridge.  If your \"hot spot\" (the area where an object will be placed) is highlighted on the water (see illustration, below left), click and drag across the water.  You should now be offered a reinforced bridge (below, middle).  The illustration below right shows two reinforced bridges next to each other."
+    },
+    {
+      "id": 157,
+      "title": "Ports and Connections",
+      "body": "Q: What's all this stuff about connections?\nA: No city is an island. Not even a SimIsland. For your city to grow and thrive, industry and commerce must be able to ship in raw materials and ship out finished goods. And that means your city need connections. There are four kinds of connections, roads, rails, airports and seaports. Road connections (roads off the edge of the city) and airports help your commercial zones grow. Rail connections (rails off the edge of the city) and seaports help your industry grow. The bigger the city, the more shipping capability you need, and that means more or larger seaports and airports, or more road and rail connections.\nQ: I've zoned a port - why do they keep complaining?\nA: They won't stop complaining until either a runway or pier has been built. \nQ: Why won't my airport grow?\nA: Airports won't grow if they're too small or don't have power. Make your airports at least 4 tiles by 6 tiles, and run plenty of power lines through them. Airports grow all at once, so the whole airport must be powered.\nQ: Why do I have so many air crashes?\nA: You probably have tall buildings in the flight path. It's best to put airports out of population centers, if possible on islands or plateaus."
+    },
+    {
+      "id": 158,
+      "title": "Water System",
+      "body": "Q: I got a million pumps. Why do I still  get water shortages?\nA: There are a few things to consider here. Pumps must be powered to work. They must be hooked to the water grid by pipes. And they produce a lot more water when surrounded by water.\nQ: How much water would a water pump pump if a water pump could pump water?\nA: A water pump surrounded by dry land or next to salt water will service approximately 24 to 36 tiles, depending on the weather. The water that the pump pumps increases by enough for another 24 to 36 tiles for each tile of water (either fresh water or artificial water) that touches it. If a pump is totally surrounded by water--that's eight water tiles--it can pump up to eight times as much as a pump totally surrounded by land.\nQ: I've built several pumps on the edge of my city, but all the water seems to be going to the center of the city. Are the pumps broken?\nA: The simulation calculates the total available water, then distributes it from one place. As long as your pump is powered and hooked to the water grid, it is helping to quench the thirsty masses.\nQ: Where is the best place to build pipes?\nA: Sims automatically build pipes underneath buildings, so all you need to do, is build the pipes that connect them and the pumps. Placing them underneath roads is a very efficient way of connecting buildings to the grid."
+    },
+    {
+      "id": 159,
+      "title": "General City-Building Strategies",
+      "body": "How can I get my city to grow?\n·\tLower taxes\n·\tImprove roads/transportation system\n·\tImprove water system\n·\tIntersperse zones\n·\tImprove land values\n·\tBuild airports (Commercial)\n·\tBuild seaports (Industrial)\n·\tBuild road (Commercial) and rail (Industrial) connections\n·\tLower pollution/crime/traffic\n·\tImprove education/health\n·\tPass Legalized Gambling ordinance (Commercial)\n·\tPass Tourist Advertising ordinance (Commercial)\n·\tPass Business Advertising ordinance (Industrial)\n·\tPass City Beautification ordinance (Tourism)\n·\tPass Annual Carnival ordinance (Tourism, Commercial)\n·\tPass Nuclear Free Zone ordinance (Residential)\n·\tRemove Nuclear Free Zone ordinance (Industrial)\n·\tRemove Parking Fines ordinance (Residential)\n·\tRemove 1% Income Tax ordinance (Residential)\n·\tRemove 1% Sales Tax ordinance (Commercial)\nHow can I increase land value?\n·\tBuild parks, trees, water\n·\tBuild recreational zones\n·\tBuild educational zones\n·\tBuild police, fire, hospitals\n·\tPass City Beautification ordinance\n·\tPass Homeless Shelter ordinance\nHow can I lower pollution?\n·\tLower traffic\n·\tUse solar, hydro, wind, microwave, fusion power\n·\tUse light industrial instead of heavy industrial\n·\tBuild a water treatment plant\n·\tMove polluting buildings to edges of map\n·\tIncrease tax rate on polluting industries\n·\tPass Pollution Control ordinance\nHow do I lower traffic?\n·\tBuild mass transit, especially busses\n·\tIntersperse different zones to keep commutes short\n·\tPass Parking Fines ordinance\nHow do I lower crime?\n·\tBuild police stations\n·\tUse more light zoning\n·\tBuild a prison\n·\tPass Anti-Drug Campaign ordinance\n·\tPass Neighborhood Watch Campaign\nHow do I bring down unemployment?\n·\tZone more industry and commercial zones\n·\tRemove Pollution Control ordinance, if in place\n·\tLower industrial and commercial tax rates\nHow do I increase my city's education level (EQ)?\n·\tBuild schools and colleges\n·\tBuild Libraries and Museums\n·\tPass Pro-Reading Campaign ordinance\n·\tGive tax breaks to high-EQ industries\nHow do I increase my city's health level?\n·\tBuild hospitals\n·\tPass Public Smoking Ban ordinance\n·\tPass Free Clinic ordinance\n·\tPass Junior Sports ordinance\n·\tPass CPR Training ordinance"
+    },
+    {
+      "id": 160,
+      "title": "Industry, EQ and Pollution",
+      "body": "Q: Which industries need the highest EQ?\nA: Aerospace and electronics need a very high EQ. Petrochemicals and automotive need a fairly high EQ. Finance and media need a fair to middling EQ.\nQ: Which industries pollute the most?\nA: Steel/Mining, textiles, petrochemicals and automotive pollute the most, with food, electronics and tourism next in line"
+    },
+    {
+      "id": 161,
+      "title": "Arcologies",
+      "body": "Q: The newspaper just reported that some other city built an arcology. Why can't I?\nA: Once arcologies have been invented, you still must have a population of 120,000 before you can build one.\nQ: How can I improve the conditions in my arcologies?\nA: The same way you'd improve conditions anywhere else. Place parks nearby to increase property value, build a police station to control crime, add water and power. \nQ: Do the Launch Arcos really take off?\nA: You'll just have to find out for yourself."
+    },
+    {
+      "id": 162,
+      "title": "Microsimulation Limitations",
+      "body": "Q: Why do some of my Query boxes give more information than others? For instance, some police stations tell me how many arrests have been made, while others don't.\nA: Many of the buildings, like power plants, fire and police stations, schools, libraries, etc. have their own microsimulation to calculate the local data. For memory and performance reasons, the number of microsimulations is limited to 150. If you build more than 150 buildings that use microsimulations, they will still perform their city-wide function (supply power, lower crime, raise education level, etc.), but they won't show the local data."
+    },
+    {
+      "id": 163,
+      "title": "Other Stuff",
+      "body": "Q: When the simulation is running, I hear crashes and sirens.\nA: This could mean that your SimCity 2000 city has too much traffic and/or crime. On the other hand it could mean that the city you live in has too much traffic and/or crime. Crash sounds also indicate plane crashes.\nQ: Is there a quick way to get rid of rubble?\nA: You can either build power lines over rubble, or you can use the de-zone tool to get rid of the rubble (and the zoning).\nQ: How do I log on to the Maxis BBS?\nA: The phone number is (510) 254-3869. (8-N-1)\nQ: What's that thing flying around my city? It's not a helicopter or an airplane.\nA: That's Captain Hero arriving in the nick of time to fight disasters (sometimes, if you don't have an other disaster preparations).\nQ: What's  that thing swimming around in my marina?\nA: Nessie, of course. She appears when you build marinas and eats an occasional sailboat.\nQ: How can I shoot down that annoying traffic helicopter?\nA: Click on it with the centering tool. But it'll still come back.\nQ: How does the weather affect the game?\nA: Precipitation levels affects the output of water pumps. Clouds affect the output of solar power plants, wind affect the efficiency of wind power, and heat influences the likelihood of riots and fires.\nQ: How do I get more scenarios?\nA: I'm glad you asked that question!  SIMCITY 2000 SCENARIOS VOLUME 1: GREAT DISASTERS is available in better software stores everywhere. If you already have the CD Collection, youve already got all the scenarios that there are. \nQ: How many policemen or firefighters can I dispatch in an emergency?\nA: You can dispatch one police icon for every police station you have and one firefighter icon for every fire station you have. \nQ: How high should I set property taxes?\nA: 7% is safe and steady. Lower it for quick growth, raise it temporarily now and then for a quick buck.\nQ: I didn't enact any ordinances, so why were some of them passed?\nA: In a city that's doing well, your City Council will take it upon themselves to enact an ordinance here or there, to justify their existence."
+    },
+    {
+      "id": 164,
+      "title": "Glossary of Terms",
+      "body": "Sims\nmegalopolises"
+    },
+    {
+      "id": 165,
+      "title": "Sims",
+      "body": "Those lovable electronic lifeforms that live in SimCities."
+    },
+    {
+      "id": 166,
+      "title": "megalopolises",
+      "body": "Or is that \"megalopoli?\""
+    }
+  ]
+}

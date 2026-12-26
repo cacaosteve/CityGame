@@ -1654,10 +1654,10 @@ fn ordinances_dialog_hit_tests_rows_only_for_ordinances() {
     state.open_city_info_dialog(CityInfoDialog::Ordinances);
     assert!(state.open_mac_budget_context_help(0x5dc + 18));
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Help));
-    assert_eq!(state.mac_budget_help_selector, Some(0x5ee));
+    assert_eq!(state.help_context_selector, Some(0x5ee));
     state.close_city_info_dialog();
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Ordinances));
-    assert_eq!(state.mac_budget_help_selector, None);
+    assert_eq!(state.help_context_selector, None);
 }
 
 #[test]
@@ -3087,7 +3087,7 @@ fn mac_budget_help_returns_to_review_without_finishing_it() {
     assert!(state.open_mac_budget_context_help(0x521));
 
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Help));
-    assert_eq!(state.mac_budget_help_selector, Some(0x521));
+    assert_eq!(state.help_context_selector, Some(0x521));
     assert!(state.mac_loop_scheduler.january_budget_review_pending);
     assert_eq!(
         state.mac_loop_scheduler.january_budget_review_started_at,
@@ -3097,7 +3097,7 @@ fn mac_budget_help_returns_to_review_without_finishing_it() {
     state.close_city_info_dialog();
 
     assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Budget));
-    assert_eq!(state.mac_budget_help_selector, None);
+    assert_eq!(state.help_context_selector, None);
     assert!(state.mac_loop_scheduler.january_budget_review_pending);
     assert_eq!(
         state.mac_loop_scheduler.january_budget_review_started_at,

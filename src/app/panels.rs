@@ -2844,7 +2844,8 @@ mod population_window_tests {
             h: 480.0,
         };
         let mut solids = Vec::new();
-        state.push_win95_industry_panel(rect, &mut solids, 0.0);
+        let mut images = Vec::new();
+        state.push_win95_industry_panel(None, rect, &mut solids, &mut images, 0.0);
         assert_eq!(solids[0].color, WIN95_GRAPH_FACE);
         solids.clear();
         state.push_win95_population_panel(rect, &mut solids, 0.0);

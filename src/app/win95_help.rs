@@ -162,7 +162,7 @@ pub(super) fn show_index(selector: Option<u16>) -> u16 {
     let mut current = state(selector);
     current.index_mode = true;
     current.list_page = 0;
-    current.selected_keyword = None;
+    current.selected_keyword = Some(0);
     current.selected_index_target = 0;
     encode_state(current)
 }
@@ -223,6 +223,7 @@ pub(super) fn move_index_page(selector: Option<u16>, delta: i8) -> u16 {
         .list_page
         .saturating_add_signed(isize::from(delta))
         .min(last_page);
+    current.selected_keyword = Some(current.list_page * TOPICS_PER_PAGE);
     encode_state(current)
 }
 

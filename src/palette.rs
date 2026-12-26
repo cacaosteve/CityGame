@@ -104,6 +104,21 @@ impl AnimatedPalette {
         self.frames[index as usize][frame]
     }
 
+    pub(crate) fn mac_palette_colors(&self, fast_phase: u8, slow_phase: u8) -> [Color; 256] {
+        let mut colors = self.primary;
+        for (offset, color) in colors[155..204].iter_mut().enumerate() {
+            let source = mac_permutation_source(&MAC_PALETTE_49_MAP, offset, fast_phase % 8);
+            let [r, g, b] = MAC_CLUT_500_RGB[source];
+            *color = Color { r, g, b, a: 255 };
+        }
+        for (offset, color) in colors[224..239].iter_mut().enumerate() {
+            let source = mac_permutation_source(&MAC_PALETTE_15_MAP, offset, slow_phase % 2);
+            let [r, g, b] = MAC_CLUT_501_RGB[source];
+            *color = Color { r, g, b, a: 255 };
+        }
+        colors
+    }
+
     pub fn nearest_index(&self, pixel: [u8; 4]) -> Option<u8> {
         if pixel[3] == 0 {
             return None;
@@ -444,13 +459,7 @@ impl AnimatedPalette {
         self.apply_cycle_at_rate(start, end, order, 1);
     }
 
-    fn apply_cycle_at_rate(
-        &mut self,
-        start: u8,
-        end: u8,
-        order: &[u8],
-        frame_hold: usize,
-    ) {
+    fn apply_cycle_at_rate(&mut self, start: u8, end: u8, order: &[u8], frame_hold: usize) {
         let order_len = order.len().max(1);
         for index in start..=end {
             let count = self.frame_count[index as usize];
@@ -484,6 +493,92 @@ pub fn bake_lane_dash_sprite(pixels: &mut RgbaImage) {
         }
     }
 }
+
+fn mac_permutation_source(map: &[usize], destination_offset: usize, phase: u8) -> usize {
+    let mut source = destination_offset;
+    for _ in 0..phase {
+        source = map[source];
+    }
+    source
+}
+
+const MAC_PALETTE_49_MAP: [usize; 49] = [
+    1, 2, 3, 4, 5, 6, 7, 0, 9, 10, 11, 12, 13, 14, 15, 8, 17, 18, 19, 20, 21, 22, 23, 16, 25, 26,
+    27, 24, 28, 36, 29, 30, 31, 32, 33, 34, 35, 40, 37, 38, 39, 48, 41, 42, 43, 44, 45, 46, 47,
+];
+
+const MAC_PALETTE_15_MAP: [usize; 15] = [1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 14];
+
+const MAC_CLUT_500_RGB: [[u8; 3]; 49] = [
+    [0, 0, 155],
+    [0, 0, 155],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [0, 0, 0],
+    [0, 0, 0],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [0, 0, 155],
+    [0, 0, 155],
+    [0, 0, 155],
+    [0, 0, 155],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [140, 140, 140],
+    [64, 16, 3],
+    [64, 16, 3],
+    [255, 15, 17],
+    [255, 249, 6],
+    [0, 0, 0],
+    [92, 119, 255],
+    [73, 69, 255],
+    [39, 32, 255],
+    [16, 10, 255],
+    [99, 155, 255],
+    [92, 119, 255],
+    [73, 69, 255],
+    [39, 32, 255],
+    [49, 62, 255],
+    [35, 39, 255],
+    [35, 39, 255],
+    [35, 39, 255],
+    [155, 135, 71],
+    [128, 69, 19],
+    [112, 60, 17],
+    [80, 43, 12],
+    [155, 135, 71],
+    [80, 74, 67],
+    [64, 62, 62],
+    [155, 135, 71],
+];
+
+const MAC_CLUT_501_RGB: [[u8; 3]; 16] = [
+    [201, 2, 2],
+    [0, 0, 0],
+    [224, 220, 20],
+    [0, 0, 0],
+    [2, 176, 1],
+    [0, 0, 0],
+    [8, 8, 208],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+];
 
 pub fn animated_sprite_id(base_id: u32, frame: u8) -> u32 {
     if frame == 0 {
@@ -1135,16 +1230,7 @@ pub fn frame_count_from_index(color: u8) -> u8 {
     ) {
         return 8;
     }
-    if matches!(
-        color,
-        195 | 196
-            | 197
-            | 198
-            | 220
-            | 221
-            | 222
-            | 223
-    ) {
+    if matches!(color, 195 | 196 | 197 | 198 | 220 | 221 | 222 | 223) {
         return 4;
     }
     if (224..=237).contains(&color) || color == 239 {

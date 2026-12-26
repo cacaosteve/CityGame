@@ -1270,6 +1270,11 @@ impl ViewerState {
         ((self.anim_time * frames_per_second).floor() as u64 % ANIMATION_CYCLE_FRAMES as u64) as u8
     }
 
+    pub(super) fn mac_palette_phases(&self) -> Option<(u8, u8)> {
+        (self.engine_fidelity == EngineFidelity::Mac68k)
+            .then(|| self.mac_loop_scheduler.palette_phases())
+    }
+
     fn underground_surface_building_at(&self, x: usize, y: usize) -> u8 {
         if self.city.dispatch_actor_at(x, y).is_some() {
             return 0;

@@ -15,6 +15,10 @@ struct FragmentOut {
     @location(1) palette_index: vec4<u32>,
 };
 
+struct PaletteLookup {
+    colors: array<vec4<f32>, 256>,
+};
+
 @vertex
 fn vs_main(input: VertexIn) -> VertexOut {
     var out: VertexOut;
@@ -27,6 +31,7 @@ fn vs_main(input: VertexIn) -> VertexOut {
 @group(0) @binding(0) var sprite_texture: texture_2d<f32>;
 @group(0) @binding(1) var sprite_sampler: sampler;
 @group(1) @binding(0) var sprite_indices: texture_2d<f32>;
+@group(1) @binding(1) var<uniform> palette_lookup: PaletteLookup;
 
 @fragment
 fn fs_main(input: VertexOut) -> FragmentOut {
@@ -40,9 +45,16 @@ fn fs_main(input: VertexOut) -> FragmentOut {
         0,
     );
     var out: FragmentOut;
-    out.color = texel * input.color;
-    let identity_color = all(input.color == vec4<f32>(1.0)) && texel.a >= 0.999;
-    let known = source.g > 0.5 && identity_color;
-    out.palette_index = vec4<u32>(u32(round(source.r * 255.0)), select(0u, 1u, known), 0u, 255u);
+    let source_known = source.g > 0.5 && texel.a >= 0.999;
+    let index = u32(round(source.r * 255.0));
+    let animated = (index >= 155u && index <= 203u) || (index >= 224u && index <= 238u);
+    let known_for_shadow = source_known
+        && all(input.color == vec4<f32>(1.0));
+    out.color = select(
+        texel * input.color,
+        palette_lookup.colors[index] * input.color,
+        source_known && animated,
+    );
+    out.palette_index = vec4<u32>(index, select(0u, 1u, known_for_shadow), 0u, 255u);
     return out;
 }

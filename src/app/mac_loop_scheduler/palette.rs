@@ -9,6 +9,9 @@ pub(in crate::app) struct MacPaletteTrack {
     pub(in crate::app) deadline: u32,
     /// True after an odd number of native current/alternate swaps.
     pub(in crate::app) alternate: bool,
+    /// Number of times the native ColorTable permutation has been applied.
+    /// This is a palette-content phase, not the pointer-swap parity.
+    pub(in crate::app) phase: u8,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,10 +37,12 @@ impl MacPaletteSchedule {
             fast: MacPaletteTrack {
                 deadline: fast,
                 alternate: false,
+                phase: 0,
             },
             slow: MacPaletteTrack {
                 deadline: slow,
                 alternate: false,
+                phase: 0,
             },
         }
     }
@@ -58,12 +63,14 @@ impl MacPaletteSchedule {
         if tick() >= self.fast.deadline {
             self.fast.deadline = tick().wrapping_add(12);
             self.fast.alternate = !self.fast.alternate;
+            self.fast.phase = (self.fast.phase + 1) % 8;
             result.fast_swapped = true;
             result.fast_animated = front_window();
         }
         if tick() >= self.slow.deadline {
             self.slow.deadline = tick().wrapping_add(90);
             self.slow.alternate = !self.slow.alternate;
+            self.slow.phase = (self.slow.phase + 1) % 2;
             result.slow_swapped = true;
             result.slow_animated = front_window();
         }

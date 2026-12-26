@@ -203,6 +203,7 @@ pub(super) fn present_frame(
     if state.dark_appearance {
         ui::apply_dark_window_colors(&mut ui_solids[dialog_solids_start..]);
     }
+    renderer.set_mac_palette_phases(state.mac_palette_phases());
     sync_renderer_to_window(renderer, window);
     let presented = match renderer.render_with_clear_color(
         &sprites,

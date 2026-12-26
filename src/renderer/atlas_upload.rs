@@ -217,10 +217,16 @@ impl<'window> Renderer<'window> {
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("sprite source palette index bind group"),
                 layout: &self.mac_shadow_index_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&index_view),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&index_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: self.mac_palette_buffer.as_entire_binding(),
+                    },
+                ],
             })
         });
 
@@ -332,10 +338,16 @@ impl<'window> Renderer<'window> {
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("animated sprite source index bind group"),
                 layout: &self.mac_shadow_index_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: self.mac_palette_buffer.as_entire_binding(),
+                    },
+                ],
             })
         });
         let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {

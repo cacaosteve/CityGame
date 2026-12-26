@@ -59,6 +59,27 @@ struct Vertex {
     color: [f32; 4],
 }
 
+fn mac_palette_uniform_data(colors: [crate::palette::Color; 256]) -> [[f32; 4]; 256] {
+    std::array::from_fn(|index| {
+        let color = colors[index];
+        [
+            linear_component(color.r),
+            linear_component(color.g),
+            linear_component(color.b),
+            f32::from(color.a) / 255.0,
+        ]
+    })
+}
+
+fn linear_component(value: u8) -> f32 {
+    let component = f32::from(value) / 255.0;
+    if component <= 0.04045 {
+        component / 12.92
+    } else {
+        ((component + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 impl Vertex {
     const ATTRS: [wgpu::VertexAttribute; 3] =
         wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4];
@@ -179,6 +200,7 @@ pub struct Renderer<'window> {
     mac_shadow_background_layout: wgpu::BindGroupLayout,
     mac_shadow_index_layout: wgpu::BindGroupLayout,
     mac_shadow_unknown_index_bind_group: wgpu::BindGroup,
+    mac_palette_buffer: wgpu::Buffer,
     ui_pipeline: wgpu::RenderPipeline,
     bind_group_layout: wgpu::BindGroupLayout,
     atlases: Vec<GpuAtlas>,
@@ -202,6 +224,8 @@ pub struct Renderer<'window> {
     dark_appearance: bool,
     asset_root: PathBuf,
     mac_sprite_pack: bool,
+    mac_palette_enabled: bool,
+    mac_palette_state: Option<(u8, u8)>,
     palette: AnimatedPalette,
 }
 
@@ -431,17 +455,35 @@ impl<'window> Renderer<'window> {
         let mac_shadow_index_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Mac shadow sprite index texture layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ],
             });
+        let blank_palette = [[0.0_f32; 4]; 256];
+        let mac_palette_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Mac animated palette lookup"),
+            contents: bytemuck::cast_slice(&blank_palette),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
         let mac_world_pipeline_layout =
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("Mac indexed world sprite pipeline layout"),
@@ -518,10 +560,16 @@ impl<'window> Renderer<'window> {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("unknown Mac sprite palette index binding"),
                 layout: &mac_shadow_index_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&unknown_index_view),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&unknown_index_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: mac_palette_buffer.as_entire_binding(),
+                    },
+                ],
             });
         let (mac_shadow_pipeline, mac_shadow_background_layout) = mac_shadow::create_pipeline(
             &device,
@@ -575,6 +623,8 @@ impl<'window> Renderer<'window> {
 
         let asset_root = assets.map(|(root, _, _, _)| root).unwrap_or(Path::new(""));
         let palette = AnimatedPalette::load(asset_root)?;
+        let palette_data = mac_palette_uniform_data(palette.mac_palette_colors(0, 0));
+        queue.write_buffer(&mac_palette_buffer, 0, bytemuck::cast_slice(&palette_data));
         let mut renderer = Self {
             surface,
             device,
@@ -586,6 +636,7 @@ impl<'window> Renderer<'window> {
             mac_shadow_background_layout,
             mac_shadow_index_layout,
             mac_shadow_unknown_index_bind_group,
+            mac_palette_buffer,
             ui_pipeline,
             bind_group_layout,
             atlases: Vec::new(),
@@ -611,6 +662,8 @@ impl<'window> Renderer<'window> {
             mac_sprite_pack: asset_root
                 .join("sprites/SPRT_00128_ShapeData/atlas.json")
                 .is_file(),
+            mac_palette_enabled: false,
+            mac_palette_state: None,
             palette,
         };
         if let Some((asset_root, replacement_root, tile_set_root, prefer_replacement)) = assets {
@@ -667,6 +720,8 @@ impl<'window> Renderer<'window> {
             .join("sprites/SPRT_00128_ShapeData/atlas.json")
             .is_file();
         self.palette = AnimatedPalette::load(asset_root)?;
+        self.mac_palette_state = None;
+        self.mac_palette_enabled = false;
         let originals = load_sprite_sources(asset_root)?;
         let mut fallback = Vec::new();
         let mut covered: HashSet<u32> = originals
@@ -1003,6 +1058,26 @@ impl<'window> Renderer<'window> {
         self.palette.traffic_tint_rgba(color_slot, anim_frame)
     }
 
+    pub fn set_mac_palette_phases(&mut self, phases: Option<(u8, u8)>) {
+        let Some(phases) = phases.filter(|_| self.mac_sprite_pack) else {
+            self.mac_palette_enabled = false;
+            self.mac_palette_state = None;
+            return;
+        };
+        if self.mac_palette_state == Some(phases) {
+            return;
+        }
+        let palette_data =
+            mac_palette_uniform_data(self.palette.mac_palette_colors(phases.0, phases.1));
+        self.queue.write_buffer(
+            &self.mac_palette_buffer,
+            0,
+            bytemuck::cast_slice(&palette_data),
+        );
+        self.mac_palette_enabled = true;
+        self.mac_palette_state = Some(phases);
+    }
+
     #[allow(dead_code)]
     pub fn sprite_id_by_index(&self, atlas: usize, index: usize) -> Option<u32> {
         self.atlases
@@ -1082,11 +1157,12 @@ impl<'window> Renderer<'window> {
             b: clear_color[2],
             a: clear_color[3],
         };
-        if has_mac_shadow {
+        let render_indexed_mac_world = has_mac_shadow || self.mac_palette_enabled;
+        if render_indexed_mac_world {
             self.render_world_with_mac_shadows(&mut encoder, &output, &world_sprites, clear);
         }
 
-        let (world_vertices, world_ranges) = if has_mac_shadow {
+        let (world_vertices, world_ranges) = if render_indexed_mac_world {
             (Vec::new(), Vec::new())
         } else {
             self.build_vertices_from_refs(&world_sprites)
@@ -1118,7 +1194,7 @@ impl<'window> Renderer<'window> {
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
-                        load: if has_mac_shadow {
+                        load: if render_indexed_mac_world {
                             wgpu::LoadOp::Load
                         } else {
                             wgpu::LoadOp::Clear(clear)
@@ -1133,7 +1209,7 @@ impl<'window> Renderer<'window> {
             });
 
             if let Some(vertex_buffer) = &world_buffer
-                && !has_mac_shadow
+                && !render_indexed_mac_world
             {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_vertex_buffer(0, vertex_buffer.slice(..));

@@ -256,6 +256,12 @@ impl MacLoopScheduler {
         }
     }
 
+    pub(super) fn palette_phases(&self) -> (u8, u8) {
+        self.palette
+            .map(|palette| (palette.fast.phase, palette.slow.phase))
+            .unwrap_or((0, 0))
+    }
+
     pub(super) fn current_tick(&self) -> u32 {
         Self::sample_tick(self.live_clock, self.clock_origin, self.elapsed)
     }

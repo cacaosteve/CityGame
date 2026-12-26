@@ -22,6 +22,8 @@ pub(super) struct InputState {
     pub(super) shift_down: bool,
     pub(super) ctrl_down: bool,
     pub(super) option_down: bool,
+    /// Win95 Help Index type-ahead prefix.
+    help_index_typeahead: String,
     /// Mac key code `0x0b`, read by `FUN_00002cb2` through `GetKeys` (export 79).
     pub(super) b_down: bool,
     /// Right press that may still become the Win95 shortcut menu (no pan yet).
@@ -49,6 +51,7 @@ impl InputState {
             shift_down: false,
             ctrl_down: false,
             option_down: false,
+            help_index_typeahead: String::new(),
             b_down: false,
             right_press: None,
             mouse_pos: Vec2::ZERO,
@@ -518,6 +521,12 @@ pub(super) fn handle_event(
     city_music: &mut Option<crate::title_music::CityMusic>,
     asset_profile: &crate::asset_profile::AssetProfile,
 ) -> Result<()> {
+    if matches!(
+        event,
+        Event::MouseButtonDown { .. } | Event::MouseButtonUp { .. }
+    ) {
+        input.help_index_typeahead.clear();
+    }
     if input.blocking_file_dialog()
         && matches!(
             &event,
@@ -1005,6 +1014,9 @@ fn handle_keyboard_event(
         }
         return;
     }
+    if handle_win95_help_index_typeahead(&event, state, input) {
+        return;
+    }
     if let Event::KeyDown {
         keycode: Some(keycode),
         keymod,
@@ -1354,6 +1366,74 @@ fn handle_keyboard_event(
             ..
         } => state.camera.y -= 32.0 * input_pixel_scale(window, renderer.size()).y,
         _ => {}
+    }
+}
+
+fn handle_win95_help_index_typeahead(
+    event: &Event,
+    state: &mut ViewerState,
+    input: &mut InputState,
+) -> bool {
+    let index_is_open = state.engine_fidelity.uses_win95()
+        && state.city_info_dialog == Some(CityInfoDialog::Help)
+        && super::super::win95_help::is_index_mode(state.help_context_selector);
+    if !index_is_open {
+        input.help_index_typeahead.clear();
+        return false;
+    }
+
+    let search = |prefix: &str, state: &mut ViewerState| {
+        if let Some(index) = super::super::win95_help::find_keyword_prefix(prefix) {
+            state.help_context_selector =
+                super::super::win95_help::select_keyword(state.help_context_selector, index);
+        }
+    };
+    match event {
+        Event::KeyDown {
+            keycode: Some(Keycode::Escape),
+            repeat: false,
+            ..
+        } if !input.help_index_typeahead.is_empty() => {
+            input.help_index_typeahead.clear();
+            true
+        }
+        Event::KeyDown {
+            keycode: Some(Keycode::Backspace),
+            repeat: false,
+            ..
+        } if !input.help_index_typeahead.is_empty() => {
+            input.help_index_typeahead.pop();
+            search(&input.help_index_typeahead, state);
+            true
+        }
+        Event::KeyDown {
+            keycode: Some(keycode),
+            keymod,
+            repeat: false,
+            ..
+        } if !keymod.intersects(
+            sdl3::keyboard::Mod::LCTRLMOD
+                | sdl3::keyboard::Mod::RCTRLMOD
+                | sdl3::keyboard::Mod::LALTMOD
+                | sdl3::keyboard::Mod::RALTMOD
+                | sdl3::keyboard::Mod::LGUIMOD
+                | sdl3::keyboard::Mod::RGUIMOD,
+        ) =>
+        {
+            let Some(byte) = super::super::pe_cheats::pe_wm_char_for_key(*keycode) else {
+                return false;
+            };
+            let byte = byte.to_ascii_lowercase();
+            if !(byte.is_ascii_alphanumeric() || byte == b' ') {
+                return false;
+            }
+            if input.help_index_typeahead.len() < 40 {
+                input.help_index_typeahead.push(char::from(byte));
+                search(&input.help_index_typeahead, state);
+            }
+            true
+        }
+        _ => false,
     }
 }
 

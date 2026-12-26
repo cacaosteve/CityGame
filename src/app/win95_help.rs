@@ -112,6 +112,10 @@ fn state(selector: Option<u16>) -> PeHelpState {
     }
 }
 
+pub(super) fn is_index_mode(selector: Option<u16>) -> bool {
+    state(selector).index_mode
+}
+
 fn encode_state(state: PeHelpState) -> u16 {
     if state.index_mode {
         PE_HELP_TAG
@@ -182,6 +186,16 @@ pub(super) fn select_keyword(selector: Option<u16>, index: usize) -> Option<u16>
         current.selected_index_target = 0;
         encode_state(current)
     })
+}
+
+pub(super) fn find_keyword_prefix(prefix: &str) -> Option<usize> {
+    let prefix = prefix.trim().to_ascii_lowercase();
+    if prefix.is_empty() {
+        return None;
+    }
+    index_entries()
+        .iter()
+        .position(|entry| entry.term.to_ascii_lowercase().starts_with(&prefix))
 }
 
 pub(super) fn select_index_target(selector: Option<u16>, target: u8) -> Option<u16> {

@@ -873,6 +873,7 @@ pub(super) fn drain_commands(
             | AppCommand::ToggleBalloonHelp
             | AppCommand::StartDisaster(_)
             | AppCommand::OpenCityInfo(_)
+            | AppCommand::OpenWin95HelpSearch
             | AppCommand::OpenMacPaper(_)
             | AppCommand::PeDebug(_)
             | AppCommand::OpenPeAbout

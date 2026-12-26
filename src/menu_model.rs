@@ -71,6 +71,7 @@ pub const CMD_TOGGLE_NEWSPAPER_SUBSCRIPTION: i32 = 70;
 pub const CMD_OPEN_COURIER: i32 = 71;
 pub const CMD_TOGGLE_NEWSPAPER_EXTRA: i32 = 72;
 pub const CMD_OPEN_HELP: i32 = 80;
+pub const CMD_SEARCH_HELP: i32 = 84;
 pub const CMD_TOGGLE_BALLOON_HELP: i32 = 81;
 /// Win95 `ID_APP_ABOUT` (`0xe140`), the last Help row of MENU 2 and MENU 3.
 pub const CMD_PE_ABOUT: i32 = 82;
@@ -157,8 +158,9 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
         ];
     }
     if menu.title == "Help" && !checks.mac_fidelity {
-        // MENU 3 rows. Contents and Search both reach `CWinApp::WinHelp`
-        // `HELP_FINDER`; CityGame opens its extracted Win95 topic browser.
+        // MENU 3 rows. Native Contents and Search both reach
+        // `CWinApp::WinHelp(HELP_FINDER)`. CityGame routes Contents to the
+        // extracted topic list and Search to its extracted keyword index.
         // Using Help is Windows' own WinHelp tutorial. Scenario Progress is
         // a host-only addition.
         let pe_row = |id, label| MenuEntry::Command {
@@ -169,7 +171,7 @@ pub fn visible_items(menu: &MenuDef, checks: MenuCheckState) -> Vec<MenuEntry> {
         };
         return vec![
             pe_row(CMD_OPEN_HELP, "Contents"),
-            pe_row(CMD_OPEN_HELP, "Search For Help On..."),
+            pe_row(CMD_SEARCH_HELP, "Search For Help On..."),
             pe_row(CMD_PE_USING_HELP, "Using Help"),
             MenuEntry::Separator,
             pe_row(CMD_PE_ABOUT, "About SimCity 2000..."),

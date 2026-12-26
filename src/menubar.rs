@@ -481,7 +481,7 @@ mod tests {
             rows,
             vec![
                 Some((CMD_OPEN_HELP, "Contents")),
-                Some((CMD_OPEN_HELP, "Search For Help On...")),
+                Some((CMD_SEARCH_HELP, "Search For Help On...")),
                 Some((CMD_PE_USING_HELP, "Using Help")),
                 None,
                 Some((CMD_PE_ABOUT, "About SimCity 2000...")),

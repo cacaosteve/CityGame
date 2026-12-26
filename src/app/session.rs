@@ -1319,6 +1319,16 @@ impl ViewerState {
                 }
                 effect.update_title = true;
             }
+            AppCommand::OpenWin95HelpSearch => {
+                if self.engine_fidelity.uses_win95() {
+                    if self.city_info_dialog != Some(CityInfoDialog::Help) {
+                        self.open_city_info_dialog(CityInfoDialog::Help);
+                    }
+                    self.help_context_selector =
+                        Some(super::win95_help::show_index(self.help_context_selector));
+                }
+                effect.update_title = true;
+            }
             AppCommand::PeDebug(index) => {
                 self.run_pe_debug_command(*index);
                 effect.update_title = true;

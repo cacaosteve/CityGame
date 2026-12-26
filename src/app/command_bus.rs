@@ -136,6 +136,7 @@ pub(super) enum AppCommand {
     InspectHoverTile,
     ReturnToTitle,
     OpenCityInfo(CityInfoDialog),
+    OpenWin95HelpSearch,
     OpenMacPaper(u8),
     PeDebug(u8),
     OpenPeAbout,
@@ -298,6 +299,7 @@ pub(super) fn app_command_for_menu_command(command: i32) -> Option<AppCommand> {
             AppCommand::PeDebug((command - menu_model::CMD_PE_DEBUG_FIRST) as u8)
         }
         80 => AppCommand::OpenCityInfo(CityInfoDialog::Help),
+        menu_model::CMD_SEARCH_HELP => AppCommand::OpenWin95HelpSearch,
         81 => AppCommand::ToggleBalloonHelp,
         menu_model::CMD_PE_ABOUT => AppCommand::OpenPeAbout,
         menu_model::CMD_PE_USING_HELP => return None,

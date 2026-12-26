@@ -1,0 +1,915 @@
+[
+  {
+    "term": "About SimCity 2000...",
+    "topic_ids": [
+      151
+    ]
+  },
+  {
+    "term": "Air Crash",
+    "topic_ids": [
+      128
+    ]
+  },
+  {
+    "term": "Arcologies",
+    "topic_ids": [
+      161
+    ]
+  },
+  {
+    "term": "Arcology Dialog Box",
+    "topic_ids": [
+      106
+    ]
+  },
+  {
+    "term": "Auto-Budget",
+    "topic_ids": [
+      121
+    ]
+  },
+  {
+    "term": "Auto-Goto",
+    "topic_ids": [
+      122
+    ]
+  },
+  {
+    "term": "Bond Payments",
+    "topic_ids": [
+      87
+    ]
+  },
+  {
+    "term": "Budget",
+    "topic_ids": [
+      137
+    ]
+  },
+  {
+    "term": "Budget Window",
+    "topic_ids": [
+      83
+    ]
+  },
+  {
+    "term": "Budget Window Button",
+    "topic_ids": [
+      34
+    ]
+  },
+  {
+    "term": "Bulldozer",
+    "topic_ids": [
+      7
+    ]
+  },
+  {
+    "term": "Center",
+    "topic_ids": [
+      28,
+      61
+    ]
+  },
+  {
+    "term": "Cheetah",
+    "topic_ids": [
+      119
+    ]
+  },
+  {
+    "term": "City Form",
+    "topic_ids": [
+      65
+    ]
+  },
+  {
+    "term": "City Industry Window Button",
+    "topic_ids": [
+      32
+    ]
+  },
+  {
+    "term": "City Ordinances",
+    "topic_ids": [
+      86
+    ]
+  },
+  {
+    "term": "City Services",
+    "topic_ids": [
+      20,
+      73
+    ]
+  },
+  {
+    "term": "City Window",
+    "topic_ids": [
+      75
+    ]
+  },
+  {
+    "term": "Coast",
+    "topic_ids": [
+      43
+    ]
+  },
+  {
+    "term": "Commercial Zones",
+    "topic_ids": [
+      17
+    ]
+  },
+  {
+    "term": "Contents",
+    "topic_ids": [
+      148
+    ]
+  },
+  {
+    "term": "Crime",
+    "topic_ids": [
+      70
+    ]
+  },
+  {
+    "term": "Demand Indicator",
+    "topic_ids": [
+      41
+    ]
+  },
+  {
+    "term": "Disasters Menu",
+    "topic_ids": [
+      125
+    ]
+  },
+  {
+    "term": "Done",
+    "topic_ids": [
+      63
+    ]
+  },
+  {
+    "term": "Earthquake",
+    "topic_ids": [
+      130
+    ]
+  },
+  {
+    "term": "Edit New Map",
+    "topic_ids": [
+      110
+    ]
+  },
+  {
+    "term": "Education",
+    "topic_ids": [
+      19,
+      91
+    ]
+  },
+  {
+    "term": "Education Programs",
+    "topic_ids": [
+      97
+    ]
+  },
+  {
+    "term": "Emergency",
+    "topic_ids": [
+      9
+    ]
+  },
+  {
+    "term": "Estimated Annual Cost",
+    "topic_ids": [
+      100
+    ]
+  },
+  {
+    "term": "Exit",
+    "topic_ids": [
+      114
+    ]
+  },
+  {
+    "term": "Extra!!!",
+    "topic_ids": [
+      145
+    ]
+  },
+  {
+    "term": "File Menu",
+    "topic_ids": [
+      107
+    ]
+  },
+  {
+    "term": "Finance Programs",
+    "topic_ids": [
+      95
+    ]
+  },
+  {
+    "term": "Fire",
+    "topic_ids": [
+      126
+    ]
+  },
+  {
+    "term": "Fire Department",
+    "topic_ids": [
+      89
+    ]
+  },
+  {
+    "term": "Flood",
+    "topic_ids": [
+      127
+    ]
+  },
+  {
+    "term": "From SimCity to SimCity 2000",
+    "topic_ids": [
+      3
+    ]
+  },
+  {
+    "term": "Game Play Hints and Tips",
+    "topic_ids": [
+      152
+    ]
+  },
+  {
+    "term": "General City-Building Strategies",
+    "topic_ids": [
+      159
+    ]
+  },
+  {
+    "term": "Getting Help",
+    "topic_ids": [
+      5
+    ]
+  },
+  {
+    "term": "Graphs",
+    "topic_ids": [
+      141
+    ]
+  },
+  {
+    "term": "Graphs Window",
+    "topic_ids": [
+      103
+    ]
+  },
+  {
+    "term": "Graphs Window Button",
+    "topic_ids": [
+      30
+    ]
+  },
+  {
+    "term": "Health & Welfare",
+    "topic_ids": [
+      90
+    ]
+  },
+  {
+    "term": "Help",
+    "topic_ids": [
+      40,
+      62
+    ]
+  },
+  {
+    "term": "Help Contents",
+    "topic_ids": [
+      1
+    ]
+  },
+  {
+    "term": "Help Menu",
+    "topic_ids": [
+      147
+    ]
+  },
+  {
+    "term": "Hurricane",
+    "topic_ids": [
+      132
+    ]
+  },
+  {
+    "term": "In General",
+    "topic_ids": [
+      76
+    ]
+  },
+  {
+    "term": "Industrial Zones",
+    "topic_ids": [
+      18
+    ]
+  },
+  {
+    "term": "Industries Window",
+    "topic_ids": [
+      102
+    ]
+  },
+  {
+    "term": "Industry",
+    "topic_ids": [
+      140
+    ]
+  },
+  {
+    "term": "Industry, EQ and Pollution",
+    "topic_ids": [
+      160
+    ]
+  },
+  {
+    "term": "Introduction to the City Toolbar",
+    "topic_ids": [
+      80
+    ]
+  },
+  {
+    "term": "Introduction to the Terrain Toolbar",
+    "topic_ids": [
+      81
+    ]
+  },
+  {
+    "term": "Land Value",
+    "topic_ids": [
+      72
+    ]
+  },
+  {
+    "term": "Landscape Tool",
+    "topic_ids": [
+      8
+    ]
+  },
+  {
+    "term": "Level Terrain",
+    "topic_ids": [
+      50
+    ]
+  },
+  {
+    "term": "Llama",
+    "topic_ids": [
+      118
+    ]
+  },
+  {
+    "term": "Load City",
+    "topic_ids": [
+      108
+    ]
+  },
+  {
+    "term": "Load Scenario",
+    "topic_ids": [
+      111
+    ]
+  },
+  {
+    "term": "Lower Sea Level",
+    "topic_ids": [
+      52
+    ]
+  },
+  {
+    "term": "Lower Terrain",
+    "topic_ids": [
+      48
+    ]
+  },
+  {
+    "term": "Make",
+    "topic_ids": [
+      46
+    ]
+  },
+  {
+    "term": "Map",
+    "topic_ids": [
+      136
+    ]
+  },
+  {
+    "term": "Map Mode Button",
+    "topic_ids": [
+      74
+    ]
+  },
+  {
+    "term": "Map Window",
+    "topic_ids": [
+      82
+    ]
+  },
+  {
+    "term": "Map Window Button",
+    "topic_ids": [
+      29
+    ]
+  },
+  {
+    "term": "Microsimulation Limitations",
+    "topic_ids": [
+      162
+    ]
+  },
+  {
+    "term": "Modes",
+    "topic_ids": [
+      77
+    ]
+  },
+  {
+    "term": "Monster",
+    "topic_ids": [
+      131
+    ]
+  },
+  {
+    "term": "Mountain, Water And Tree Sliders",
+    "topic_ids": [
+      45
+    ]
+  },
+  {
+    "term": "Music",
+    "topic_ids": [
+      124
+    ]
+  },
+  {
+    "term": "Neighbors",
+    "topic_ids": [
+      142
+    ]
+  },
+  {
+    "term": "Neighbors Window",
+    "topic_ids": [
+      104
+    ]
+  },
+  {
+    "term": "Neighbors Window Button",
+    "topic_ids": [
+      33
+    ]
+  },
+  {
+    "term": "New City",
+    "topic_ids": [
+      109
+    ]
+  },
+  {
+    "term": "Newspaper Menu",
+    "topic_ids": [
+      143
+    ]
+  },
+  {
+    "term": "No Disasters",
+    "topic_ids": [
+      134
+    ]
+  },
+  {
+    "term": "Options Menu",
+    "topic_ids": [
+      120
+    ]
+  },
+  {
+    "term": "Ordinance Window",
+    "topic_ids": [
+      94
+    ]
+  },
+  {
+    "term": "Ordinances",
+    "topic_ids": [
+      138
+    ]
+  },
+  {
+    "term": "Other Programs",
+    "topic_ids": [
+      99
+    ]
+  },
+  {
+    "term": "Other Stuff",
+    "topic_ids": [
+      163
+    ]
+  },
+  {
+    "term": "Pause",
+    "topic_ids": [
+      116
+    ]
+  },
+  {
+    "term": "Place Forest",
+    "topic_ids": [
+      56
+    ]
+  },
+  {
+    "term": "Place Stream",
+    "topic_ids": [
+      54
+    ]
+  },
+  {
+    "term": "Place Tree",
+    "topic_ids": [
+      55
+    ]
+  },
+  {
+    "term": "Place Water",
+    "topic_ids": [
+      53
+    ]
+  },
+  {
+    "term": "Police Department",
+    "topic_ids": [
+      88
+    ]
+  },
+  {
+    "term": "Pollution",
+    "topic_ids": [
+      71
+    ]
+  },
+  {
+    "term": "Population",
+    "topic_ids": [
+      69,
+      139
+    ]
+  },
+  {
+    "term": "Population Window",
+    "topic_ids": [
+      101
+    ]
+  },
+  {
+    "term": "Population Window Button",
+    "topic_ids": [
+      31
+    ]
+  },
+  {
+    "term": "Ports",
+    "topic_ids": [
+      15
+    ]
+  },
+  {
+    "term": "Ports and Connections",
+    "topic_ids": [
+      157
+    ]
+  },
+  {
+    "term": "Power",
+    "topic_ids": [
+      10,
+      154
+    ]
+  },
+  {
+    "term": "Power Grid",
+    "topic_ids": [
+      67
+    ]
+  },
+  {
+    "term": "Power Plant Dialog Box",
+    "topic_ids": [
+      105
+    ]
+  },
+  {
+    "term": "Problem with the Tutorial",
+    "topic_ids": [
+      153
+    ]
+  },
+  {
+    "term": "Promotional Programs",
+    "topic_ids": [
+      98
+    ]
+  },
+  {
+    "term": "Property Taxes",
+    "topic_ids": [
+      85
+    ]
+  },
+  {
+    "term": "Query",
+    "topic_ids": [
+      23
+    ]
+  },
+  {
+    "term": "Rails",
+    "topic_ids": [
+      14
+    ]
+  },
+  {
+    "term": "Raise Sea Level",
+    "topic_ids": [
+      51
+    ]
+  },
+  {
+    "term": "Raise Terrain",
+    "topic_ids": [
+      47
+    ]
+  },
+  {
+    "term": "Recreation",
+    "topic_ids": [
+      21
+    ]
+  },
+  {
+    "term": "Residential Zones",
+    "topic_ids": [
+      16
+    ]
+  },
+  {
+    "term": "Rewards",
+    "topic_ids": [
+      12
+    ]
+  },
+  {
+    "term": "Rioters",
+    "topic_ids": [
+      133
+    ]
+  },
+  {
+    "term": "River",
+    "topic_ids": [
+      44
+    ]
+  },
+  {
+    "term": "Roads",
+    "topic_ids": [
+      13,
+      66
+    ]
+  },
+  {
+    "term": "Roads, Bridges and Transportation",
+    "topic_ids": [
+      156
+    ]
+  },
+  {
+    "term": "Rotate Clockwise",
+    "topic_ids": [
+      25,
+      60
+    ]
+  },
+  {
+    "term": "Rotate Counter-Clockwise",
+    "topic_ids": [
+      24,
+      59
+    ]
+  },
+  {
+    "term": "Safety & Health Programs",
+    "topic_ids": [
+      96
+    ]
+  },
+  {
+    "term": "Save City",
+    "topic_ids": [
+      112
+    ]
+  },
+  {
+    "term": "Save City As...",
+    "topic_ids": [
+      113
+    ]
+  },
+  {
+    "term": "Search for Help On...",
+    "topic_ids": [
+      149
+    ]
+  },
+  {
+    "term": "Show Buildings",
+    "topic_ids": [
+      35
+    ]
+  },
+  {
+    "term": "Show Infrastructure",
+    "topic_ids": [
+      37
+    ]
+  },
+  {
+    "term": "Show Signs",
+    "topic_ids": [
+      36
+    ]
+  },
+  {
+    "term": "Show Underground",
+    "topic_ids": [
+      39
+    ]
+  },
+  {
+    "term": "Show Zones",
+    "topic_ids": [
+      38
+    ]
+  },
+  {
+    "term": "Signs",
+    "topic_ids": [
+      22
+    ]
+  },
+  {
+    "term": "Sound Effects",
+    "topic_ids": [
+      123
+    ]
+  },
+  {
+    "term": "Special Windows Version Features",
+    "topic_ids": [
+      4
+    ]
+  },
+  {
+    "term": "Speed Menu",
+    "topic_ids": [
+      115
+    ]
+  },
+  {
+    "term": "Stretch Terrain",
+    "topic_ids": [
+      49
+    ]
+  },
+  {
+    "term": "Subscription",
+    "topic_ids": [
+      144
+    ]
+  },
+  {
+    "term": "The City Toolbar",
+    "topic_ids": [
+      6
+    ]
+  },
+  {
+    "term": "The Landscape",
+    "topic_ids": [
+      79
+    ]
+  },
+  {
+    "term": "The Map Toolbar",
+    "topic_ids": [
+      64
+    ]
+  },
+  {
+    "term": "The Newspapers",
+    "topic_ids": [
+      146
+    ]
+  },
+  {
+    "term": "The Numbers",
+    "topic_ids": [
+      84
+    ]
+  },
+  {
+    "term": "The Terrain Toolbar",
+    "topic_ids": [
+      42
+    ]
+  },
+  {
+    "term": "The Totals",
+    "topic_ids": [
+      93
+    ]
+  },
+  {
+    "term": "The View",
+    "topic_ids": [
+      78
+    ]
+  },
+  {
+    "term": "Tornado",
+    "topic_ids": [
+      129
+    ]
+  },
+  {
+    "term": "Transit Authority",
+    "topic_ids": [
+      92
+    ]
+  },
+  {
+    "term": "Turtle",
+    "topic_ids": [
+      117
+    ]
+  },
+  {
+    "term": "Using Help",
+    "topic_ids": [
+      150
+    ]
+  },
+  {
+    "term": "Water System",
+    "topic_ids": [
+      11,
+      68,
+      158
+    ]
+  },
+  {
+    "term": "Welcome to SimCity 2000",
+    "topic_ids": [
+      2
+    ]
+  },
+  {
+    "term": "Windows Menu",
+    "topic_ids": [
+      135
+    ]
+  },
+  {
+    "term": "Zones",
+    "topic_ids": [
+      155
+    ]
+  },
+  {
+    "term": "Zoom In",
+    "topic_ids": [
+      26,
+      58
+    ]
+  },
+  {
+    "term": "Zoom Out",
+    "topic_ids": [
+      27,
+      57
+    ]
+  }
+]

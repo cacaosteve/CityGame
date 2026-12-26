@@ -356,7 +356,26 @@ pub(super) fn apply_city_info_dialog_action(
         CityInfoDialogAction::SelectWin95HelpRow(row) => {
             if state.engine_fidelity.uses_win95()
                 && let Some(topic_id) = win95_help::topic_for_row(state.help_context_selector, row)
-                && let Some(selector) = win95_help::select_topic(state.help_context_selector, topic_id)
+                && let Some(selector) =
+                    win95_help::select_topic(state.help_context_selector, topic_id)
+            {
+                state.help_context_selector = Some(selector);
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::SelectWin95HelpKeyword(row) => {
+            if state.engine_fidelity.uses_win95()
+                && let Some(index) = win95_help::keyword_for_row(state.help_context_selector, row)
+            {
+                state.help_context_selector =
+                    win95_help::select_keyword(state.help_context_selector, index);
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::SelectWin95HelpIndexTarget(target) => {
+            if state.engine_fidelity.uses_win95()
+                && let Some(selector) =
+                    win95_help::select_index_target(state.help_context_selector, target)
             {
                 state.help_context_selector = Some(selector);
                 state.play_click_sound(sound);
@@ -365,6 +384,15 @@ pub(super) fn apply_city_info_dialog_action(
         CityInfoDialogAction::NavigateWin95HelpTopics(delta) => {
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector = Some(win95_help::move_topic_page(
+                    state.help_context_selector,
+                    delta,
+                ));
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::NavigateWin95HelpIndex(delta) => {
+            if state.engine_fidelity.uses_win95() {
+                state.help_context_selector = Some(win95_help::move_index_page(
                     state.help_context_selector,
                     delta,
                 ));
@@ -382,9 +410,15 @@ pub(super) fn apply_city_info_dialog_action(
         }
         CityInfoDialogAction::ShowWin95HelpContents => {
             if state.engine_fidelity.uses_win95() {
-                state.help_context_selector = Some(win95_help::show_contents(
-                    state.help_context_selector,
-                ));
+                state.help_context_selector =
+                    Some(win95_help::show_contents(state.help_context_selector));
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::ShowWin95HelpIndex => {
+            if state.engine_fidelity.uses_win95() {
+                state.help_context_selector =
+                    Some(win95_help::show_index(state.help_context_selector));
                 state.play_click_sound(sound);
             }
         }

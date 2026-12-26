@@ -22,7 +22,7 @@ use crate::win95_random::{Win95CrtRand, Win95GameRand, Win95Lfsr};
 
 use crate::menu_model::MenuCheckState;
 use crate::menubar::MenubarUi;
-use crate::palette::{ANIMATION_FPS, MAC_PALETTE_ANIMATION_FPS};
+use crate::palette::{ANIMATION_FPS, MAC_PALETTE_ANIMATION_FPS, MAX_ANIM_FRAMES};
 #[cfg(test)]
 use crate::palette::{is_smoke_sprite, is_water_sprite, should_animate_sprite};
 #[cfg(test)]
@@ -1267,7 +1267,7 @@ impl ViewerState {
             EngineFidelity::Win95 => ANIMATION_FPS,
             EngineFidelity::Mac68k => MAC_PALETTE_ANIMATION_FPS,
         };
-        ((self.anim_time * frames_per_second).floor() as u64 % 8) as u8
+        ((self.anim_time * frames_per_second).floor() as u64 % MAX_ANIM_FRAMES as u64) as u8
     }
 
     fn underground_surface_building_at(&self, x: usize, y: usize) -> u8 {

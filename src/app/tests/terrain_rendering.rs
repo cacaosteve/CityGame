@@ -15700,7 +15700,10 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
     let after = state.animation_frame();
 
     assert_ne!(before, after);
-    assert_eq!(after, ((43.4_f32 * ANIMATION_FPS).floor() as u64 % 8) as u8);
+    assert_eq!(
+        after,
+        ((43.4_f32 * ANIMATION_FPS).floor() as u64 % MAX_ANIM_FRAMES as u64) as u8
+    );
 
     state.engine_fidelity = EngineFidelity::Mac68k;
     state.anim_time = 0.0;

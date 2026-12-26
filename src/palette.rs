@@ -4,8 +4,8 @@ use std::fs;
 use std::path::Path;
 
 pub const MAX_ANIM_FRAMES: usize = 24;
-/// Existing Win95/default palette animation rate.
-pub const ANIMATION_FPS: f32 = 4.0;
+/// Win95's first native palette track advances on its 200 ms pulse.
+pub const ANIMATION_FPS: f32 = 5.0;
 /// Mac CODE 6 `export_130` advances the 49-entry water/smoke palette track
 /// every 12 classic TickCount ticks (60 ticks per second).
 pub const MAC_PALETTE_ANIMATION_FPS: f32 = 5.0;
@@ -420,15 +420,12 @@ impl AnimatedPalette {
             }
         }
 
-        self.apply_cycle(171, 178, &[171, 178, 177, 176, 175, 174, 173, 172]);
-        self.apply_cycle(179, 186, &[179, 186, 185, 184, 183, 182, 181, 180]);
-        self.apply_cycle(187, 194, &[187, 194, 193, 192, 191, 190, 189, 188]);
-        self.apply_cycle(195, 198, &[195, 198, 197, 196]);
-        self.apply_cycle(
-            200,
-            211,
-            &[200, 211, 210, 209, 208, 207, 206, 205, 204, 203, 202, 201],
-        );
+        self.apply_cycle(171, 178, &[171, 172, 173, 174, 175, 176, 177, 178]);
+        self.apply_cycle(179, 186, &[179, 180, 181, 182, 183, 184, 185, 186]);
+        self.apply_cycle(187, 194, &[187, 188, 189, 190, 191, 192, 193, 194]);
+        self.apply_cycle(195, 198, &[195, 196, 197, 198]);
+        self.apply_cycle(200, 207, &[200, 207, 206, 205, 204, 203, 202, 201]);
+        self.apply_cycle(208, 211, &[208, 211, 210, 209]);
         self.apply_cycle(212, 219, &[212, 219, 218, 217, 216, 215, 214, 213]);
         self.apply_cycle(220, 223, &[220, 220, 220, 220]);
         self.apply_cycle(224, 225, &[224, 224, 225, 225]);
@@ -443,7 +440,10 @@ impl AnimatedPalette {
         let order_len = order.len().max(1);
         for index in start..=end {
             let count = self.frame_count[index as usize];
-            let base_offset = (order_len + start as usize - index as usize) % order_len;
+            let base_offset = order
+                .iter()
+                .position(|candidate| *candidate == index)
+                .unwrap_or_else(|| (index as usize - start as usize) % order_len);
             for frame in 0..count as usize {
                 let cycle_index = (frame + base_offset) % order_len;
                 let mapped = order[cycle_index];
@@ -1074,8 +1074,8 @@ fn ensure_palette_grid(image: &RgbaImage, path: &Path) -> Result<()> {
 }
 
 pub fn frame_count_from_index(color: u8) -> u8 {
-    if (200..=211).contains(&color) {
-        return 12;
+    if (208..=211).contains(&color) {
+        return 4;
     }
     if matches!(
         color,
@@ -1102,6 +1102,14 @@ pub fn frame_count_from_index(color: u8) -> u8 {
             | 192
             | 193
             | 194
+            | 200
+            | 201
+            | 202
+            | 203
+            | 204
+            | 205
+            | 206
+            | 207
             | 212
             | 213
             | 214
@@ -1175,7 +1183,8 @@ mod tests {
     fn frame_count_matches_opensc2k_groups() {
         assert_eq!(frame_count_from_index(171), 8);
         assert_eq!(frame_count_from_index(195), 4);
-        assert_eq!(frame_count_from_index(200), 12);
+        assert_eq!(frame_count_from_index(200), 8);
+        assert_eq!(frame_count_from_index(208), 4);
         assert_eq!(frame_count_from_index(64), 1);
     }
 

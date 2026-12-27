@@ -43,8 +43,10 @@ pub(super) enum GameCursor {
     Help,
 }
 
-/// Keys Mac `FUN_0003adfc` polls on every cursor update: Option (CODE 2
-/// export 78), Shift (export 77) and key code `0x0b`, B (export 79).
+/// Held modifiers sampled by the cursor/title path. Mac `FUN_0003adfc` polls
+/// Option (CODE 2 export 78), Shift (export 77), and key code `0x0b` (B,
+/// export 79). The Win95 title path maps `option` to Ctrl and uses Shift;
+/// PE cursor selection itself ignores these keys.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct HeldCursorKeys {
     pub(super) option: bool,

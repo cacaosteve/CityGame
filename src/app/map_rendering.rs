@@ -492,18 +492,18 @@ impl ViewerState {
                 ((self.zoom.max(0.25).log2() + 2.0).round() as i32).clamp(0, 2) as u32;
             if let Some(record) = actor
                 && let Some((sprite_id, flip_x)) =
-                    mac_aircraft_sprite(&record, native_zoom, self.camera_rotation)
+                    mac_actor_sprite(&record, native_zoom, self.camera_rotation)
                 && let Some(atlas) = renderer.atlas_for_sprite(sprite_id)
             {
                 let sprite_scale = ctx.zoom * 4.0 / (1 << native_zoom) as f32;
                 let offset =
-                    mac_aircraft_offset(&record, native_zoom, self.camera_rotation) * sprite_scale;
+                    mac_actor_offset(&record, native_zoom, self.camera_rotation) * sprite_scale;
                 let wet = self
                     .city
                     .tile_bits_at(x, y)
                     .is_some_and(|bits| bits.raw_bits() & 4 != 0);
                 let anchor = (if wet { water_anchor } else { land_anchor }) + offset;
-                if let Some(shadow_y) = mac_aircraft_shadow_offset(&record, native_zoom, building) {
+                if let Some(shadow_y) = mac_actor_shadow_offset(&record, native_zoom, building) {
                     bucket.push(RenderSprite {
                         atlas,
                         sprite_id,
@@ -641,14 +641,32 @@ impl ViewerState {
     }
 }
 
-/// CODE 6 export 110's aircraft and Maxis Man shape selection.
-fn mac_aircraft_sprite(
+/// CODE 6 export 110's native Mac XTHG shape selection.
+fn mac_actor_sprite(
     actor: &crate::win95_overlay::Win95OverlayRecord,
     zoom: u32,
     rotation: u8,
 ) -> Option<(u32, bool)> {
     if zoom > 2 || actor.lane >= 8 {
         return None;
+    }
+    if actor.kind == 4 {
+        // Reserved record zero is the held terrain-tool actor. CODE 6's
+        // generic branch uses A5[-0x5fb2] (base 390), the four-byte state
+        // offset table at A5[-0x5efa], and the adjacent flip table at
+        // A5[-0x5ef6]. Its +1 state is a cardinal direction from CODE 5
+        // A5+0xa118; rotate it with the view before selecting the frame.
+        const KIND4_ROW_OFFSET: [u32; 4] = [0, 1, 1, 0];
+        const KIND4_FLIP: [bool; 4] = [false, false, true, true];
+        let direction = usize::from(actor.lane);
+        if direction >= KIND4_ROW_OFFSET.len() {
+            return None;
+        }
+        let direction = (direction + usize::from(rotation & 3)) & 3;
+        return Some((
+            390 + KIND4_ROW_OFFSET[direction] + 500 * zoom,
+            KIND4_FLIP[direction],
+        ));
     }
     let heading = usize::from(actor.lane.wrapping_add((rotation & 3) * 2) & 7);
     if actor.kind == 16 {
@@ -666,7 +684,7 @@ fn mac_aircraft_sprite(
 }
 
 /// Offset from the native tile anchor in pixels of the selected zoom bank.
-fn mac_aircraft_offset(
+fn mac_actor_offset(
     actor: &crate::win95_overlay::Win95OverlayRecord,
     zoom: u32,
     rotation: u8,
@@ -688,7 +706,7 @@ fn mac_aircraft_offset(
     )
 }
 
-fn mac_aircraft_shadow_offset(
+fn mac_actor_shadow_offset(
     actor: &crate::win95_overlay::Win95OverlayRecord,
     zoom: u32,
     building: u8,
@@ -724,7 +742,7 @@ mod mac_actor_visual_tests {
             let zoom = n("zoom") as u32;
             let rotation = n("rotation") as u8;
             let graphics = row["graphics"].as_array().unwrap();
-            let selection = mac_aircraft_sprite(&actor, zoom, rotation);
+            let selection = mac_actor_sprite(&actor, zoom, rotation);
             if graphics.is_empty() {
                 assert_eq!(selection, None, "{row}");
                 continue;
@@ -738,7 +756,7 @@ mod mac_actor_visual_tests {
                 "{row}"
             );
             let unit = 4_i32 << zoom;
-            let offset = mac_aircraft_offset(&actor, zoom, rotation);
+            let offset = mac_actor_offset(&actor, zoom, rotation);
             let left = row["origin_x"].as_i64().unwrap() as i32 + unit * 3 + offset.x as i32
                 - i32::from(value(6)) / 2;
             let top = row["origin_y"].as_i64().unwrap() as i32 + unit / 2 * 126
@@ -760,10 +778,10 @@ mod mac_actor_visual_tests {
             sub_y: 12,
             ..Default::default()
         };
-        assert_eq!(mac_aircraft_offset(&actor, 2, 0), Vec2::new(-9.0, 7.0));
-        assert_eq!(mac_aircraft_offset(&actor, 2, 1), Vec2::new(1.0, 3.0));
-        assert_eq!(mac_aircraft_offset(&actor, 2, 2), Vec2::new(9.0, 8.0));
-        assert_eq!(mac_aircraft_offset(&actor, 2, 3), Vec2::new(-1.0, 12.0));
+        assert_eq!(mac_actor_offset(&actor, 2, 0), Vec2::new(-9.0, 7.0));
+        assert_eq!(mac_actor_offset(&actor, 2, 1), Vec2::new(1.0, 3.0));
+        assert_eq!(mac_actor_offset(&actor, 2, 2), Vec2::new(9.0, 8.0));
+        assert_eq!(mac_actor_offset(&actor, 2, 3), Vec2::new(-1.0, 12.0));
     }
 
     #[test]
@@ -774,11 +792,11 @@ mod mac_actor_visual_tests {
             height: 4,
             ..Default::default()
         };
-        assert_eq!(mac_aircraft_sprite(&actor, 1, 0), None);
-        assert_eq!(mac_aircraft_sprite(&actor, 2, 0), Some((1495, false)));
-        assert_eq!(mac_aircraft_sprite(&actor, 2, 1), Some((1495, true)));
-        assert_eq!(mac_aircraft_shadow_offset(&actor, 2, 0), Some(16));
-        assert_eq!(mac_aircraft_shadow_offset(&actor, 2, 0x70), None);
+        assert_eq!(mac_actor_sprite(&actor, 1, 0), None);
+        assert_eq!(mac_actor_sprite(&actor, 2, 0), Some((1495, false)));
+        assert_eq!(mac_actor_sprite(&actor, 2, 1), Some((1495, true)));
+        assert_eq!(mac_actor_shadow_offset(&actor, 2, 0), Some(16));
+        assert_eq!(mac_actor_shadow_offset(&actor, 2, 0x70), None);
     }
 
     #[test]
@@ -807,7 +825,7 @@ mod mac_actor_visual_tests {
             let shadow = graphics
                 .iter()
                 .find(|entry| entry[0].as_u64() == Some(0x582));
-            match (mac_aircraft_sprite(&actor, zoom, 0), body) {
+            match (mac_actor_sprite(&actor, zoom, 0), body) {
                 (None, None) => assert!(shadow.is_none(), "{row}"),
                 (Some((shape, flip)), Some(body)) => {
                     assert_eq!(
@@ -815,7 +833,7 @@ mod mac_actor_visual_tests {
                         (u64::from(shape), u64::from(flip)),
                         "{row}"
                     );
-                    let offset = mac_aircraft_shadow_offset(&actor, zoom, n("building") as u8);
+                    let offset = mac_actor_shadow_offset(&actor, zoom, n("building") as u8);
                     assert_eq!(offset.is_some(), shadow.is_some(), "{row}");
                     if let (Some(offset), Some(shadow)) = (offset, shadow) {
                         let signed = |value: &serde_json::Value| {
@@ -841,11 +859,11 @@ mod mac_actor_visual_tests {
             lane: 1,
             ..Default::default()
         };
-        assert_eq!(mac_aircraft_sprite(&actor, 1, 0), None);
-        assert_eq!(mac_aircraft_sprite(&actor, 2, 0), Some((1366, false)));
-        assert_eq!(mac_aircraft_sprite(&actor, 2, 2), Some((1366, true)));
+        assert_eq!(mac_actor_sprite(&actor, 1, 0), None);
+        assert_eq!(mac_actor_sprite(&actor, 2, 0), Some((1366, false)));
+        assert_eq!(mac_actor_sprite(&actor, 2, 2), Some((1366, true)));
         actor.lane = 8;
-        assert_eq!(mac_aircraft_sprite(&actor, 2, 0), None);
+        assert_eq!(mac_actor_sprite(&actor, 2, 0), None);
     }
 
     #[test]
@@ -858,7 +876,7 @@ mod mac_actor_visual_tests {
         };
         for zoom in 0..=2 {
             assert_eq!(
-                mac_aircraft_offset(&actor, zoom, 0),
+                mac_actor_offset(&actor, zoom, 0),
                 Vec2::new(0.0, (2 << zoom) as f32)
             );
         }
@@ -884,11 +902,11 @@ mod mac_actor_visual_tests {
             };
             let zoom = n("zoom") as u32;
             let graphics = row["graphics"].as_array().unwrap();
-            if mac_aircraft_sprite(&actor, zoom, 0).is_none() {
+            if mac_actor_sprite(&actor, zoom, 0).is_none() {
                 assert!(graphics.is_empty(), "{row}");
                 continue;
             }
-            let shadow = mac_aircraft_shadow_offset(&actor, zoom, n("building") as u8);
+            let shadow = mac_actor_shadow_offset(&actor, zoom, n("building") as u8);
             let original = graphics
                 .iter()
                 .find(|entry| entry[0].as_u64() == Some(0x582));
@@ -937,7 +955,7 @@ mod mac_actor_visual_tests {
                 sub_y: 8,
                 ..Default::default()
             };
-            let (sprite, _) = mac_aircraft_sprite(&actor, zoom, 0).unwrap();
+            let (sprite, _) = mac_actor_sprite(&actor, zoom, 0).unwrap();
             let (actor_width, actor_height) = dimensions.dimensions(sprite).unwrap();
             let (ground_width, ground_height) = dimensions.dimensions(256 + zoom * 500).unwrap();
             let blits = row["blits"].as_array().unwrap();
@@ -952,11 +970,7 @@ mod mac_actor_visual_tests {
                 (actor_x + actor_width as i32 / 2 - ground_x - ground_width as i32 / 2) as f32,
                 (actor_y + actor_height as i32 - ground_y - ground_height as i32) as f32,
             );
-            assert_eq!(
-                mac_aircraft_offset(&actor, zoom, 0),
-                expected,
-                "zoom {zoom}"
-            );
+            assert_eq!(mac_actor_offset(&actor, zoom, 0), expected, "zoom {zoom}");
         }
     }
 
@@ -986,7 +1000,7 @@ mod mac_actor_visual_tests {
                 ..Default::default()
             };
             let expected = row["graphics"].as_array().unwrap();
-            let selected = mac_aircraft_sprite(&actor, zoom, 0);
+            let selected = mac_actor_sprite(&actor, zoom, 0);
             if expected.is_empty() {
                 assert_eq!(selected, None, "{row}");
                 continue;
@@ -1006,7 +1020,7 @@ mod mac_actor_visual_tests {
                 "{row}"
             );
             let unit = 4_i32 << zoom;
-            let offset = mac_aircraft_offset(&actor, zoom, 0);
+            let offset = mac_actor_offset(&actor, zoom, 0);
             let left = row["origin_x"].as_i64().unwrap() as i32 + unit * 2 + unit + offset.x as i32
                 - i32::from(value(6)) / 2;
             let top = row["origin_y"].as_i64().unwrap() as i32 + unit / 2 * 126

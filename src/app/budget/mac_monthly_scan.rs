@@ -189,7 +189,7 @@ fn mac_budget_accumulate_monthly_rci_scan_partition_inner(
                 mac_budget_decay_cardinal_portal_at(city, x, y, rng);
                 mac_budget_decay_highway_block_at(city, x, y, rng);
             }
-            let arcology_xmic_path = mac_budget_update_arcology_xmic_offset(city, x, y);
+            mac_budget_update_arcology_xmic_offset(city, x, y);
             mac_budget_try_spawn_mac_marina_actor(city, x, y, app_lfsr);
             if let Some(game_rng) = game_rng.as_deref_mut() {
                 mac_budget_try_spawn_mac_rail_actor(city, x, y, game_rng, app_lfsr);
@@ -212,12 +212,12 @@ fn mac_budget_accumulate_monthly_rci_scan_partition_inner(
                 continue;
             }
             if !(1..=6).contains(&category) {
-                // CODE 8 `export_241` branches from the ordinary RCI path at
-                // `0x364c6..0x36744` straight to `0x36c48`. Category 0 can
-                // reach `0x36bc6` from the qualified arcology/XMIC path;
-                // categories 10..=15 reach it through the non-special arm
-                // after the category-7/8/9 handlers.
-                if (category == 0 && arcology_xmic_path) || category >= 10 {
+                // CODE 8 dispatches nonzero XZON categories from `0x35fa8`
+                // to `0x364c6`. Categories 10..=15 reach `0x36bc6` through
+                // the non-special arm after the category-7/8/9 handlers.
+                // Category 0 follows the separate unzoned-building path;
+                // the arcology/XMIC block exits at `0x364c2` to `0x36c48`.
+                if category >= 10 {
                     mac_budget_process_late_xund_subway_gate(
                         city,
                         x,
@@ -427,28 +427,26 @@ fn mac_budget_try_spawn_mac_marina_actor(
 /// for each qualifying arcology tile. Although the value is also used to place
 /// object windows, phase 0 reads it as the arcology age input, so this scan
 /// mutation changes next month's resident update. The original predicate does
-/// not require the XMIC class byte to equal the current XBLD byte. The return
-/// value identifies the same qualifying path, which continues into CODE 8's
-/// late XUND gate when this tile's XZON low nibble is zero.
-fn mac_budget_update_arcology_xmic_offset(city: &mut City, x: usize, y: usize) -> bool {
+/// not require the XMIC class byte to equal the current XBLD byte.
+fn mac_budget_update_arcology_xmic_offset(city: &mut City, x: usize, y: usize) {
     let building = city.building_at(x, y);
     if !(0xfb..=0xfe).contains(&building)
         || !city
             .zone_at(x, y)
             .is_some_and(|zone| zone.raw_bits() & 0xf0 == 0x80)
     {
-        return false;
+        return;
     }
 
     let Some(xtxt @ 0x33..=0xc8) = city.text_overlay_at(x, y) else {
-        return false;
+        return;
     };
     let index = usize::from(xtxt - 0x33);
     let Some(record) = city.microsim_at(index) else {
-        return false;
+        return;
     };
     if !(0xfb..=0xfe).contains(&record.tile_id) {
-        return false;
+        return;
     }
 
     // The Mac worker's density planes are 64×64. CityGame keeps their current
@@ -469,7 +467,6 @@ fn mac_budget_update_arcology_xmic_offset(city: &mut City, x: usize, y: usize) -
     }
     let offset = offset.clamp(0, 12) as u8;
     city.set_microsim_stat0(index, offset);
-    true
 }
 
 /// CODE 8 `export_241` `0x36bc6..0x36c46` late XUND/subway-funding gate.

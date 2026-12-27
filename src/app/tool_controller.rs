@@ -931,11 +931,7 @@ impl ViewerState {
             return;
         }
         self.end_mac_bulldozer_actor_hold();
-        let Some(record) = self
-            .city
-            .traffic_overlays_mut()
-            .and_then(|records| records.get_mut(0))
-        else {
+        let Some(record) = self.city.mac_object_slot_records_mut().first_mut() else {
             return;
         };
         record.kind = 4;
@@ -980,11 +976,7 @@ impl ViewerState {
         } else {
             0
         };
-        if let Some(record) = self
-            .city
-            .traffic_overlays_mut()
-            .and_then(|records| records.get_mut(0))
-        {
+        if let Some(record) = self.city.mac_object_slot_records_mut().first_mut() {
             record.kind = 4;
             record.lane = direction;
             record.tile_x = tile.0 as u8;

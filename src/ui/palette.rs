@@ -40,6 +40,7 @@ pub fn build_palette_ui(
     pressed: Option<UiAction>,
     open_menu: Option<ToolMenu>,
     mac_power_menu_hover: Option<EditTool>,
+    mac_power_menu_origin: Option<Vec2>,
     disabled: &[UiAction],
     checked: &[UiAction],
     edit_map_sliders: Option<EditMapSliderValues>,
@@ -118,6 +119,7 @@ pub fn build_palette_ui(
             menu,
             active_tool,
             mac_power_menu_hover,
+            mac_power_menu_origin,
             disabled,
             renderer.dark_appearance(),
             mac_labels,
@@ -250,6 +252,7 @@ fn tool_menu_geometry(
     mode: AppMode,
     menu: ToolMenu,
     mac_hidden: Option<&[UiAction]>,
+    mac_power_menu_origin: Option<Vec2>,
 ) -> Option<ToolMenuGeometry> {
     let button = menu_button_rect(logical_size, pixel_scale, mode, menu)?;
     let metrics = UiMetrics::for_logical_height(logical_size.1.max(logical_size.0));
@@ -271,9 +274,17 @@ fn tool_menu_geometry(
     let menu_h = items.len() as f32 * item_h;
     let screen_w = logical_size.0 as f32 * pixel_scale;
     let screen_h = logical_size.1 as f32 * pixel_scale;
+    let anchored_x = button.x + button.w - scale;
+    let (x, y) = if mac_power_pict_menu(menu, mac_hidden)
+        && let Some(origin) = mac_power_menu_origin
+    {
+        (origin.x, origin.y)
+    } else {
+        (anchored_x, button.y)
+    };
     Some(ToolMenuGeometry {
-        x: (button.x + button.w - scale).clamp(0.0, (screen_w - menu_w).max(0.0)),
-        y: button.y.clamp(0.0, (screen_h - menu_h).max(0.0)),
+        x: x.clamp(0.0, (screen_w - menu_w).max(0.0)),
+        y: y.clamp(0.0, (screen_h - menu_h).max(0.0)),
         w: menu_w,
         item_h,
         scale,
@@ -290,6 +301,7 @@ fn push_tool_menu_popup(
     menu: ToolMenu,
     active_tool: EditTool,
     mac_power_menu_hover: Option<EditTool>,
+    mac_power_menu_origin: Option<Vec2>,
     disabled: &[UiAction],
     dark: bool,
     mac_labels: bool,
@@ -302,7 +314,14 @@ fn push_tool_menu_popup(
         w: menu_w,
         item_h,
         scale,
-    }) = tool_menu_geometry(logical_size, pixel_scale, mode, menu, mac_hidden)
+    }) = tool_menu_geometry(
+        logical_size,
+        pixel_scale,
+        mode,
+        menu,
+        mac_hidden,
+        mac_power_menu_origin,
+    )
     else {
         return;
     };
@@ -576,6 +595,7 @@ fn menu_item_rects(
     mode: AppMode,
     menu: ToolMenu,
     mac_hidden: Option<&[UiAction]>,
+    mac_power_menu_origin: Option<Vec2>,
 ) -> Vec<(ToolMenuItem, ScreenRect)> {
     let Some(ToolMenuGeometry {
         x,
@@ -583,7 +603,14 @@ fn menu_item_rects(
         w: menu_w,
         item_h,
         ..
-    }) = tool_menu_geometry(logical_size, pixel_scale, mode, menu, mac_hidden)
+    }) = tool_menu_geometry(
+        logical_size,
+        pixel_scale,
+        mode,
+        menu,
+        mac_hidden,
+        mac_power_menu_origin,
+    )
     else {
         return Vec::new();
     };
@@ -981,13 +1008,38 @@ pub fn palette_hit_test_at(
     hit_pad: f32,
     mac_hidden: Option<&[UiAction]>,
 ) -> Option<UiAction> {
-    palette_hit_test_padded(
+    palette_hit_test_at_with_menu_origin(
+        screen,
+        origin,
+        logical_size,
+        pixel_scale,
+        mode,
+        open_menu,
+        hit_pad,
+        None,
+        mac_hidden,
+    )
+}
+
+pub fn palette_hit_test_at_with_menu_origin(
+    screen: Vec2,
+    origin: Vec2,
+    logical_size: (u32, u32),
+    pixel_scale: f32,
+    mode: AppMode,
+    open_menu: Option<ToolMenu>,
+    hit_pad: f32,
+    mac_power_menu_origin: Option<Vec2>,
+    mac_hidden: Option<&[UiAction]>,
+) -> Option<UiAction> {
+    palette_hit_test_padded_with_menu_origin(
         screen - origin,
         logical_size,
         pixel_scale,
         mode,
         open_menu,
         hit_pad,
+        mac_power_menu_origin,
         mac_hidden,
     )
 }
@@ -1001,9 +1053,38 @@ pub fn palette_hit_test_padded(
     hit_pad: f32,
     mac_hidden: Option<&[UiAction]>,
 ) -> Option<UiAction> {
+    palette_hit_test_padded_with_menu_origin(
+        screen,
+        logical_size,
+        pixel_scale,
+        mode,
+        open_menu,
+        hit_pad,
+        None,
+        mac_hidden,
+    )
+}
+
+pub fn palette_hit_test_padded_with_menu_origin(
+    screen: Vec2,
+    logical_size: (u32, u32),
+    pixel_scale: f32,
+    mode: AppMode,
+    open_menu: Option<ToolMenu>,
+    hit_pad: f32,
+    mac_power_menu_origin: Option<Vec2>,
+    mac_hidden: Option<&[UiAction]>,
+) -> Option<UiAction> {
     let pad = hit_pad.max(0.0);
     if let Some(menu) = open_menu {
-        for (item, rect) in menu_item_rects(logical_size, pixel_scale, mode, menu, mac_hidden) {
+        for (item, rect) in menu_item_rects(
+            logical_size,
+            pixel_scale,
+            mode,
+            menu,
+            mac_hidden,
+            mac_power_menu_origin,
+        ) {
             if point_in_rect(screen, inflate_rect(rect, pad)) {
                 return Some(UiAction::SelectTool(item.tool));
             }

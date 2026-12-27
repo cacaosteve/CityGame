@@ -167,18 +167,24 @@ pub fn palette_mouse_action(
     open_menu: Option<ui::ToolMenu>,
     x: f32,
     y: f32,
+    mac_power_menu_origin: Option<Vec2>,
     mac_hidden: Option<&[UiAction]>,
 ) -> Option<UiAction> {
     let screen = Vec2::new(x, y) * input_pixel_scale(palette, renderer.size());
-    ui::palette_hit_test_padded(
+    ui::palette_hit_test_padded_with_menu_origin(
         screen,
         logical_size,
         pixel_scale(palette, renderer.size()),
         mode,
         open_menu,
         0.0,
+        mac_power_menu_origin,
         mac_hidden,
     )
+}
+
+pub fn palette_mouse_point(palette: &Window, renderer: &Renderer<'_>, x: f32, y: f32) -> Vec2 {
+    Vec2::new(x, y) * input_pixel_scale(palette, renderer.size())
 }
 
 pub fn palette_mouse_slider(
@@ -246,6 +252,7 @@ pub fn render_palette(
     pressed: Option<UiAction>,
     open_menu: Option<ui::ToolMenu>,
     mac_power_menu_hover: Option<EditTool>,
+    mac_power_menu_origin: Option<Vec2>,
     disabled: &[UiAction],
     checked: &[UiAction],
     edit_map_sliders: Option<ui::EditMapSliderValues>,
@@ -262,6 +269,7 @@ pub fn render_palette(
         pressed,
         open_menu,
         mac_power_menu_hover,
+        mac_power_menu_origin,
         disabled,
         checked,
         edit_map_sliders,

@@ -1604,6 +1604,7 @@ fn handle_mouse_event(
                     state.open_tool_menu,
                     x,
                     y,
+                    state.mac_power_menu_origin,
                     (!state.engine_fidelity.uses_win95())
                         .then(|| state.disabled_palette_actions())
                         .as_deref(),
@@ -1630,6 +1631,13 @@ fn handle_mouse_event(
                                 if state.engine_fidelity == EngineFidelity::Mac68k
                                     && menu == ui::ToolMenu::Power
                                 {
+                                    state.mac_power_menu_origin =
+                                        Some(palette_window::palette_mouse_point(
+                                            palette_window,
+                                            palette_renderer,
+                                            x,
+                                            y,
+                                        ));
                                     input.mac_power_menu_tracking = true;
                                 }
                                 state.update_window_title(video, window.id());
@@ -1781,7 +1789,7 @@ fn handle_mouse_event(
                     input.painting = false;
                     input.dragging = false;
                     return Ok(());
-                } else if let Some(action) = ui::palette_hit_test_at(
+                } else if let Some(action) = ui::palette_hit_test_at_with_menu_origin(
                     screen,
                     tools_origin,
                     *palette_logical_size,
@@ -1789,6 +1797,7 @@ fn handle_mouse_event(
                     state.mode,
                     state.open_tool_menu,
                     hit_pad,
+                    state.mac_power_menu_origin,
                     (!state.engine_fidelity.uses_win95())
                         .then(|| state.disabled_palette_actions())
                         .as_deref(),
@@ -1815,6 +1824,7 @@ fn handle_mouse_event(
                                 if state.engine_fidelity == EngineFidelity::Mac68k
                                     && menu == ui::ToolMenu::Power
                                 {
+                                    state.mac_power_menu_origin = Some(screen - tools_origin);
                                     input.mac_power_menu_tracking = true;
                                 }
                                 state.update_window_title(video, window.id());
@@ -1977,6 +1987,7 @@ fn handle_mouse_event(
                         state.open_tool_menu,
                         x,
                         y,
+                        state.mac_power_menu_origin,
                         Some(&disabled),
                     )
                 } else {
@@ -1989,7 +2000,7 @@ fn handle_mouse_event(
                 let origin = input
                     .docked_palette
                     .tools_origin(MenubarUi::occupied_top(ps), ps);
-                ui::palette_hit_test_at(
+                ui::palette_hit_test_at_with_menu_origin(
                     screen,
                     origin,
                     *palette_logical_size,
@@ -1997,6 +2008,7 @@ fn handle_mouse_event(
                     state.mode,
                     state.open_tool_menu,
                     platform_ui::touch_hit_pad(ps),
+                    state.mac_power_menu_origin,
                     Some(&disabled),
                 )
             } else {
@@ -2179,6 +2191,7 @@ fn handle_mouse_event(
                         state.open_tool_menu,
                         x,
                         y,
+                        state.mac_power_menu_origin,
                         Some(&disabled),
                     )
                     .and_then(|action| match action {
@@ -2235,7 +2248,7 @@ fn handle_mouse_event(
                         .docked_palette
                         .tools_origin(MenubarUi::occupied_top(ps), ps);
                     let disabled = state.disabled_palette_actions();
-                    state.mac_power_menu_hover = ui::palette_hit_test_at(
+                    state.mac_power_menu_hover = ui::palette_hit_test_at_with_menu_origin(
                         input.mouse_pos,
                         origin,
                         *palette_logical_size,
@@ -2243,6 +2256,7 @@ fn handle_mouse_event(
                         state.mode,
                         state.open_tool_menu,
                         platform_ui::touch_hit_pad(ps),
+                        state.mac_power_menu_origin,
                         Some(&disabled),
                     )
                     .and_then(|action| match action {

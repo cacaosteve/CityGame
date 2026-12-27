@@ -399,6 +399,26 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::FollowWin95HelpLink { topic_id, popup } => {
+            if state.engine_fidelity.uses_win95() {
+                let selector = if popup {
+                    win95_help::show_popup(state.help_context_selector, topic_id)
+                } else {
+                    win95_help::select_topic(state.help_context_selector, topic_id)
+                };
+                if let Some(selector) = selector {
+                    state.help_context_selector = Some(selector);
+                    state.play_click_sound(sound);
+                }
+            }
+        }
+        CityInfoDialogAction::DismissWin95HelpPopup => {
+            if state.engine_fidelity.uses_win95() {
+                state.help_context_selector =
+                    Some(win95_help::dismiss_popup(state.help_context_selector));
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::NavigateWin95HelpTopics(delta) => {
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector = Some(win95_help::move_topic_page(

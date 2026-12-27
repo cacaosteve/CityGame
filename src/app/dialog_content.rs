@@ -529,6 +529,11 @@ pub(super) enum CityInfoDialogAction {
     SelectWin95HelpKeyword(u8),
     SelectWin95HelpIndexTarget(u8),
     SelectWin95HelpFindResult(u8),
+    FollowWin95HelpLink {
+        topic_id: u16,
+        popup: bool,
+    },
+    DismissWin95HelpPopup,
     NavigateWin95HelpTopics(i8),
     NavigateWin95HelpIndex(i8),
     NavigateWin95HelpFind(i8),

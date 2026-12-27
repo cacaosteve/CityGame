@@ -44,6 +44,21 @@ struct Win95HelpTopic {
     id: u16,
     title: String,
     body: String,
+    links: Vec<Win95HelpLink>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Win95HelpLink {
+    text: String,
+    topic_id: u16,
+    kind: Win95HelpLinkKind,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Win95HelpLinkKind {
+    Topic,
+    Popup,
 }
 
 #[derive(Clone, Copy)]
@@ -54,6 +69,7 @@ struct PeHelpState {
     index_mode: bool,
     selected_keyword: Option<usize>,
     selected_index_target: usize,
+    popup_target: Option<u16>,
 }
 
 fn help_data() -> &'static Win95HelpData {
@@ -89,17 +105,30 @@ fn state(selector: Option<u16>) -> PeHelpState {
             index_mode: false,
             selected_keyword: None,
             selected_index_target: 0,
+            popup_target: None,
         };
     };
     let index_mode = value & PE_HELP_INDEX_MODE != 0;
+    let selected_topic = if index_mode { 0 } else { value & 0x00ff };
+    let popup_active = !index_mode && ((value >> 12) & 0x07) == 7;
     PeHelpState {
-        list_page: usize::from((value >> 8) & 0x0f),
+        list_page: if popup_active {
+            catalog()
+                .iter()
+                .position(|item| item.topic_id == selected_topic)
+                .unwrap_or(0)
+                / TOPICS_PER_PAGE
+        } else {
+            usize::from((value >> 8) & 0x0f)
+        },
         article_page: if index_mode {
             0
+        } else if popup_active {
+            usize::from((value >> 8) & 0x07)
         } else {
             usize::from((value >> 12) & 0x07)
         },
-        selected_topic: if index_mode { 0 } else { value & 0x00ff },
+        selected_topic,
         index_mode,
         selected_keyword: index_mode
             .then_some(usize::from(value & 0x00ff))
@@ -109,6 +138,7 @@ fn state(selector: Option<u16>) -> PeHelpState {
         } else {
             0
         },
+        popup_target: popup_active.then_some(if value & 0x0800 != 0 { 166 } else { 165 }),
     }
 }
 
@@ -132,10 +162,16 @@ fn encode_state(state: PeHelpState) -> u16 {
                 .selected_keyword
                 .map(|index| index.min(254) as u16)
                 .unwrap_or(0x00ff)
+    } else if let Some(popup_target) = state.popup_target {
+        PE_HELP_TAG
+            | (((state.article_page.min(7) as u16) & 0x07) << 8)
+            | (u16::from(popup_target == 166) << 11)
+            | (7 << 12)
+            | (state.selected_topic & 0x00ff)
     } else {
         PE_HELP_TAG
             | (((state.list_page.min(15) as u16) & 0x0f) << 8)
-            | (((state.article_page.min(7) as u16) & 0x07) << 12)
+            | (((state.article_page.min(6) as u16) & 0x07) << 12)
             | (state.selected_topic & 0x00ff)
     }
 }
@@ -144,9 +180,13 @@ pub(super) fn select_topic(selector: Option<u16>, topic_id: u16) -> Option<u16> 
     (topic_id > 0 && topic_id <= topics().len() as u16).then(|| {
         let mut current = state(selector);
         current.selected_topic = topic_id;
+        if let Some(index) = catalog().iter().position(|item| item.topic_id == topic_id) {
+            current.list_page = index / TOPICS_PER_PAGE;
+        }
         current.article_page = 0;
         current.index_mode = false;
         current.selected_keyword = None;
+        current.popup_target = None;
         encode_state(current)
     })
 }
@@ -165,6 +205,7 @@ pub(super) fn show_contents(selector: Option<u16>) -> u16 {
     current.article_page = 0;
     current.index_mode = false;
     current.selected_keyword = None;
+    current.popup_target = None;
     encode_state(current)
 }
 
@@ -174,6 +215,7 @@ pub(super) fn show_index(selector: Option<u16>) -> u16 {
     current.list_page = 0;
     current.selected_keyword = Some(0);
     current.selected_index_target = 0;
+    current.popup_target = None;
     encode_state(current)
 }
 
@@ -183,6 +225,7 @@ pub(super) fn show_finder(selector: Option<u16>) -> u16 {
     current.list_page = 0;
     current.selected_keyword = None;
     current.selected_index_target = 0;
+    current.popup_target = None;
     encode_state(current)
 }
 
@@ -243,6 +286,7 @@ pub(super) fn select_index_target(selector: Option<u16>, target: u8) -> Option<u
     next.selected_keyword = None;
     next.selected_topic = topic_id;
     next.article_page = 0;
+    next.popup_target = None;
     next.list_page = catalog()
         .iter()
         .position(|item| item.topic_id == topic_id)
@@ -255,6 +299,7 @@ pub(super) fn move_topic_page(selector: Option<u16>, delta: i8) -> u16 {
     let mut current = state(selector);
     current.index_mode = false;
     current.selected_keyword = None;
+    current.popup_target = None;
     let last_page = catalog().len().saturating_sub(1) / TOPICS_PER_PAGE;
     current.list_page = current
         .list_page
@@ -269,6 +314,7 @@ pub(super) fn move_index_page(selector: Option<u16>, delta: i8) -> u16 {
     current.index_mode = true;
     current.selected_keyword = None;
     current.selected_index_target = 0;
+    current.popup_target = None;
     current.list_page = current
         .list_page
         .saturating_add_signed(isize::from(delta))
@@ -283,6 +329,7 @@ pub(super) fn move_finder_page(selector: Option<u16>, query: &str, delta: i8) ->
     current.index_mode = true;
     current.selected_keyword = None;
     current.selected_index_target = 0;
+    current.popup_target = None;
     current.list_page = current
         .list_page
         .saturating_add_signed(isize::from(delta))
@@ -294,6 +341,7 @@ pub(super) fn move_article_page(selector: Option<u16>, delta: i8) -> u16 {
     let mut current = state(selector);
     current.index_mode = false;
     current.selected_keyword = None;
+    current.popup_target = None;
     let topic_id = current.selected_topic.max(1);
     let Some(topic) = topic(topic_id) else {
         return show_contents(selector);
@@ -303,7 +351,22 @@ pub(super) fn move_article_page(selector: Option<u16>, delta: i8) -> u16 {
     current.article_page = current
         .article_page
         .saturating_add_signed(isize::from(delta))
-        .min(last_page.min(7));
+        .min(last_page.min(6));
+    encode_state(current)
+}
+
+pub(super) fn show_popup(selector: Option<u16>, topic_id: u16) -> Option<u16> {
+    if !matches!(topic_id, 165 | 166) || is_index_mode(selector) || is_finder_mode(selector) {
+        return None;
+    }
+    let mut current = state(selector);
+    current.popup_target = Some(topic_id);
+    Some(encode_state(current))
+}
+
+pub(super) fn dismiss_popup(selector: Option<u16>) -> u16 {
+    let mut current = state(selector);
+    current.popup_target = None;
     encode_state(current)
 }
 
@@ -322,6 +385,9 @@ pub(super) fn hit_test(
     }
     let client = client_rect(dialog);
     let current = state(selector);
+    if current.popup_target.is_some() {
+        return Some(CityInfoDialogAction::DismissWin95HelpPopup);
+    }
     if point_in_float_rect(screen, help_tab_rect(client, false)) {
         return Some(CityInfoDialogAction::ShowWin95HelpContents);
     }
@@ -398,15 +464,25 @@ pub(super) fn hit_test(
         return Some(CityInfoDialogAction::NavigateWin95HelpArticle(-1));
     }
     let active_id = current.selected_topic.max(1);
-    let active_pages = topic(active_id)
-        .map(|topic| {
-            wrap_dialog_text(&topic.body, 43).len().saturating_sub(1) / ARTICLE_LINES_PER_PAGE
-        })
-        .unwrap_or(0);
+    let Some(active) = topic(active_id) else {
+        return None;
+    };
+    let active_pages =
+        wrap_dialog_text(&active.body, 43).len().saturating_sub(1) / ARTICLE_LINES_PER_PAGE;
     if current.article_page < active_pages
         && point_in_float_rect(screen, article_page_rect(client, true))
     {
         return Some(CityInfoDialogAction::NavigateWin95HelpArticle(1));
+    }
+    let article = article_rect(client);
+    for (link_rect, topic_id, kind) in article_link_segments(active, article, current.article_page)
+    {
+        if point_in_float_rect(screen, link_rect) {
+            return Some(CityInfoDialogAction::FollowWin95HelpLink {
+                topic_id,
+                popup: matches!(kind, Win95HelpLinkKind::Popup),
+            });
+        }
     }
     None
 }
@@ -445,12 +521,7 @@ pub(super) fn push_panel(
         w: 202.0_f32.min(client.w * 0.38),
         h: client.h,
     };
-    let article = FloatRect {
-        x: list.x + list.w + 12.0,
-        y: client.y,
-        w: (client.w - list.w - 12.0).max(0.0),
-        h: client.h,
-    };
+    let article = article_rect(client);
     push_ui_rect(solids, client, [0.72, 0.72, 0.72, 1.0], depth);
     push_ui_bevel(solids, client, 2.0, false, depth + 0.1);
     push_ui_rect(solids, list, [0.91, 0.91, 0.89, 1.0], depth + 0.15);
@@ -658,6 +729,33 @@ pub(super) fn push_panel(
             depth + 0.3,
         );
     }
+    for (link_rect, _, kind) in article_link_segments(active, article, current.article_page) {
+        let color = [0.05, 0.18, 0.62, 1.0];
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: link_rect.x,
+                y: link_rect.y + 9.0,
+                w: link_rect.w,
+                h: 1.0,
+            },
+            color,
+            depth + 0.32,
+        );
+        if matches!(kind, Win95HelpLinkKind::Topic) {
+            push_ui_rect(
+                solids,
+                FloatRect {
+                    x: link_rect.x,
+                    y: link_rect.y + 11.0,
+                    w: link_rect.w,
+                    h: 1.0,
+                },
+                color,
+                depth + 0.32,
+            );
+        }
+    }
     push_dialog_button_disabled(
         solids,
         article_page_rect(client, false),
@@ -674,6 +772,139 @@ pub(super) fn push_panel(
         body_start + ARTICLE_LINES_PER_PAGE >= lines.len(),
         depth + 0.3,
     );
+    if let Some(popup_topic_id) = current.popup_target
+        && let Some(popup_topic) = topic(popup_topic_id)
+    {
+        let popup = FloatRect {
+            x: article.x + 12.0,
+            y: article.y + 58.0,
+            w: (article.w - 24.0).clamp(100.0, 248.0),
+            h: 47.0,
+        };
+        push_ui_rect(solids, popup, [1.0, 1.0, 0.83, 1.0], depth + 0.5);
+        push_ui_bevel(solids, popup, 1.0, false, depth + 0.55);
+        for (line, text) in wrap_dialog_text(&popup_topic.body, 48)
+            .into_iter()
+            .take(2)
+            .enumerate()
+        {
+            ui::push_pixel_text(
+                solids,
+                &text,
+                popup.x + 6.0,
+                popup.y + 7.0 + line as f32 * 17.0,
+                1.1,
+                [0.0, 0.0, 0.0, 1.0],
+                depth + 0.6,
+            );
+        }
+    }
+}
+
+#[derive(Clone)]
+struct HelpTextLine {
+    first_word: usize,
+    end_word: usize,
+}
+
+fn article_link_segments(
+    topic: &Win95HelpTopic,
+    article: FloatRect,
+    article_page: usize,
+) -> Vec<(FloatRect, u16, Win95HelpLinkKind)> {
+    let words: Vec<&str> = topic.body.split_whitespace().collect();
+    let mut lines = Vec::<HelpTextLine>::new();
+    let mut line = String::new();
+    let mut first_word = 0;
+    let mut line_words = 0;
+    for (index, word) in words.iter().enumerate() {
+        let next_len = if line.is_empty() {
+            word.len()
+        } else {
+            line.len() + 1 + word.len()
+        };
+        if next_len > 43 && !line.is_empty() {
+            lines.push(HelpTextLine {
+                first_word,
+                end_word: index,
+            });
+            line.clear();
+            first_word = index;
+            line_words = 0;
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+        line_words += 1;
+    }
+    if line_words > 0 {
+        lines.push(HelpTextLine {
+            first_word,
+            end_word: words.len(),
+        });
+    }
+
+    let body_start = article_page * ARTICLE_LINES_PER_PAGE;
+    let body_end = body_start + ARTICLE_LINES_PER_PAGE;
+    let mut word_cursor = 0;
+    let mut output = Vec::new();
+    for link in &topic.links {
+        let needle: Vec<&str> = link.text.split_whitespace().collect();
+        if needle.is_empty() || word_cursor + needle.len() > words.len() {
+            continue;
+        }
+        let Some(start_word) = (word_cursor..=words.len() - needle.len())
+            .find(|start| words[*start..*start + needle.len()] == needle)
+        else {
+            continue;
+        };
+        let end_word = start_word + needle.len();
+        word_cursor = end_word;
+        for (line_index, line) in lines.iter().enumerate() {
+            if line_index < body_start || line_index >= body_end {
+                continue;
+            }
+            let segment_start = start_word.max(line.first_word);
+            let segment_end = end_word.min(line.end_word);
+            if segment_start >= segment_end {
+                continue;
+            }
+            let prefix = words[line.first_word..segment_start].join(" ");
+            let segment = words[segment_start..segment_end].join(" ");
+            let x_offset = help_text_width(&prefix);
+            let width = help_text_width(&segment) + 2.0;
+            let page_line = line_index - body_start;
+            output.push((
+                FloatRect {
+                    x: article.x + 8.0 + x_offset,
+                    y: article.y + 52.0 + page_line as f32 * 17.0,
+                    w: width.max(8.0),
+                    h: 13.0,
+                },
+                link.topic_id,
+                link.kind,
+            ));
+        }
+    }
+    output
+}
+
+fn help_text_width(text: &str) -> f32 {
+    text.chars()
+        .map(|ch| if ch == ' ' { 3.0 } else { 4.0 })
+        .sum::<f32>()
+        * 1.1
+}
+
+fn article_rect(client: FloatRect) -> FloatRect {
+    let list_width = (client.w * 0.38).min(202.0);
+    FloatRect {
+        x: client.x + list_width + 12.0,
+        y: client.y,
+        w: (client.w - list_width - 12.0).max(0.0),
+        h: client.h,
+    }
 }
 
 fn client_rect(dialog: FloatRect) -> FloatRect {

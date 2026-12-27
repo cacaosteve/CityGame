@@ -449,9 +449,9 @@ pub(super) fn microsim_query_title(city: &City, x: usize, y: usize) -> Option<St
     Some(name.to_owned())
 }
 
-/// Win95 `QuerySpecificItem` (`0x44d209`) opens its special dialog when
-/// `XMIC[XTXT-51].tile_id` is non-zero; returns that record.
-fn pe_query_specific_item_record(city: &City, x: usize, y: usize) -> Option<MicrosimRecord> {
+/// Mac export 158 and Win95 `QuerySpecificItem` open the special-item path
+/// when the clicked XTXT maps to a live XMIC record.
+pub(super) fn microsim_query_record(city: &City, x: usize, y: usize) -> Option<MicrosimRecord> {
     let text = city.text_overlay_at(x, y)?;
     if !(MIN_SIM_TEXT_ENTRIES..=MAX_SIM_TEXT_ENTRIES).contains(&text) {
         return None;
@@ -887,7 +887,7 @@ impl ViewerState {
         }
         // Mac CODE 3 export 158 (slot 16 for overlay 0x33..0xc8) plays the
         // same sound switch before its rename window.
-        let specific = pe_query_specific_item_record(&self.city, x, y);
+        let specific = microsim_query_record(&self.city, x, y);
         if let Some(record) = specific {
             for sound in pe_query_specific_item_sounds(record) {
                 self.queue_disaster_extra_sounds(sound, 1);
@@ -908,7 +908,11 @@ impl ViewerState {
             entry_seed,
             self.engine_fidelity,
         );
-        let dialog = CityInfoDialog::Query { x, y };
+        let dialog = if self.engine_fidelity == EngineFidelity::Mac68k && specific.is_some() {
+            CityInfoDialog::MacMicrosimQuery { x, y }
+        } else {
+            CityInfoDialog::Query { x, y }
+        };
         self.open_city_info_dialog(dialog);
         // Always keep Query open after inspect (toolbar dialogs toggle; Query refreshes).
         self.city_info_dialog = Some(dialog);

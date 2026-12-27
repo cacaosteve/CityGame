@@ -947,6 +947,8 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
         } else {
             budget_window::mac_close_rect(dialog)
         }
+    } else if matches!(active_dialog, CityInfoDialog::MacMicrosimQuery { .. }) {
+        mac_microsim_query_close_rect(dialog)
     } else {
         city_info_close_rect(dialog)
     };

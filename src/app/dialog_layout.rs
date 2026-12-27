@@ -173,6 +173,8 @@ pub(super) fn city_info_dialog_rect_for_engine(
         };
     } else if matches!(dialog, CityInfoDialog::Newspaper(_)) {
         newspaper::page_rect(window_size)
+    } else if matches!(dialog, CityInfoDialog::MacMicrosimQuery { .. }) {
+        mac_microsim_query_rect(window_size)
     } else if dialog == CityInfoDialog::Budget {
         budget_window::page_rect_for_engine(window_size, fidelity)
     } else if matches!(
@@ -211,6 +213,35 @@ pub(super) fn city_info_dialog_rect_for_engine(
         }
     } else {
         city_info_dialog_rect(window_size)
+    }
+}
+
+/// Mac CODE 3 export 158 creates a 320×150 QuickDraw window for a special
+/// microsim item. Keep its native size when it fits and shrink only on small
+/// CityGame windows.
+pub(super) fn mac_microsim_query_rect(window_size: (u32, u32)) -> FloatRect {
+    let screen_w = window_size.0 as f32;
+    let screen_h = window_size.1 as f32;
+    let scale =
+        (((screen_w - 24.0).max(1.0) / 320.0).min((screen_h - 24.0).max(1.0) / 150.0)).min(1.0);
+    let w = 320.0 * scale;
+    let h = 150.0 * scale;
+    FloatRect {
+        x: (screen_w - w) * 0.5,
+        y: (screen_h - h) * 0.5,
+        w,
+        h,
+    }
+}
+
+/// Classic Mac document-window close box at the upper-left of the title bar.
+pub(super) fn mac_microsim_query_close_rect(dialog: FloatRect) -> FloatRect {
+    let scale = dialog.w / 320.0;
+    FloatRect {
+        x: dialog.x + 6.0 * scale,
+        y: dialog.y + 4.0 * scale,
+        w: 14.0 * scale,
+        h: 14.0 * scale,
     }
 }
 

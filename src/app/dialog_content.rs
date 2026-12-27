@@ -236,6 +236,11 @@ pub(super) enum CityInfoDialog {
         x: usize,
         y: usize,
     },
+    /// Mac CODE 3 export 158: the separate special-item text/image window.
+    MacMicrosimQuery {
+        x: usize,
+        y: usize,
+    },
     /// Bridge chooser after a valid road-water span has been preflighted.
     RoadBridge {
         seed_x: usize,
@@ -351,6 +356,7 @@ impl CityInfoDialog {
             Self::Scenario => "Scenario Briefing",
             Self::Help => "CityGame Help",
             Self::Query { .. } => "Query",
+            Self::MacMicrosimQuery { .. } => "Query",
             Self::RoadBridge { .. } => "Select Road Bridge",
             Self::RailBridge { .. } => "Select Rail Bridge",
             Self::PowerBridge { .. } => "Select Power Bridge",
@@ -378,6 +384,7 @@ impl CityInfoDialog {
             Self::Scenario => None,
             Self::Help => Some(UiAction::OpenHelp),
             Self::Query { .. } => None,
+            Self::MacMicrosimQuery { .. } => None,
             Self::RoadBridge { .. } => None,
             Self::RailBridge { .. } => None,
             Self::PowerBridge { .. } | Self::TunnelQuote { .. } => None,

@@ -399,8 +399,8 @@ use inspection::{
     microsim_query_extra, query_tile_status_line, query_tile_status_line_with_passengers,
 };
 use inspection::{
-    microsim_query_lines, query_debug_coordinate_line, query_metric_band, query_service_yes_no,
-    query_tile_label, surface_building_query_label, transit_query_extra,
+    microsim_query_lines, microsim_query_record, query_debug_coordinate_line, query_metric_band,
+    query_service_yes_no, query_tile_label, surface_building_query_label, transit_query_extra,
 };
 use map_interaction::apply_map_touch_action;
 use map_rendering::{

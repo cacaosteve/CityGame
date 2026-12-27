@@ -280,6 +280,10 @@ impl ViewerState {
             self.push_mac_yes_no_dialog(rect, solids, depth, &lines);
             return;
         }
+        if let CityInfoDialog::MacMicrosimQuery { x, y } = dialog {
+            self.push_mac_microsim_query_panel(renderer, rect, solids, images, depth, x, y);
+            return;
+        }
         push_ui_rect(solids, rect, [0.64, 0.64, 0.64, 1.0], depth);
         push_ui_bevel(solids, rect, 3.0, false, depth + 0.1);
         ui::push_pixel_text(
@@ -348,6 +352,9 @@ impl ViewerState {
             CityInfoDialog::Help => self.push_help_panel(rect, solids, depth + 1.0),
             CityInfoDialog::Query { x, y } => {
                 self.push_query_panel(rect, solids, depth + 1.0, x, y)
+            }
+            CityInfoDialog::MacMicrosimQuery { .. } => {
+                unreachable!("Mac special query window drawn above")
             }
             CityInfoDialog::TunnelQuote { .. }
             | CityInfoDialog::MacNeighborLink(_)
@@ -437,6 +444,144 @@ impl ViewerState {
                 [0.0, 0.0, 0.0, 1.0],
                 depth,
             );
+        }
+    }
+
+    fn push_mac_microsim_query_panel(
+        &self,
+        renderer: Option<&Renderer<'_>>,
+        rect: FloatRect,
+        solids: &mut Vec<UiSolid>,
+        images: &mut Vec<UiImage>,
+        depth: f32,
+        x: usize,
+        y: usize,
+    ) {
+        let scale = rect.w / 320.0;
+        let px = |value: f32| value * scale;
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let white = [1.0, 1.0, 1.0, 1.0];
+        let face = [0.82, 0.82, 0.82, 1.0];
+
+        // Native NewCWindow is 320×150. Its title bar and one-pixel frame
+        // surround a light QuickDraw client area.
+        push_ui_rect(solids, rect, black, depth);
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: rect.x + px(1.0),
+                y: rect.y + px(1.0),
+                w: rect.w - px(2.0),
+                h: rect.h - px(2.0),
+            },
+            face,
+            depth + 0.1,
+        );
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: rect.x + px(1.0),
+                y: rect.y + px(1.0),
+                w: rect.w - px(2.0),
+                h: px(21.0),
+            },
+            [0.72, 0.72, 0.72, 1.0],
+            depth + 0.2,
+        );
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: rect.x + px(1.0),
+                y: rect.y + px(21.0),
+                w: rect.w - px(2.0),
+                h: px(1.0),
+            },
+            black,
+            depth + 0.3,
+        );
+
+        let close = mac_microsim_query_close_rect(rect);
+        push_ui_rect(solids, close, black, depth + 0.4);
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: close.x + px(1.0),
+                y: close.y + px(1.0),
+                w: close.w - px(2.0),
+                h: close.h - px(2.0),
+            },
+            white,
+            depth + 0.5,
+        );
+        push_ui_rect(
+            solids,
+            FloatRect {
+                x: close.x + px(4.0),
+                y: close.y + px(6.0),
+                w: close.w - px(8.0),
+                h: px(2.0),
+            },
+            black,
+            depth + 0.6,
+        );
+
+        let title = query_tile_label(&self.city, x, y, self.engine_fidelity);
+        let title_scale = 1.5 * scale;
+        ui::push_pixel_text(
+            solids,
+            &title,
+            rect.x + (rect.w - ui::pixel_text_width(&title, title_scale)) * 0.5,
+            rect.y + px(5.0),
+            title_scale,
+            black,
+            depth + 0.7,
+        );
+
+        if let Some(record) = microsim_query_record(&self.city, x, y) {
+            if let Some(renderer) = renderer {
+                let sprite_id = if record.tile_id < 0xfb {
+                    1000 + u32::from(record.tile_id)
+                } else {
+                    500 + u32::from(record.tile_id)
+                };
+                if let Some(atlas) = renderer.atlas_for_sprite(sprite_id)
+                    && let Some([src_x, src_y, src_w, src_h]) =
+                        renderer.sprite_frame_rect(atlas, sprite_id)
+                {
+                    let (w, h) = renderer
+                        .sprite_size(atlas, sprite_id)
+                        .unwrap_or((src_w, src_h));
+                    let w = w as f32 * scale;
+                    let h = h as f32 * scale;
+                    images.push(UiImage {
+                        atlas,
+                        src_x,
+                        src_y,
+                        src_w,
+                        src_h,
+                        x: rect.x + rect.w - w - px(10.0),
+                        y: rect.y + (rect.h - h) * 0.5,
+                        w,
+                        h,
+                        depth: depth + 0.8,
+                        tint: [1.0; 4],
+                    });
+                }
+            }
+            for (index, line) in microsim_query_lines(&self.city, record, self.engine_fidelity)
+                .iter()
+                .enumerate()
+            {
+                ui::push_pixel_text(
+                    solids,
+                    line,
+                    rect.x + px(10.0),
+                    rect.y + px(31.0 + index as f32 * 21.0),
+                    1.35 * scale,
+                    black,
+                    depth + 0.9,
+                );
+            }
         }
     }
 

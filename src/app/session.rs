@@ -1015,8 +1015,8 @@ impl ViewerState {
             queued_win95_messages: Vec::new(),
             pending_win95_tunnel_quote: None,
             mac_neighbor_link_sounds: Vec::new(),
-            mac_status_title_cursor: None,
-            mac_status_title_keys: Default::default(),
+            status_title_cursor: None,
+            status_title_keys: Default::default(),
             mac_process_rng: MacToolboxRng::new(MacToolboxRng::QUICKDRAW_INIT_GRAF_SEED),
             mac_app_lfsr: crate::mac_random::MacAppLfsrRng::new(
                 crate::mac_random::MacAppLfsrRng::startup_seed(

@@ -529,7 +529,14 @@ pub fn run() -> Result<()> {
                     )
                 });
             let held_keys = super::cursors::HeldCursorKeys {
-                option: input.option_down,
+                // The shared cursor/title latch uses the `option` slot for
+                // Mac Option and Win95 Ctrl. PE cursor selection ignores
+                // these keys, while its status-title redraw samples Ctrl.
+                option: if state.engine_fidelity.uses_win95() {
+                    input.ctrl_down
+                } else {
+                    input.option_down
+                },
                 shift: input.shift_down,
                 b: input.b_down,
             };
@@ -541,7 +548,7 @@ pub fn run() -> Result<()> {
                 host_ui,
                 held_keys,
             );
-            state.note_cursor_for_mac_status_title(cursor, held_keys);
+            state.note_cursor_for_status_title(cursor, held_keys);
             cursors.set(cursor);
             sync_sign_text_input(
                 &video,

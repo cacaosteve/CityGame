@@ -1046,11 +1046,11 @@ struct ViewerState {
     /// The Win95 tunnel tool's Yes/No quote, answered by the runtime.
     pending_win95_tunnel_quote: Option<underground::Win95TunnelQuote>,
     mac_neighbor_link_sounds: Vec<effect_sound::PlacementSound>,
-    /// Mac CODE 10 `0x428` redraws the tool title (CODE 11 `0x3b4e`) when the
-    /// cursor id changes to a nonzero one; the title then reads Option, Shift
-    /// and B. These are the cursor and keys of that last redraw.
-    mac_status_title_cursor: Option<cursors::GameCursor>,
-    mac_status_title_keys: cursors::HeldCursorKeys,
+    /// Held-key state sampled for the tool title. Mac CODE 10 `0x428` redraws
+    /// on a changed nonzero cursor and samples Option/Shift/B; Win95's cursor
+    /// setter samples Ctrl/Shift on nonzero cursor updates.
+    status_title_cursor: Option<cursors::GameCursor>,
+    status_title_keys: cursors::HeldCursorKeys,
     mac_newspaper: newspaper_state::MacPaperRuntime,
     mac_system_font: Option<std::sync::Arc<crate::mac_font_metrics::MacBitmapFontMetrics>>,
     /// Geneva 9 bitmap face for Mac power and arcology picker cards.

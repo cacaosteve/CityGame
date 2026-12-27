@@ -365,14 +365,23 @@ impl ViewerState {
     /// The selected-tool line and whether it shows an unaffordable cost.
     pub(in crate::app) fn status_panel_tool_title(&self) -> (String, bool) {
         let mac = !self.engine_fidelity.uses_win95();
-        // CODE 11 `0x3bda..0x3c10`: Option, then Shift, then B pick the title.
-        let keys = self.mac_status_title_keys;
-        let tool = if mac && keys.option {
+        let keys = self.status_title_keys;
+        let tool = if mac {
+            // Mac CODE 11 `0x3bda..0x3c10`: Option, then Shift, then B.
+            if keys.option {
+                EditTool::Center
+            } else if keys.shift {
+                EditTool::Query
+            } else if keys.b {
+                EditTool::Bulldoze
+            } else {
+                self.tool
+            }
+        } else if keys.option {
+            // Win95 `0x406fd0`: Ctrl is checked before Shift.
             EditTool::Center
-        } else if mac && keys.shift {
+        } else if keys.shift {
             EditTool::Query
-        } else if mac && keys.b {
-            EditTool::Bulldoze
         } else {
             self.tool
         };

@@ -1182,6 +1182,8 @@ struct ViewerState {
     picture_return_dialog: Option<CityInfoDialog>,
     /// Native Mac budget Help selector currently shown in the Help panel.
     help_context_selector: Option<u16>,
+    /// Query text for the Win95 WinHelp Finder's full-text Find mode.
+    win95_help_find_query: String,
     pending_newspaper_music: Option<u16>,
     status_panel_origin: Option<Vec2>,
     status_panel_grab: Option<Vec2>,

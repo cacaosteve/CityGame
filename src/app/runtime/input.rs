@@ -902,6 +902,13 @@ fn handle_keyboard_event(
     let video = windows.video;
     let window = windows.window;
     let renderer = &*windows.renderer;
+    if state.engine_fidelity.uses_win95()
+        && state.city_info_dialog == Some(CityInfoDialog::Help)
+        && super::super::win95_help::is_finder_mode(state.help_context_selector)
+        && !video.text_input().is_active(window)
+    {
+        video.text_input().start(window);
+    }
     if let Event::KeyDown { keymod, .. } | Event::KeyUp { keymod, .. } = event {
         state.modifiers = keymod;
     }
@@ -1121,6 +1128,7 @@ fn handle_keyboard_event(
             } else if state.mac_newspaper.detail_open {
                 state.close_mac_paper_detail();
             } else if state.city_info_dialog.is_some() {
+                video.text_input().stop(window);
                 super::super::dialog_input::close_city_info_dialog_from_input(state, window);
             }
         }
@@ -1374,6 +1382,48 @@ fn handle_win95_help_index_typeahead(
     state: &mut ViewerState,
     input: &mut InputState,
 ) -> bool {
+    let finder_is_open = state.engine_fidelity.uses_win95()
+        && state.city_info_dialog == Some(CityInfoDialog::Help)
+        && super::super::win95_help::is_finder_mode(state.help_context_selector);
+    if finder_is_open {
+        match event {
+            Event::KeyDown {
+                keycode: Some(Keycode::Escape),
+                repeat: false,
+                ..
+            } if !state.win95_help_find_query.is_empty() => {
+                state.win95_help_find_query.clear();
+                state.help_context_selector = Some(super::super::win95_help::show_finder(
+                    state.help_context_selector,
+                ));
+                return true;
+            }
+            Event::KeyDown {
+                keycode: Some(Keycode::Backspace),
+                repeat: false,
+                ..
+            } => {
+                state.win95_help_find_query.pop();
+                state.help_context_selector = Some(super::super::win95_help::show_finder(
+                    state.help_context_selector,
+                ));
+                return true;
+            }
+            Event::TextInput { text, .. } => {
+                for character in text.chars() {
+                    if !character.is_control() && state.win95_help_find_query.chars().count() < 80 {
+                        state.win95_help_find_query.push(character);
+                    }
+                }
+                state.help_context_selector = Some(super::super::win95_help::show_finder(
+                    state.help_context_selector,
+                ));
+                return true;
+            }
+            _ => {}
+        }
+        return false;
+    }
     let index_is_open = state.engine_fidelity.uses_win95()
         && state.city_info_dialog == Some(CityInfoDialog::Help)
         && super::super::win95_help::is_index_mode(state.help_context_selector);

@@ -1502,7 +1502,8 @@ impl ViewerState {
 
         if let Some((atlas, [src_x, src_y, src_w, src_h])) = renderer.and_then(|renderer| {
             let atlas = renderer.mac_industry_picture_atlas()?;
-            let frame = renderer.sprite_frame_rect(atlas, crate::assets::MAC_INDUSTRY_PICTURE_ID)?;
+            let frame =
+                renderer.sprite_frame_rect(atlas, crate::assets::MAC_INDUSTRY_PICTURE_ID)?;
             Some((atlas, frame))
         }) {
             images.push(UiImage {
@@ -2085,7 +2086,13 @@ impl ViewerState {
 
     pub(super) fn push_help_panel(&self, rect: FloatRect, solids: &mut Vec<UiSolid>, depth: f32) {
         if self.engine_fidelity.uses_win95() {
-            win95_help::push_panel(self.help_context_selector, rect, solids, depth);
+            win95_help::push_panel(
+                self.help_context_selector,
+                &self.win95_help_find_query,
+                rect,
+                solids,
+                depth,
+            );
             return;
         }
         let context_topic = self.help_context_selector.and_then(|selector| {

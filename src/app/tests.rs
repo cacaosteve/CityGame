@@ -228,6 +228,7 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         help_return_dialog: None,
         picture_return_dialog: None,
         help_context_selector: None,
+        win95_help_find_query: String::new(),
         pending_newspaper_music: None,
         status_panel_origin: None,
         status_panel_grab: None,

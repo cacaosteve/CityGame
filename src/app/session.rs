@@ -1112,6 +1112,7 @@ impl ViewerState {
             help_return_dialog: None,
             picture_return_dialog: None,
             help_context_selector: None,
+            win95_help_find_query: String::new(),
             pending_newspaper_music: None,
             status_panel_origin: None,
             status_panel_grab: None,
@@ -1325,7 +1326,8 @@ impl ViewerState {
                         self.open_city_info_dialog(CityInfoDialog::Help);
                     }
                     self.help_context_selector =
-                        Some(super::win95_help::show_index(self.help_context_selector));
+                        Some(super::win95_help::show_finder(self.help_context_selector));
+                    self.win95_help_find_query.clear();
                 }
                 effect.update_title = true;
             }

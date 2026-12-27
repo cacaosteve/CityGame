@@ -121,6 +121,7 @@ pub(super) fn handle_modal_pointer_down(
                 screen,
                 city_info_dialog_rect_for_engine(dialog, window_size, state.engine_fidelity),
                 state.help_context_selector,
+                &state.win95_help_find_query,
             )
         } else {
             city_info_dialog_hit_test_for_engine(screen, window_size, dialog, state.engine_fidelity)
@@ -341,7 +342,10 @@ pub(super) fn apply_city_info_dialog_action(
         return;
     }
     match action {
-        CityInfoDialogAction::Close => close_city_info_dialog_from_input(state, window),
+        CityInfoDialogAction::Close => {
+            video.text_input().stop(window);
+            close_city_info_dialog_from_input(state, window);
+        }
         CityInfoDialogAction::DismissGameOver => state.close_game_over_dialog(),
         CityInfoDialogAction::OpenHelp => {
             state.help_context_selector = None;
@@ -381,6 +385,20 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::SelectWin95HelpFindResult(row) => {
+            if state.engine_fidelity.uses_win95()
+                && let Some(topic_id) = win95_help::finder_topic_for_row(
+                    state.help_context_selector,
+                    &state.win95_help_find_query,
+                    row,
+                )
+                && let Some(selector) =
+                    win95_help::select_topic(state.help_context_selector, topic_id)
+            {
+                state.help_context_selector = Some(selector);
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::NavigateWin95HelpTopics(delta) => {
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector = Some(win95_help::move_topic_page(
@@ -399,6 +417,16 @@ pub(super) fn apply_city_info_dialog_action(
                 state.play_click_sound(sound);
             }
         }
+        CityInfoDialogAction::NavigateWin95HelpFind(delta) => {
+            if state.engine_fidelity.uses_win95() {
+                state.help_context_selector = Some(win95_help::move_finder_page(
+                    state.help_context_selector,
+                    &state.win95_help_find_query,
+                    delta,
+                ));
+                state.play_click_sound(sound);
+            }
+        }
         CityInfoDialogAction::NavigateWin95HelpArticle(delta) => {
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector = Some(win95_help::move_article_page(
@@ -412,6 +440,7 @@ pub(super) fn apply_city_info_dialog_action(
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector =
                     Some(win95_help::show_contents(state.help_context_selector));
+                video.text_input().stop(window);
                 state.play_click_sound(sound);
             }
         }
@@ -419,6 +448,16 @@ pub(super) fn apply_city_info_dialog_action(
             if state.engine_fidelity.uses_win95() {
                 state.help_context_selector =
                     Some(win95_help::show_index(state.help_context_selector));
+                video.text_input().stop(window);
+                state.play_click_sound(sound);
+            }
+        }
+        CityInfoDialogAction::ShowWin95HelpFind => {
+            if state.engine_fidelity.uses_win95() {
+                state.help_context_selector =
+                    Some(win95_help::show_finder(state.help_context_selector));
+                state.win95_help_find_query.clear();
+                video.text_input().start(window);
                 state.play_click_sound(sound);
             }
         }
@@ -834,7 +873,7 @@ pub(super) fn city_info_dialog_hit_test_for_engine(
 ) -> Option<CityInfoDialogAction> {
     let dialog = city_info_dialog_rect_for_engine(active_dialog, window_size, fidelity);
     if active_dialog == CityInfoDialog::Help && fidelity.uses_win95() {
-        return win95_help::hit_test(screen, dialog, None);
+        return win95_help::hit_test(screen, dialog, None, "");
     }
     if let CityInfoDialog::StadiumTeam { available, .. } = active_dialog {
         return (0..5)

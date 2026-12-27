@@ -15669,6 +15669,7 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         help_return_dialog: None,
         picture_return_dialog: None,
         help_context_selector: None,
+        win95_help_find_query: String::new(),
         pending_newspaper_music: None,
         status_panel_origin: None,
         status_panel_grab: None,

@@ -113,7 +113,13 @@ fn state(selector: Option<u16>) -> PeHelpState {
 }
 
 pub(super) fn is_index_mode(selector: Option<u16>) -> bool {
-    state(selector).index_mode
+    let current = state(selector);
+    current.index_mode && current.selected_keyword.is_some()
+}
+
+pub(super) fn is_finder_mode(selector: Option<u16>) -> bool {
+    let current = state(selector);
+    current.index_mode && current.selected_keyword.is_none()
 }
 
 fn encode_state(state: PeHelpState) -> u16 {
@@ -171,6 +177,15 @@ pub(super) fn show_index(selector: Option<u16>) -> u16 {
     encode_state(current)
 }
 
+pub(super) fn show_finder(selector: Option<u16>) -> u16 {
+    let mut current = state(selector);
+    current.index_mode = true;
+    current.list_page = 0;
+    current.selected_keyword = None;
+    current.selected_index_target = 0;
+    encode_state(current)
+}
+
 pub(super) fn keyword_for_row(selector: Option<u16>, row: u8) -> Option<usize> {
     let current = state(selector);
     let index = current.list_page * TOPICS_PER_PAGE + usize::from(row);
@@ -196,6 +211,27 @@ pub(super) fn find_keyword_prefix(prefix: &str) -> Option<usize> {
     index_entries()
         .iter()
         .position(|entry| entry.term.to_ascii_lowercase().starts_with(&prefix))
+}
+
+fn find_results(query: &str) -> Vec<&'static Win95HelpTopic> {
+    let query = query.trim().to_ascii_lowercase();
+    if query.is_empty() {
+        return Vec::new();
+    }
+    catalog()
+        .iter()
+        .filter_map(|entry| topic(entry.topic_id))
+        .filter(|item| {
+            item.title.to_ascii_lowercase().contains(&query)
+                || item.body.to_ascii_lowercase().contains(&query)
+        })
+        .collect()
+}
+
+pub(super) fn finder_topic_for_row(selector: Option<u16>, query: &str, row: u8) -> Option<u16> {
+    let current = state(selector);
+    let index = current.list_page * TOPICS_PER_PAGE + usize::from(row);
+    find_results(query).get(index).map(|item| item.id)
 }
 
 pub(super) fn select_index_target(selector: Option<u16>, target: u8) -> Option<u16> {
@@ -241,6 +277,19 @@ pub(super) fn move_index_page(selector: Option<u16>, delta: i8) -> u16 {
     encode_state(current)
 }
 
+pub(super) fn move_finder_page(selector: Option<u16>, query: &str, delta: i8) -> u16 {
+    let mut current = state(selector);
+    let last_page = find_results(query).len().saturating_sub(1) / TOPICS_PER_PAGE;
+    current.index_mode = true;
+    current.selected_keyword = None;
+    current.selected_index_target = 0;
+    current.list_page = current
+        .list_page
+        .saturating_add_signed(isize::from(delta))
+        .min(last_page);
+    encode_state(current)
+}
+
 pub(super) fn move_article_page(selector: Option<u16>, delta: i8) -> u16 {
     let mut current = state(selector);
     current.index_mode = false;
@@ -266,6 +315,7 @@ pub(super) fn hit_test(
     screen: Vec2,
     dialog: FloatRect,
     selector: Option<u16>,
+    find_query: &str,
 ) -> Option<CityInfoDialogAction> {
     if point_in_float_rect(screen, city_info_close_rect(dialog)) {
         return Some(CityInfoDialogAction::Close);
@@ -277,6 +327,27 @@ pub(super) fn hit_test(
     }
     if point_in_float_rect(screen, help_tab_rect(client, true)) {
         return Some(CityInfoDialogAction::ShowWin95HelpIndex);
+    }
+    if point_in_float_rect(screen, help_find_tab_rect(client)) {
+        return Some(CityInfoDialogAction::ShowWin95HelpFind);
+    }
+    if is_finder_mode(selector) {
+        let results = find_results(find_query);
+        for row in 0..TOPICS_PER_PAGE {
+            let index = current.list_page * TOPICS_PER_PAGE + row;
+            if index < results.len() && point_in_float_rect(screen, topic_row_rect(client, row)) {
+                return Some(CityInfoDialogAction::SelectWin95HelpFindResult(row as u8));
+            }
+        }
+        if current.list_page > 0 && point_in_float_rect(screen, topic_page_rect(client, false)) {
+            return Some(CityInfoDialogAction::NavigateWin95HelpFind(-1));
+        }
+        if current.list_page < results.len().saturating_sub(1) / TOPICS_PER_PAGE
+            && point_in_float_rect(screen, topic_page_rect(client, true))
+        {
+            return Some(CityInfoDialogAction::NavigateWin95HelpFind(1));
+        }
+        return None;
     }
     for row in 0..TOPICS_PER_PAGE {
         if point_in_float_rect(screen, topic_row_rect(client, row)) {
@@ -342,15 +413,20 @@ pub(super) fn hit_test(
 
 pub(super) fn push_panel(
     selector: Option<u16>,
+    find_query: &str,
     rect: FloatRect,
     solids: &mut Vec<UiSolid>,
     depth: f32,
 ) {
     let client = client_rect(rect);
     let current = state(selector);
+    let finder_mode = is_finder_mode(selector);
     let help_catalog = catalog();
     let help_index_entries = index_entries();
-    let entries = if current.index_mode {
+    let results = finder_mode.then(|| find_results(find_query));
+    let entries = if finder_mode {
+        results.as_ref().map_or(0, Vec::len)
+    } else if current.index_mode {
         help_index_entries.len()
     } else {
         help_catalog.len()
@@ -390,7 +466,14 @@ pub(super) fn push_panel(
         solids,
         help_tab_rect(client, true),
         "Index",
-        current.index_mode,
+        is_index_mode(selector),
+        depth + 0.3,
+    );
+    push_dialog_button(
+        solids,
+        help_find_tab_rect(client),
+        "Find",
+        finder_mode,
         depth + 0.3,
     );
 
@@ -400,7 +483,9 @@ pub(super) fn push_panel(
         solids,
         &format!(
             "{} {}-{} of {}",
-            if current.index_mode {
+            if finder_mode {
+                "Find"
+            } else if current.index_mode {
                 "Index"
             } else {
                 "Topics"
@@ -417,6 +502,22 @@ pub(super) fn push_panel(
     );
     for row in 0..TOPICS_PER_PAGE {
         let index = first + row;
+        if finder_mode {
+            let Some(item) = results.as_ref().and_then(|items| items.get(index)) else {
+                break;
+            };
+            let row_rect = topic_row_rect(client, row);
+            ui::push_pixel_text(
+                solids,
+                &item.title,
+                row_rect.x + 5.0,
+                row_rect.y + 5.0,
+                1.1,
+                [0.0, 0.0, 0.0, 1.0],
+                depth + 0.35,
+            );
+            continue;
+        }
         if current.index_mode {
             let item_index = first + row;
             let Some(item) = help_index_entries.get(item_index) else {
@@ -479,6 +580,24 @@ pub(super) fn push_panel(
         last == entries,
         depth + 0.3,
     );
+
+    if finder_mode {
+        let count = results.as_ref().map_or(0, Vec::len);
+        let summary = if find_query.trim().is_empty() {
+            "Type a word or phrase to search all help articles.".to_owned()
+        } else {
+            format!("Search: {}    {} matching articles", find_query, count)
+        };
+        push_info_text(
+            solids,
+            "Find Help",
+            &summary,
+            article.x + 8.0,
+            article.y + 8.0,
+            depth + 0.3,
+        );
+        return;
+    }
 
     if current.index_mode {
         let Some(keyword) = current
@@ -578,6 +697,15 @@ fn topic_row_rect(client: FloatRect, row: usize) -> FloatRect {
 fn help_tab_rect(client: FloatRect, index: bool) -> FloatRect {
     FloatRect {
         x: client.x + 5.0 + if index { 91.0 } else { 0.0 },
+        y: client.y + 1.0,
+        w: 86.0,
+        h: 25.0,
+    }
+}
+
+fn help_find_tab_rect(client: FloatRect) -> FloatRect {
+    FloatRect {
+        x: client.x + 5.0 + 182.0,
         y: client.y + 1.0,
         w: 86.0,
         h: 25.0,

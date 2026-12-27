@@ -948,6 +948,10 @@ impl ViewerState {
         {
             self.city.set_text_overlay(tile.0, tile.1, 0xc9);
         }
+        // CODE 6 export 111 expands this actor's dirty rectangle. Our renderer
+        // caches by proxy tile, so invalidate that bucket even if its XTXT byte
+        // was already 0xc9 and set_text_overlay did not run.
+        self.city.mark_render_dirty(tile.0, tile.1);
         self.mac_bulldozer_marker_tile = Some(tile);
     }
 
@@ -982,6 +986,7 @@ impl ViewerState {
             record.tile_x = tile.0 as u8;
             record.tile_y = tile.1 as u8;
         }
+        self.city.mark_render_dirty(tile.0, tile.1);
         if self
             .city
             .text_overlay_at(tile.0, tile.1)

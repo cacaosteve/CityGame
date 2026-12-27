@@ -473,10 +473,10 @@ fn mac_budget_update_arcology_xmic_offset(city: &mut City, x: usize, y: usize) -
 }
 
 /// CODE 8 `export_241` `0x36bc6..0x36c46` late XUND/subway-funding gate.
-/// The A5 LFSR helper is at its reconstructed zero fixed point in the Mac
-/// data image. Accepted XUND values other than `0x23` refresh the actor
-/// deadline and enter CODE 6 export 109 before the event-pump tail. The
-/// XUND-`0x23` cardinal portal arm, stock
+/// CODE 13 export 208 advances the shared app LFSR and admits only a zero
+/// low-seven-bit result before XUND is read. Accepted XUND values other than
+/// `0x23` refresh the actor deadline and enter CODE 6 export 109 before the
+/// event-pump tail. The XUND-`0x23` cardinal portal arm, stock
 /// generic extent-1 selectors, the `0x51..=0x5c` bridge strip, and
 /// extent-2 topology selectors `0x49..=0x50`/`0x61..=0x6b`, and the table-
 /// backed generic extent-1/2/3/4 bands have bounded zero-render export-80 map
@@ -499,6 +499,10 @@ fn mac_budget_process_late_xund_subway_gate(
         &mut u32,
     ),
 ) {
+    if app_lfsr.low_seven_bits() != 0 {
+        return;
+    }
+
     let underground = city.underground_at(x, y);
     if !matches!(underground, 0x01..=0x0f | 0x1f | 0x20 | 0x22 | 0x23) {
         return;

@@ -396,6 +396,11 @@ pub(super) fn begin_map_pointer_interaction_with_modifiers(
                 | EditTool::LowerTerrain
                 | EditTool::DeZone
         );
+    if state.mac_bulldozer_hold
+        && let Some(tile) = state.hover_tile
+    {
+        state.begin_mac_bulldozer_actor_hold(tile);
+    }
     if state.mode == AppMode::EditNewMap {
         if state.edit_map_sampled_height_tool() {
             *painting = state.begin_edit_map_height_hold();
@@ -591,7 +596,9 @@ pub(super) fn move_map_pointer_interaction(
             if has_sounds && *paint_tile == Some(tile) {
                 return;
             }
-            let (applied, next_tile) = state.paint_city_tool_drag_to(*paint_tile, tile);
+            let previous_tile = *paint_tile;
+            let (applied, next_tile) = state.paint_city_tool_drag_to(previous_tile, tile);
+            state.move_mac_bulldozer_actor_hold(previous_tile, tile);
             *paint_tile = next_tile;
             for effect in one_click_sounds(state, applied > 0).unwrap_or_default() {
                 feedback(state, MapInteractionFeedback::PlaySound(effect));

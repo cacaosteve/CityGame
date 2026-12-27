@@ -1050,6 +1050,7 @@ impl ViewerState {
             pe_spread_hold_ui_refresh_count: 0,
             pe_spread_hold_cursor_id: 0,
             mac_bulldozer_hold: false,
+            mac_bulldozer_marker_tile: None,
             pe_spread_hold_cursor_arg: 0,
             pe_spread_ui_cursor_4519e0_count: 0,
             pe_spread_ui_cursor_4519e0_last_arg: 0,

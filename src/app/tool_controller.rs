@@ -909,6 +909,7 @@ impl ViewerState {
             || self.edit_map_level_drag_active()
             || self.edit_map_height_hold.is_some()
             || self.nature_drag_active();
+        self.end_mac_bulldozer_actor_hold();
         self.mac_bulldozer_hold = false;
         self.cancel_zone_drag();
         self.cancel_network_drag();
@@ -923,8 +924,105 @@ impl ViewerState {
         had_active_drag
     }
 
+    /// CODE 5 `FUN_00008546`: initialize reserved XTHG record zero and place
+    /// its temporary XTXT proxy on the press cell when that byte is empty.
+    pub(super) fn begin_mac_bulldozer_actor_hold(&mut self, tile: (usize, usize)) {
+        if !self.mac_bulldozer_hold || tile.0 >= 128 || tile.1 >= 128 {
+            return;
+        }
+        self.end_mac_bulldozer_actor_hold();
+        let Some(record) = self
+            .city
+            .traffic_overlays_mut()
+            .and_then(|records| records.get_mut(0))
+        else {
+            return;
+        };
+        record.kind = 4;
+        record.lane = 0;
+        record.height = 0;
+        record.sub_x = 0;
+        record.sub_y = 0;
+        record.target_x = 0;
+        record.target_y = 0;
+        if self
+            .city
+            .text_overlay_at(tile.0, tile.1)
+            .is_none_or(|value| value == 0)
+        {
+            self.city.set_text_overlay(tile.0, tile.1, 0xc9);
+        }
+        self.mac_bulldozer_marker_tile = Some(tile);
+    }
+
+    /// Apply the native CODE 5 `A5+0xa118` cardinal state and move the
+    /// temporary XTXT proxy for one newly sampled in-bounds cell.
+    pub(super) fn move_mac_bulldozer_actor_hold(
+        &mut self,
+        previous_tile: Option<(usize, usize)>,
+        tile: (usize, usize),
+    ) {
+        if !self.mac_bulldozer_hold || tile.0 >= 128 || tile.1 >= 128 {
+            return;
+        }
+        let Some(previous) = previous_tile else {
+            return;
+        };
+        if previous == tile {
+            return;
+        }
+        let dx = tile.0 as isize - previous.0 as isize;
+        let dy = tile.1 as isize - previous.1 as isize;
+        let direction = if dx.unsigned_abs() > dy.unsigned_abs() {
+            if dx > 0 { 1 } else { 3 }
+        } else if dy > 0 {
+            2
+        } else {
+            0
+        };
+        if let Some(record) = self
+            .city
+            .traffic_overlays_mut()
+            .and_then(|records| records.get_mut(0))
+        {
+            record.kind = 4;
+            record.lane = direction;
+            record.tile_x = tile.0 as u8;
+            record.tile_y = tile.1 as u8;
+        }
+        if self
+            .city
+            .text_overlay_at(tile.0, tile.1)
+            .is_none_or(|value| value == 0)
+        {
+            self.city.set_text_overlay(tile.0, tile.1, 0xc9);
+        }
+        if let Some(previous_marker) = self.mac_bulldozer_marker_tile
+            && previous_marker != tile
+            && self
+                .city
+                .text_overlay_at(previous_marker.0, previous_marker.1)
+                == Some(0xc9)
+        {
+            self.city
+                .set_text_overlay(previous_marker.0, previous_marker.1, 0);
+        }
+        self.mac_bulldozer_marker_tile = Some(tile);
+    }
+
+    /// CODE 5 clears only the final proxy byte on release; record zero remains
+    /// a kind-4 reserved record until a later tool initializes it.
+    pub(super) fn end_mac_bulldozer_actor_hold(&mut self) {
+        if let Some(tile) = self.mac_bulldozer_marker_tile.take()
+            && self.city.text_overlay_at(tile.0, tile.1) == Some(0xc9)
+        {
+            self.city.set_text_overlay(tile.0, tile.1, 0);
+        }
+    }
+
     pub(super) fn release_left_mouse_drag(&mut self, cancel_drag: bool) -> DragReleaseOutcome {
         let mut outcome = DragReleaseOutcome::default();
+        self.end_mac_bulldozer_actor_hold();
         self.mac_bulldozer_hold = false;
         let height_changed = self.edit_map_height_hold.take() == Some(true);
 

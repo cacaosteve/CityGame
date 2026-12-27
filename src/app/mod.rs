@@ -1110,6 +1110,8 @@ struct ViewerState {
     /// Mac `FUN_00008546` holds SND 508 in a loop (CODE 9 export 16) from an
     /// on-map Bulldozer press until the release (export 20).
     pub(super) mac_bulldozer_hold: bool,
+    /// Current temporary Mac Bulldozer XTXT proxy during a held map gesture.
+    pub(super) mac_bulldozer_marker_tile: Option<(usize, usize)>,
     pe_spread_hold_cursor_arg: i16,
     /// PE Spread `0x401758`→`0x4519e0` UI-cursor helper call count (arg 0 @ `0x442bd3`/`0x442c63`/`0x442ce4`).
     pe_spread_ui_cursor_4519e0_count: u32,

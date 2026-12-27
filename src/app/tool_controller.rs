@@ -436,10 +436,12 @@ impl ViewerState {
             log::info!("tool: {}", item.tool.label());
         }
         self.open_tool_menu = Some(menu);
+        self.mac_power_menu_hover = None;
     }
 
     pub(super) fn close_tool_menu(&mut self) {
         self.open_tool_menu = None;
+        self.mac_power_menu_hover = None;
     }
 
     pub(super) fn press_palette_button(&mut self, action: UiAction) {

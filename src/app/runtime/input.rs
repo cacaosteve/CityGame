@@ -30,6 +30,7 @@ pub(super) struct InputState {
     pub(super) right_press: Option<Vec2>,
     pub(super) mouse_pos: Vec2,
     mac_budget_review_pointer_down: Option<Vec2>,
+    mac_power_menu_tracking: bool,
     pub(super) touch: TouchTracker,
     pub(super) fiscal_notice_mouse_down: bool,
     pub(super) map_touch: MapTouchArbiter,
@@ -56,6 +57,7 @@ impl InputState {
             right_press: None,
             mouse_pos: Vec2::ZERO,
             mac_budget_review_pointer_down: None,
+            mac_power_menu_tracking: false,
             touch: TouchTracker::new(),
             fiscal_notice_mouse_down: false,
             map_touch: MapTouchArbiter::new(),
@@ -1606,6 +1608,17 @@ fn handle_mouse_event(
                         .then(|| state.disabled_palette_actions())
                         .as_deref(),
                 ) {
+                    if state.engine_fidelity == EngineFidelity::Mac68k
+                        && state.open_tool_menu == Some(ui::ToolMenu::Power)
+                        && matches!(action, UiAction::SelectTool(_))
+                    {
+                        input.mac_power_menu_tracking = true;
+                        state.mac_power_menu_hover = match action {
+                            UiAction::SelectTool(tool) => Some(tool),
+                            _ => None,
+                        };
+                        return Ok(());
+                    }
                     if state.ui_action_enabled(action) {
                         service_mac_palette_music(state, city_music, asset_profile);
                         state.press_palette_button(action);
@@ -1614,6 +1627,11 @@ fn handle_mouse_event(
                         match action {
                             UiAction::OpenMenu(menu) => {
                                 state.open_tool_menu(menu);
+                                if state.engine_fidelity == EngineFidelity::Mac68k
+                                    && menu == ui::ToolMenu::Power
+                                {
+                                    input.mac_power_menu_tracking = true;
+                                }
                                 state.update_window_title(video, window.id());
                             }
                             _ => {
@@ -1775,6 +1793,17 @@ fn handle_mouse_event(
                         .then(|| state.disabled_palette_actions())
                         .as_deref(),
                 ) {
+                    if state.engine_fidelity == EngineFidelity::Mac68k
+                        && state.open_tool_menu == Some(ui::ToolMenu::Power)
+                        && matches!(action, UiAction::SelectTool(_))
+                    {
+                        input.mac_power_menu_tracking = true;
+                        state.mac_power_menu_hover = match action {
+                            UiAction::SelectTool(tool) => Some(tool),
+                            _ => None,
+                        };
+                        return Ok(());
+                    }
                     if state.ui_action_enabled(action) {
                         service_mac_palette_music(state, city_music, asset_profile);
                         state.press_palette_button(action);
@@ -1783,6 +1812,11 @@ fn handle_mouse_event(
                         match action {
                             UiAction::OpenMenu(menu) => {
                                 state.open_tool_menu(menu);
+                                if state.engine_fidelity == EngineFidelity::Mac68k
+                                    && menu == ui::ToolMenu::Power
+                                {
+                                    input.mac_power_menu_tracking = true;
+                                }
                                 state.update_window_title(video, window.id());
                             }
                             _ => {
@@ -1920,6 +1954,71 @@ fn handle_mouse_event(
             input.painting = false;
             input.dragging = true;
             input.right_press = Some(screen);
+        }
+        Event::MouseButtonUp {
+            window_id,
+            mouse_btn: MouseButton::Left,
+            x,
+            y,
+            ..
+        } if input.mac_power_menu_tracking
+            && (window_id == window.id() || (!single_window && window_id == palette_id)) =>
+        {
+            let disabled = state.disabled_palette_actions();
+            let action = if window_id == palette_id && !single_window {
+                if let (Some(palette_window), Some(palette_renderer)) =
+                    (palette_window, &palette_renderer)
+                {
+                    palette_window::palette_mouse_action(
+                        palette_window,
+                        palette_renderer,
+                        *palette_logical_size,
+                        state.mode,
+                        state.open_tool_menu,
+                        x,
+                        y,
+                        Some(&disabled),
+                    )
+                } else {
+                    None
+                }
+            } else if state.open_tool_menu == Some(ui::ToolMenu::Power) {
+                let screen = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
+                input.mouse_pos = screen;
+                let ps = pixel_scale(window, renderer.size());
+                let origin = input
+                    .docked_palette
+                    .tools_origin(MenubarUi::occupied_top(ps), ps);
+                ui::palette_hit_test_at(
+                    screen,
+                    origin,
+                    *palette_logical_size,
+                    ps,
+                    state.mode,
+                    state.open_tool_menu,
+                    platform_ui::touch_hit_pad(ps),
+                    Some(&disabled),
+                )
+            } else {
+                None
+            };
+            input.mac_power_menu_tracking = false;
+            state.mac_power_menu_hover = None;
+            if let Some(action @ UiAction::SelectTool(_)) = action
+                && state.ui_action_enabled(action)
+            {
+                state.press_palette_button(action);
+                state.close_tool_menu();
+                apply_palette_leaf_action(state, action, video, window, renderer.size());
+                mac_menu::focus_main_window(window);
+                if let Some(palette_window) = palette_window {
+                    palette_window::sync_palette_stacking(window, palette_window);
+                }
+            }
+            input.dragging = false;
+            input.painting = false;
+            state.release_palette_button();
+            state.update_window_title(video, window.id());
         }
         Event::MouseButtonUp {
             window_id,
@@ -2067,6 +2166,27 @@ fn handle_mouse_event(
             if let (Some(palette_window), Some(palette_renderer)) =
                 (palette_window, &palette_renderer)
             {
+                if input.mac_power_menu_tracking
+                    && state.engine_fidelity == EngineFidelity::Mac68k
+                    && state.open_tool_menu == Some(ui::ToolMenu::Power)
+                {
+                    let disabled = state.disabled_palette_actions();
+                    state.mac_power_menu_hover = palette_window::palette_mouse_action(
+                        palette_window,
+                        palette_renderer,
+                        *palette_logical_size,
+                        state.mode,
+                        state.open_tool_menu,
+                        x,
+                        y,
+                        Some(&disabled),
+                    )
+                    .and_then(|action| match action {
+                        UiAction::SelectTool(tool) if state.ui_action_enabled(action) => Some(tool),
+                        _ => None,
+                    });
+                    state.update_window_title(video, window.id());
+                }
                 if let Some(active_slider) = state.edit_map_slider_drag {
                     let value = palette_window::palette_mouse_slider_drag_value(
                         palette_window,
@@ -2105,6 +2225,34 @@ fn handle_mouse_event(
                 state.update_window_title(video, window.id());
             }
             input.mouse_pos = Vec2::new(x, y) * input_pixel_scale(window, renderer.size());
+            if input.mac_power_menu_tracking
+                && state.engine_fidelity == EngineFidelity::Mac68k
+                && state.open_tool_menu == Some(ui::ToolMenu::Power)
+            {
+                if single_window {
+                    let ps = pixel_scale(window, renderer.size());
+                    let origin = input
+                        .docked_palette
+                        .tools_origin(MenubarUi::occupied_top(ps), ps);
+                    let disabled = state.disabled_palette_actions();
+                    state.mac_power_menu_hover = ui::palette_hit_test_at(
+                        input.mouse_pos,
+                        origin,
+                        *palette_logical_size,
+                        ps,
+                        state.mode,
+                        state.open_tool_menu,
+                        platform_ui::touch_hit_pad(ps),
+                        Some(&disabled),
+                    )
+                    .and_then(|action| match action {
+                        UiAction::SelectTool(tool) if state.ui_action_enabled(action) => Some(tool),
+                        _ => None,
+                    });
+                }
+                state.update_window_title(video, window.id());
+                return Ok(());
+            }
             if state.hover_map_shortcut_menu(input.mouse_pos) {
                 return Ok(());
             }

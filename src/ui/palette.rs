@@ -39,6 +39,7 @@ pub fn build_palette_ui(
     active_tool: EditTool,
     pressed: Option<UiAction>,
     open_menu: Option<ToolMenu>,
+    mac_power_menu_hover: Option<EditTool>,
     disabled: &[UiAction],
     checked: &[UiAction],
     edit_map_sliders: Option<EditMapSliderValues>,
@@ -116,6 +117,7 @@ pub fn build_palette_ui(
             mode,
             menu,
             active_tool,
+            mac_power_menu_hover,
             disabled,
             renderer.dark_appearance(),
             mac_labels,
@@ -287,6 +289,7 @@ fn push_tool_menu_popup(
     mode: AppMode,
     menu: ToolMenu,
     active_tool: EditTool,
+    mac_power_menu_hover: Option<EditTool>,
     disabled: &[UiAction],
     dark: bool,
     mac_labels: bool,
@@ -313,7 +316,8 @@ fn push_tool_menu_popup(
     {
         let row_src_h = crate::assets::MAC_POWER_MENU_H / 2 * 8;
         for (index, item) in items.iter().enumerate() {
-            let selected = menu_item_matches_active_tool(item.tool, active_tool);
+            let selected = menu_item_matches_active_tool(item.tool, active_tool)
+                || mac_power_menu_hover == Some(item.tool);
             images.push(UiImage {
                 atlas,
                 src_x: 0,

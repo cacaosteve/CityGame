@@ -1092,6 +1092,7 @@ impl ViewerState {
                 default_city_view_tool(engine_fidelity)
             },
             open_tool_menu: None,
+            mac_power_menu_hover: None,
             hover_tile: None,
             zone_drag: None,
             network_drag: None,

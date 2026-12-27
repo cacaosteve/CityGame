@@ -1156,6 +1156,7 @@ struct ViewerState {
     mode: AppMode,
     tool: EditTool,
     open_tool_menu: Option<ui::ToolMenu>,
+    mac_power_menu_hover: Option<EditTool>,
     hover_tile: Option<(usize, usize)>,
     zone_drag: Option<ZoneDrag>,
     network_drag: Option<NetworkDrag>,

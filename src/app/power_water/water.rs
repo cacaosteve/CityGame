@@ -1229,40 +1229,29 @@ impl WaterTreatmentSummary {
     pub(in crate::app) fn missing_plants(self) -> u32 {
         self.required_plants.saturating_sub(self.plants)
     }
-
-    pub(in crate::app) fn has_bonus(self) -> bool {
-        self.missing_plants() == 0
-    }
 }
 
 pub(in crate::app) fn water_treatment_summary(city: &City) -> WaterTreatmentSummary {
-    const WATER_TREATMENT_TILE_INTERVAL: u32 = 2_000;
-    let city_tiles = CITY_TILES as u32;
-    WaterTreatmentSummary {
-        plants: water_treatment_plant_count(city),
-        required_plants: city_tiles.div_ceil(WATER_TREATMENT_TILE_INTERVAL),
-    }
-}
-
-pub(in crate::app) fn water_treatment_plant_count(city: &City) -> u32 {
-    let mut count = 0;
-    let mut seen = vec![false; CITY_TILES];
+    let mut served = 0_u32;
+    let mut treatment_tiles = 0_u32;
     for y in 0..CITY_HEIGHT {
         for x in 0..CITY_WIDTH {
-            let Some((origin_x, origin_y)) =
-                building_footprint_origin_containing(city, x, y, 244, 2)
-            else {
-                continue;
-            };
-            let origin_index = origin_y * CITY_WIDTH + origin_x;
-            if seen[origin_index] {
-                continue;
+            let building = city.building_at(x, y);
+            if building == 0xf4 {
+                treatment_tiles += 1;
+            } else if pe_water_generic_counter_tile(building)
+                && city.tile_bits_at(x, y).is_some_and(TileBits::watered)
+            {
+                served += 1;
             }
-            seen[origin_index] = true;
-            count += 1;
         }
     }
-    count
+    // Both pollution bonuses use 2,000 served cells per four treatment tiles.
+    // For the display, measure current service from the published water plane.
+    WaterTreatmentSummary {
+        plants: treatment_tiles / 4,
+        required_plants: served.div_ceil(2_000),
+    }
 }
 
 pub(in crate::app) const SERVICE_CAPACITY_WARNING_PERCENT: u32 = 98;
@@ -1360,13 +1349,7 @@ impl ServiceStatus {
     }
 
     pub(in crate::app) fn treatment_missing(self) -> u32 {
-        // SC2K-docs describes treatment as a city-wide bonus: one plant per 2,000 tiles.
-        // Gate the warning on demand existing, not on whether current pipe capacity reaches it.
-        if self.water.demand > 0 {
-            self.treatment.missing_plants()
-        } else {
-            0
-        }
+        self.treatment.missing_plants()
     }
 
     pub(in crate::app) fn has_water_capacity_warning(self) -> bool {

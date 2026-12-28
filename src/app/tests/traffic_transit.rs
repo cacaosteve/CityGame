@@ -8879,7 +8879,7 @@ fn status_line_reports_active_traffic_path_for_diagnostics() {
 }
 
 #[test]
-fn status_line_reports_treatment_only_when_city_has_water_demand() {
+fn status_line_reports_treatment_only_for_watered_buildings() {
     let city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     let mut state = test_state(city);
 
@@ -8888,11 +8888,15 @@ fn status_line_reports_treatment_only_when_city_has_water_demand() {
 
     state.city.set_zone(10, 10, 1);
     state.refresh_status_line();
-    assert!(state.query_line.contains("Treatment Missing 9"));
+    assert!(!state.query_line.contains("Treatment Missing"));
+    state.city.set_building(10, 10, 0x70);
+    state.city.set_tile_bits(10, 10, TileBits::default().with_watered(true));
+    state.refresh_status_line();
+    assert!(state.query_line.contains("Treatment Missing 1"));
 }
 
 #[test]
-fn service_status_reports_treatment_need_even_when_water_supply_is_short() {
+fn service_status_omits_treatment_need_without_water_service() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
     city.set_zone(10, 10, 1);
     city.set_zone(11, 10, 1);
@@ -8900,7 +8904,7 @@ fn service_status_reports_treatment_need_even_when_water_supply_is_short() {
     let status = ServiceStatus::for_city(&city);
 
     assert_eq!(status.water_shortage(), 2);
-    assert_eq!(status.treatment_missing(), 9);
+    assert_eq!(status.treatment_missing(), 0);
 }
 
 #[test]

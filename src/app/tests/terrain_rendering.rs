@@ -11645,63 +11645,39 @@ fn connected_powered_water_source_accepts_powered_non_origin_footprint_tile() {
 }
 
 #[test]
-fn water_treatment_plant_count_uses_contained_multitile_origin() {
+fn water_treatment_summary_allocates_one_plant_per_two_thousand_served_tiles() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-
-    for y in 20..=21 {
-        for x in 20..=21 {
-            city.set_building(x, y, 244);
-        }
-    }
-
-    assert_eq!(water_treatment_plant_count(&city), 1);
-}
-
-#[test]
-fn water_treatment_summary_requires_one_complete_plant_per_two_thousand_tiles() {
-    let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-
     assert_eq!(
         water_treatment_summary(&city),
         WaterTreatmentSummary {
             plants: 0,
-            required_plants: 9
+            required_plants: 0,
         }
     );
 
-    for plant in 0..8 {
-        let origin_x = 10 + plant * 3;
-        for y in 10..=11 {
-            for x in origin_x..=origin_x + 1 {
-                city.set_building(x, y, 244);
-            }
-        }
+    for index in 0..2_001 {
+        let (x, y) = (index % CITY_WIDTH, index / CITY_WIDTH);
+        city.set_building(x, y, 0x70);
+        city.set_tile_bits(x, y, TileBits::default().with_watered(index < 2_000));
     }
-    assert_eq!(water_treatment_plant_count(&city), 8);
-    let under = water_treatment_summary(&city);
-    assert_eq!(under.missing_plants(), 1);
-    assert!(!under.has_bonus());
-
-    for y in 20..=21 {
-        for x in 20..=21 {
-            city.set_building(x, y, 244);
-        }
-    }
+    stamp_complete_building_for_test(&mut city, 20, 20, 0xf4, 2);
     let enough = water_treatment_summary(&city);
-    assert_eq!(enough.plants, 9);
+    assert_eq!(enough.required_plants, 1);
     assert_eq!(enough.missing_plants(), 0);
-    assert!(enough.has_bonus());
+
+    city.set_tile_bits(2_000 % CITY_WIDTH, 2_000 / CITY_WIDTH, TileBits::default().with_watered(true));
+    let shortage = water_treatment_summary(&city);
+    assert_eq!(shortage.required_plants, 2);
+    assert_eq!(shortage.missing_plants(), 1);
 }
 
 #[test]
-fn water_treatment_count_ignores_partial_footprints() {
+fn water_treatment_count_rounds_down_partial_capacity() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-
-    city.set_building(10, 10, 244);
-    city.set_building(11, 10, 244);
-    city.set_building(10, 11, 244);
-
-    assert_eq!(water_treatment_plant_count(&city), 0);
+    city.set_building(10, 10, 0xf4);
+    city.set_building(11, 10, 0xf4);
+    city.set_building(10, 11, 0xf4);
+    assert_eq!(water_treatment_summary(&city).plants, 0);
 }
 
 #[test]

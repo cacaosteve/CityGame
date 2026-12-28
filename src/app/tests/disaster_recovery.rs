@@ -490,3 +490,69 @@ fn water_shortage_follows_tower_reserve_across_monthly_allocations() -> anyhow::
     }
     Ok(())
 }
+
+#[test]
+fn treatment_warning_tracks_served_water_and_pollution_bonus() -> anyhow::Result<()> {
+    let pollution_site = (40, 40);
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "sc2"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("treatment.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "Treatment District");
+        city.set_city_funds(20_000);
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_mac_selected_water_height(8);
+        stamp_complete_building_for_test(&mut city, 26, 29, PLANT, 4);
+        for x in 26..30 {
+            for y in 29..33 {
+                stamp_xbit_powerable(&mut city, x, y);
+            }
+        }
+        city.set_building(30, 30, PUMP_ID);
+        city.set_building(31, 30, 0x70);
+        city.set_building(32, 30, 0x70);
+        for x in 30..=32 {
+            city.set_tile_bits(
+                x,
+                30,
+                TileBits::default().with_powerable(true).with_piped(true),
+            );
+        }
+        city.set_building(pollution_site.0, pollution_site.1, PLANT);
+        city.set_traffic_density(pollution_site.0, pollution_site.1, 104);
+
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        let pollution = |s: &ViewerState| {
+            let map = if fidelity.uses_win95() {
+                live_pollution_density_map_for_city(&s.city)
+            } else {
+                live_mac_pollution_density_map_for_city(&s.city)
+            };
+            map[density_map_index(pollution_site.0, pollution_site.1)]
+        };
+        state.sim_calendar_day1_power();
+        state.sim_calendar_day20_water();
+        assert!(state.city.tile_bits_at(31, 30).unwrap().watered());
+        let untreated = pollution(&state);
+        assert!(state.service_status_line().contains("Treatment Missing 1"));
+        assert!(!state.service_status_line().contains("Treatment Missing 9"));
+
+        state.tool = EditTool::WaterTreatment;
+        assert_eq!(state.place_building_at(70, 70, 0xf4), 4, "{fidelity:?}");
+        state.sim_calendar_day20_water();
+        assert!(state.city.tile_bits_at(31, 30).unwrap().watered());
+        assert!(!state.service_status_line().contains("Treatment Missing"));
+        assert!(
+            pollution(&state) < untreated,
+            "{fidelity:?} pollution bonus"
+        );
+        state.save_city(&path, WINDOW, 1.0)?;
+        let reopened = City::load(&path)?;
+        let status = ServiceStatus::for_status_line(&reopened, 0, fidelity);
+        assert_eq!(status.treatment_missing(), 0);
+    }
+    Ok(())
+}

@@ -12229,15 +12229,9 @@ fn simulation_day24_refreshes_neighbor_connections_without_granting_rewards() {
 #[test]
 fn status_line_omits_treatment_warning_when_enough_plants_exist() {
     let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
-    city.set_zone(10, 10, 1);
-    for plant in 0..9 {
-        let origin_x = 20 + plant * 3;
-        for y in 20..=21 {
-            for x in origin_x..=origin_x + 1 {
-                city.set_building(x, y, 244);
-            }
-        }
-    }
+    city.set_building(10, 10, 0x70);
+    city.set_tile_bits(10, 10, TileBits::default().with_watered(true));
+    stamp_complete_building_for_test(&mut city, 20, 20, 0xf4, 2);
     let mut state = test_state(city);
 
     state.refresh_status_line();

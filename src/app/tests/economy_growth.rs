@@ -6645,10 +6645,10 @@ fn status_line_combines_service_warnings() {
     assert!(ServiceStatus::for_city(&state.city).has_warnings());
     assert!(state.query_line.contains("Water Shortage 2"));
     assert!(state.query_line.contains("Power Shortage 2"));
-    assert!(state.query_line.contains("Treatment Missing 9"));
+    assert!(!state.query_line.contains("Treatment Missing"));
     assert_eq!(
         ServiceStatus::for_city(&state.city).status_line_suffix(),
-        "  Water Shortage 2  Power Shortage 2  Treatment Missing 9"
+        "  Water Shortage 2  Power Shortage 2"
     );
 }
 
@@ -6671,7 +6671,7 @@ fn service_status_summarizes_current_shortages() {
             },
             treatment: WaterTreatmentSummary {
                 plants: 0,
-                required_plants: 9
+                required_plants: 0
             },
             water_capacity_warning: false,
             power_capacity_warning: false,
@@ -6682,7 +6682,6 @@ fn service_status_summarizes_current_shortages() {
         vec![
             "Water Shortage 2".to_owned(),
             "Power Shortage 2".to_owned(),
-            "Treatment Missing 9".to_owned(),
         ]
     );
 }

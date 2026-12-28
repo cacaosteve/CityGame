@@ -209,6 +209,8 @@ pub(super) fn test_state(mut city: City) -> ViewerState {
         mode: AppMode::CityView,
         tool: EditTool::Query,
         open_tool_menu: None,
+        mac_power_menu_hover: None,
+        mac_power_menu_origin: None,
         hover_tile: None,
         zone_drag: None,
         network_drag: None,

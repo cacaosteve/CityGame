@@ -15650,6 +15650,8 @@ fn animation_frame_keeps_cycling_after_u8_cast_threshold() {
         mode: AppMode::CityView,
         tool: EditTool::Query,
         open_tool_menu: None,
+        mac_power_menu_hover: None,
+        mac_power_menu_origin: None,
         hover_tile: None,
         zone_drag: None,
         network_drag: None,

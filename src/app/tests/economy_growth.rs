@@ -6616,7 +6616,7 @@ fn status_line_omits_water_shortage_when_capacity_covers_demand() {
     seed_saved_water_worker_bits_for_test(&mut city);
     let mut state = test_state(city);
 
-    state.refresh_status_line();
+    state.sim_calendar_day20_water();
 
     assert!(!state.query_line.contains("Water Shortage"));
 }

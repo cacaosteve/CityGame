@@ -1282,12 +1282,17 @@ impl ServiceStatus {
     }
 
     pub(in crate::app) fn for_city_with_entry_seed(city: &City, entry_seed: u32) -> Self {
-        Self::with_power(
-            city,
-            entry_seed,
-            power_service_summary_with_entry_seed(city, entry_seed),
-            power_capacity_warning_for_city_with_entry_seed(city, entry_seed),
-        )
+        Self {
+            water: water_service_summary_with_entry_seed(city, entry_seed),
+            power: power_service_summary_with_entry_seed(city, entry_seed),
+            treatment: water_treatment_summary(city),
+            water_capacity_warning: water_capacity_warning_for_city_with_entry_seed(
+                city, entry_seed,
+            ),
+            power_capacity_warning: power_capacity_warning_for_city_with_entry_seed(
+                city, entry_seed,
+            ),
+        }
     }
 
     pub(in crate::app) fn for_status_line(
@@ -1299,12 +1304,20 @@ impl ServiceStatus {
             served: 0,
             demand: 0,
         };
+        let mut water = WaterServiceSummary {
+            served: 0,
+            demand: 0,
+        };
         for y in 0..CITY_HEIGHT {
             for x in 0..CITY_WIDTH {
                 if pe_power_flood_fill_consumer_tile(city, x, y) {
+                    let bits = city.tile_bits_at(x, y).unwrap_or_default();
                     power.demand += 1;
-                    power.served +=
-                        u32::from(city.tile_bits_at(x, y).is_some_and(TileBits::powered));
+                    power.served += u32::from(bits.powered());
+                    if !is_water_utility_building(city.building_at(x, y)) {
+                        water.demand += 1;
+                        water.served += u32::from(bits.watered());
+                    }
                 }
             }
         }
@@ -1312,33 +1325,29 @@ impl ServiceStatus {
         if power.demand == 0 {
             return Self::for_city_with_entry_seed(city, entry_seed);
         }
-        let used_percent = if fidelity.uses_win95() {
-            city.pe_power_used_percent()
+        let (power_used_percent, water_used_percent) = if fidelity.uses_win95() {
+            (
+                city.pe_power_used_percent(),
+                city.pe_water_coverage_percent(),
+            )
         } else {
-            city.mac_power_service_summary()
+            (
+                city.mac_power_service_summary(),
+                city.mac_water_service_summary(),
+            )
         };
-        Self::with_power(
-            city,
-            entry_seed,
-            power,
-            used_percent >= SERVICE_CAPACITY_WARNING_PERCENT,
-        )
-    }
-
-    fn with_power(
-        city: &City,
-        entry_seed: u32,
-        power: PowerServiceSummary,
-        power_capacity_warning: bool,
-    ) -> Self {
+        let water_capacity_warning = if water.demand == 0 {
+            water = water_service_summary_with_entry_seed(city, entry_seed);
+            water_capacity_warning_for_city_with_entry_seed(city, entry_seed)
+        } else {
+            water_used_percent >= SERVICE_CAPACITY_WARNING_PERCENT
+        };
         Self {
-            water: water_service_summary_with_entry_seed(city, entry_seed),
+            water,
             power,
             treatment: water_treatment_summary(city),
-            water_capacity_warning: water_capacity_warning_for_city_with_entry_seed(
-                city, entry_seed,
-            ),
-            power_capacity_warning,
+            water_capacity_warning,
+            power_capacity_warning: power_used_percent >= SERVICE_CAPACITY_WARNING_PERCENT,
         }
     }
 

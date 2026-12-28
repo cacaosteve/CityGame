@@ -8810,7 +8810,7 @@ fn status_line_reports_water_capacity_warning_at_original_98_percent_threshold()
     );
     let mut state = test_state(city);
 
-    state.refresh_status_line();
+    state.sim_calendar_day20_water();
 
     assert!(
         state.query_line.contains("Water Capacity 98%"),

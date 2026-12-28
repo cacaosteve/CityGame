@@ -377,3 +377,116 @@ fn power_shortage_tracks_published_allocation() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn water_shortage_follows_tower_reserve_across_monthly_allocations() -> anyhow::Result<()> {
+    const PUMP: (usize, usize) = (30, 30);
+    const TOWER: (usize, usize) = (32, 30);
+    let customers: Vec<_> = (34..44)
+        .flat_map(|x| (30..44).map(move |y| (x, y)))
+        .collect();
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "sc2"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("water-district.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "Water District");
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_misc_u32_at(0x68, 0);
+        city.set_saved_date_and_day(
+            CityDate {
+                year: 1965,
+                month: 2,
+            },
+            19,
+        );
+        city.set_mac_selected_water_height(8);
+        set_auto_budget_enabled_for_engine(&mut city, fidelity, true);
+        set_no_disasters_enabled_for_engine(&mut city, fidelity, true);
+
+        stamp_complete_building_for_test(&mut city, 26, 29, PLANT, 4);
+        for x in 26..30 {
+            for y in 29..33 {
+                stamp_xbit_powerable(&mut city, x, y);
+            }
+        }
+        city.set_building(PUMP.0, PUMP.1, PUMP_ID);
+        city.set_building(31, 30, 0x0f);
+        stamp_complete_building_for_test(&mut city, TOWER.0, TOWER.1, 0xeb, 2);
+        for &(x, y) in &customers {
+            city.set_building(x, y, 0x70);
+        }
+        for (x, y) in
+            customers
+                .iter()
+                .copied()
+                .chain([PUMP, (31, 30), TOWER, (32, 31), (33, 30), (33, 31)])
+        {
+            let bits = TileBits::default()
+                .with_powerable(true)
+                .with_powered(true)
+                .with_piped(true)
+                .with_watered((x, y) == TOWER);
+            city.set_tile_bits(x, y, bits);
+        }
+
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.game_clock = GameClock::new_with_day(1965, 2, 19);
+        state.traffic.set_speed(GameSpeed::Cheetah);
+        if fidelity == EngineFidelity::Mac68k {
+            state.mac_loop_scheduler.start_captured_clock(0);
+        }
+        let dry = |city: &City| {
+            customers
+                .iter()
+                .filter(|&&(x, y)| {
+                    assert_eq!(city.building_at(x, y), 0x70);
+                    !city.tile_bits_at(x, y).is_some_and(TileBits::watered)
+                })
+                .count()
+        };
+        assert_eq!(dry(&state.city), 140);
+        assert!(
+            state.service_status_line().contains("Water Shortage 140"),
+            "{fidelity:?} before allocation"
+        );
+        advance_until(&mut state, "February water phase did not finish", |s| {
+            s.game_clock.day() >= 20
+        })?;
+        assert_eq!(
+            dry(&state.city),
+            0,
+            "{fidelity:?} tower supplies the deficit"
+        );
+        let storage = query_general_rows(&state.city, TOWER.0, TOWER.1, fidelity)
+            .into_iter()
+            .find(|(label, _)| label == "Watered")
+            .unwrap()
+            .1;
+        assert_eq!(storage, "0 Stored Gallons");
+        assert!(
+            !state.service_status_line().contains("Water Shortage"),
+            "{fidelity:?} after using reserve"
+        );
+
+        advance_until(&mut state, "March water phase did not finish", |s| {
+            s.game_clock.month() == 3 && s.game_clock.day() >= 20
+        })?;
+        let shortage = dry(&state.city);
+        assert!(
+            (50..=100).contains(&shortage),
+            "{fidelity:?} pump-only shortfall {shortage}"
+        );
+        assert!(
+            state
+                .service_status_line()
+                .contains(&format!("Water Shortage {shortage}")),
+            "{fidelity:?}"
+        );
+        state.save_city(&path, WINDOW, 1.0)?;
+        assert_eq!(dry(&City::load(&path)?), shortage);
+    }
+    Ok(())
+}

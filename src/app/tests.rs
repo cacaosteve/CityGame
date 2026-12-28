@@ -2143,6 +2143,7 @@ mod mac_cgms_phase2_probe;
 mod mac_cgms_rust_scan_probe;
 mod map_interaction;
 mod pe_cheats;
+mod playtest;
 mod scenario_disaster;
 mod terrain_rendering;
 mod traffic_transit;

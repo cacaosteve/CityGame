@@ -94,6 +94,15 @@ cargo test --lib
 
 The default suite uses bundled numeric simulation cases under `tests/fixtures/` and authored assets. It needs no private documentation, original game installation, or imported city files. These fixtures contain test inputs and expected results, not executable game code or game media.
 
+The optional headless playtest runs two authored cities in both simulation modes. It simulates a power outage and repair, compares the stored state through a save and reopen, and records monthly population, demand, finances, traffic, and utilities. Use a fresh report path for each run.
+
+```sh
+CITYGAME_PLAYTEST_MONTHS=24 CITYGAME_PLAYTEST_REPORT=/tmp/citygame-playtest.json \
+  cargo test --release --locked --lib authored_cities_longitudinal_playtest -- --ignored --nocapture
+```
+
+The playtest uses fixed frame timing and dismisses in-game panels without edits. Each run starts from the same authored layouts. It checks CityGame's simulation and save behavior without launching an emulator.
+
 Three additional city import checks require locally owned city files and are ignored by default. To run them, set `CITYGAME_TEST_FLINT_SCENARIO` to an imported `FLINT.SCN` or `CITYGAME_TEST_VIRTUAL_CITY` to an imported `VIRTUALV.SC2`, then run the matching test with `-- --ignored`. For example:
 
 ```sh

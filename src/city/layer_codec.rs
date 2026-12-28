@@ -1,5 +1,6 @@
 // City chunk-layer decode/encode and legacy-resolution conversions.
 
+use super::file_format::{mac_rle_decode_bounded, sc2_rle_decode_bounded};
 use super::*;
 
 /// Version-one marker for native-order XFIR in files carrying CityGame metadata.
@@ -60,42 +61,21 @@ pub(super) fn decode_expected_chunk_for_kind(
     chunks: &[CityChunk],
     name: &str,
     expected_len: usize,
-    _kind: CityFileKind,
+    kind: CityFileKind,
 ) -> Result<Vec<u8>> {
     let chunk = chunks
         .iter()
         .find(|chunk| chunk.name == name)
         .ok_or_else(|| anyhow!("missing {name} chunk"))?;
 
-    let decoded = {
-        if name == "ALTM" && chunk.data.len() == expected_len {
-            return Ok(chunk.data.clone());
-        }
-        let (first, second): (fn(&[u8]) -> Result<Vec<u8>>, fn(&[u8]) -> Result<Vec<u8>>) =
-            (sc2_rle_decode, mac_rle_decode);
-        let decoded = first(&chunk.data)
-            .ok()
-            .filter(|decoded| decoded.len() == expected_len)
-            .or_else(|| {
-                second(&chunk.data)
-                    .ok()
-                    .filter(|decoded| decoded.len() == expected_len)
-            });
-        decoded.unwrap_or_else(|| {
-            if chunk.data.len() == expected_len {
-                chunk.data.clone()
-            } else {
-                Vec::new()
-            }
-        })
-    };
-    if decoded.len() != expected_len {
-        bail!(
-            "{name} decoded to {} bytes, expected {expected_len}",
-            decoded.len()
-        );
+    if name == "ALTM" && chunk.data.len() == expected_len {
+        return Ok(chunk.data.clone());
     }
-    Ok(decoded)
+    match decode_rle_for_expected_sizes(&chunk.data, kind, &[expected_len], name) {
+        Ok(decoded) => Ok(decoded),
+        Err(_) if chunk.data.len() == expected_len => Ok(chunk.data.clone()),
+        Err(_) => bail!("{name} did not decode to {expected_len} bytes"),
+    }
 }
 
 fn decode_rle_for_expected_sizes(
@@ -104,13 +84,13 @@ fn decode_rle_for_expected_sizes(
     expected_sizes: &[usize],
     name: &str,
 ) -> Result<Vec<u8>> {
-    let (first, second): (fn(&[u8]) -> Result<Vec<u8>>, fn(&[u8]) -> Result<Vec<u8>>) =
-        (sc2_rle_decode, mac_rle_decode);
-    first(input)
+    // Stop on the first run that would exceed all supported plane sizes.
+    let max_output = expected_sizes.iter().copied().max().unwrap_or_default();
+    sc2_rle_decode_bounded(input, max_output)
         .ok()
         .filter(|decoded| expected_sizes.contains(&decoded.len()))
         .or_else(|| {
-            second(input)
+            mac_rle_decode_bounded(input, max_output)
                 .ok()
                 .filter(|decoded| expected_sizes.contains(&decoded.len()))
         })

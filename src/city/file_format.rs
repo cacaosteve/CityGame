@@ -4,7 +4,7 @@
 
 use super::scenario_state::MacScenarioContinuation;
 use super::{City, CityChunk, CityFileKind, MISC_FIELD_LEN};
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail, ensure};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -1226,6 +1226,10 @@ pub fn parse_scdh_chunks(bytes: &[u8]) -> Result<Vec<CityChunk>> {
 }
 
 pub fn sc2_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
+    sc2_rle_decode_bounded(input, usize::MAX)
+}
+
+pub(super) fn sc2_rle_decode_bounded(input: &[u8], max_output: usize) -> Result<Vec<u8>> {
     let mut output = Vec::new();
     let mut index = 0;
 
@@ -1239,6 +1243,10 @@ pub fn sc2_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
                 if index + count > input.len() {
                     bail!("literal RLE run exceeds input");
                 }
+                ensure!(
+                    count <= max_output - output.len(),
+                    "RLE output exceeds {max_output} bytes"
+                );
                 output.extend_from_slice(&input[index..index + count]);
                 index += count;
             }
@@ -1249,6 +1257,10 @@ pub fn sc2_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
                 let count = marker as usize - 127;
                 let value = input[index];
                 index += 1;
+                ensure!(
+                    count <= max_output - output.len(),
+                    "RLE output exceeds {max_output} bytes"
+                );
                 output.extend(std::iter::repeat_n(value, count));
             }
             0 | 128 => bail!("invalid SC2K RLE marker {marker}"),
@@ -1262,6 +1274,10 @@ pub fn sc2_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
 /// unlike the Win95 decoder's direct literal count. Repeat controls match the
 /// Win95 repeat length.
 pub fn mac_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
+    mac_rle_decode_bounded(input, usize::MAX)
+}
+
+pub(super) fn mac_rle_decode_bounded(input: &[u8], max_output: usize) -> Result<Vec<u8>> {
     let mut output = Vec::new();
     let mut index = 0;
 
@@ -1274,6 +1290,10 @@ pub fn mac_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
                 .checked_add(count)
                 .filter(|end| *end <= input.len())
                 .ok_or_else(|| anyhow!("Mac literal RLE run exceeds input"))?;
+            ensure!(
+                count <= max_output - output.len(),
+                "RLE output exceeds {max_output} bytes"
+            );
             output.extend_from_slice(&input[index..end]);
             index = end;
         } else {
@@ -1282,6 +1302,10 @@ pub fn mac_rle_decode(input: &[u8]) -> Result<Vec<u8>> {
                 .get(index)
                 .ok_or_else(|| anyhow!("Mac repeat RLE run missing byte"))?;
             index += 1;
+            ensure!(
+                count <= max_output - output.len(),
+                "RLE output exceeds {max_output} bytes"
+            );
             output.extend(std::iter::repeat_n(value, count));
         }
     }

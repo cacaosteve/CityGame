@@ -7048,6 +7048,59 @@ fn rle_decoder_handles_literal_and_repeat_runs() {
 }
 
 #[test]
+fn bounded_rle_checks_each_run_before_appending() {
+    use super::file_format::{mac_rle_decode_bounded, sc2_rle_decode_bounded};
+
+    for (decode, literal) in [
+        (
+            sc2_rle_decode_bounded as fn(&[u8], usize) -> Result<Vec<u8>>,
+            2,
+        ),
+        (mac_rle_decode_bounded, 1),
+    ] {
+        let bytes = [literal, 10, 20, 130, 30];
+        assert_eq!(decode(&bytes, 5).unwrap(), [10, 20, 30, 30, 30]);
+        for limit in [1, 4] {
+            let error = decode(&bytes, limit).unwrap_err();
+            assert_eq!(error.to_string(), format!("RLE output exceeds {limit} bytes"));
+        }
+    }
+}
+
+#[test]
+fn rle_import_rejects_oversized_terrain_plane_and_accepts_raw_terrain() {
+    for extension in ["sc2", "city"] {
+        let path = std::env::temp_dir().join(format!(
+            "citygame-terrain-import-limit-{}.{extension}",
+            std::process::id()
+        ));
+        let oversized_data = [255, 0].repeat(CITY_TILES / 128 + 1);
+        let mut terrain = CityChunk {
+            name: "XTER".into(),
+            offset: 0,
+            raw_len: oversized_data.len(),
+            data: oversized_data,
+        };
+        let bytes = encode_scdh_file(std::slice::from_ref(&terrain)).unwrap();
+        fs::write(&path, bytes).unwrap();
+        if extension == "sc2" {
+            let error = City::load(&path).err().expect("oversized terrain rejected");
+            assert!(format!("{error:#}").contains("XTER"));
+        } else {
+            // Mac documents tolerate a missing or unreadable optional plane.
+            assert!(City::load(&path).unwrap().terrain.is_none());
+        }
+
+        terrain.data = vec![0; CITY_TILES];
+        terrain.raw_len = terrain.data.len();
+        fs::write(&path, encode_scdh_file(&[terrain]).unwrap()).unwrap();
+        let city = City::load(&path).expect("raw terrain is accepted");
+        assert_eq!(city.terrain.unwrap(), vec![0; CITY_TILES]);
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
 fn mac_rle_decoder_uses_count_minus_one_literal_controls() {
     assert_eq!(mac_rle_decode(&[0, 0x41]).expect("one literal"), [0x41]);
     assert_eq!(

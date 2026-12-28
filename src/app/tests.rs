@@ -2132,6 +2132,7 @@ fn flatten_road_walk_fixture(city: &mut City, x0: usize, x1: usize, y0: usize, y
 
 // Subsystem test modules share the fixtures above.
 mod app_state;
+mod budget_recovery;
 mod city_data;
 mod city_tools;
 mod disaster_recovery;

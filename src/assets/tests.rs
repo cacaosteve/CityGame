@@ -3321,29 +3321,24 @@ mod tests {
     fn toolbar_palettes_are_bundled_at_eight_x_source_density() {
         let root = scratch("fallback-ui");
         let sources = load_ui_palette_sources(&root).unwrap();
-        assert_eq!(sources.len(), 6);
-        assert_eq!(sources[0].name, "citygame_city_toolbar");
-        assert_eq!(sources[1].name, "citygame_edit_toolbar");
-        assert_eq!(sources[2].name, "classic_city_toolbar");
-        assert_eq!(sources[3].name, "classic_edit_toolbar");
-        assert_eq!(
-            sources[0].load_rgba().unwrap().dimensions(),
-            (71 * 8, 312 * 8)
-        );
-        assert_eq!(
-            sources[1].load_rgba().unwrap().dimensions(),
-            (50 * 8, 306 * 8)
-        );
-        assert_eq!(
-            sources[2].load_rgba().unwrap().dimensions(),
-            (71 * 8, 312 * 8)
-        );
-        assert_eq!(
-            sources[3].load_rgba().unwrap().dimensions(),
-            (50 * 8, 306 * 8)
-        );
-        let city = sources[0].load_rgba().unwrap();
-        let classic_city = sources[2].load_rgba().unwrap();
+        let [city, _, classic_city, ..] = [
+            ("citygame_city_toolbar", (71, 312)),
+            ("citygame_edit_toolbar", (50, 306)),
+            ("classic_city_toolbar", (71, 312)),
+            ("classic_edit_toolbar", (50, 306)),
+            ("citygame_city_toolbar_light", (71, 312)),
+            ("citygame_edit_toolbar_light", (50, 306)),
+        ]
+        .map(|(name, (width, height))| {
+            let image = sources
+                .iter()
+                .find(|source| source.name == name)
+                .unwrap_or_else(|| panic!("missing {name}"))
+                .load_rgba()
+                .unwrap();
+            assert_eq!(image.dimensions(), (width * 8, height * 8), "{name}");
+            image
+        });
         let sample = (56 * 8, 235 * 8);
         let original_pixel = city.get_pixel(sample.0, sample.1).0;
         let classic_pixel = classic_city.get_pixel(sample.0, sample.1).0;

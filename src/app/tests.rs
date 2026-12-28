@@ -2134,6 +2134,7 @@ fn flatten_road_walk_fixture(city: &mut City, x0: usize, x1: usize, y0: usize, y
 mod app_state;
 mod city_data;
 mod city_tools;
+mod disaster_recovery;
 mod economy_growth;
 #[path = "tests/mac_cgms_phase1_probe.rs"]
 mod mac_cgms_phase1_probe;

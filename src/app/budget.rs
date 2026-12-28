@@ -95,7 +95,8 @@ pub(super) fn budget_service_row_needs_live_defaults(
         return false;
     };
     let row = city.budget_misc_u32_values(offset, BUDGET_SERVICE_MISC_STRIDE);
-    budget_row_values_are_unset(&row)
+    (budget_row_values_are_unset(&row)
+        && !city.win95_budget_funding_is_explicit_zero(BUDGET_SERVICE_ROW_START + budget_index))
         || (live_current > 0
             && row.len() >= BUDGET_SERVICE_MISC_STRIDE
             && row[BUDGET_SERVICE_CURRENT_FIELD] == 0

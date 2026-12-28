@@ -154,6 +154,7 @@ pub(in crate::app) fn ensure_budget_misc_defaults_before_extension_for_engine(
 }
 
 pub(in crate::app) fn initialize_new_city_budget_rows(city: &mut City, fidelity: EngineFidelity) {
+    city.clear_win95_explicit_zero_budget_rows();
     // The accessor routes native Mac rows to the isolated Mac row-book buffer.
     let defaults = match fidelity {
         EngineFidelity::Win95 => PE_NEW_CITY_BUDGET_DEFAULTS_4E6730,

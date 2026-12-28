@@ -11,9 +11,9 @@ use super::dialog_content::{
 };
 use super::{
     BOND_DATA_MAX_COUNT, BOND_RATE_SCALE, BUDGET_BOND_AMOUNT, BUDGET_SERVICE_CURRENT_FIELD,
-    BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, CityInfoDialog, DEFAULT_TAX_RATE,
-    MAX_TAX_RATE, ViewerState, append_bond_rate_for_city, bond_issue_rate_scaled_for_city,
-    bond_rates_scaled_for_city, budget_row_misc_offset_for_city,
+    BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE, BUDGET_SERVICE_ROW_START,
+    CityInfoDialog, DEFAULT_TAX_RATE, MAX_TAX_RATE, ViewerState, append_bond_rate_for_city,
+    bond_issue_rate_scaled_for_city, bond_rates_scaled_for_city, budget_row_misc_offset_for_city,
     budget_service_built_counts_for_city, budget_service_funding_misc_offset_for_city,
     budget_service_funding_raw_for_city, budget_service_misc_offset_for_city,
     budget_tax_bases_for_city_with_fidelity, ensure_budget_misc_defaults_before_extension,
@@ -210,6 +210,10 @@ impl ViewerState {
             return false;
         }
         self.city.set_budget_misc_u32_values(offset, &[next as u32]);
+        self.city.set_win95_budget_funding_explicit_zero(
+            BUDGET_SERVICE_ROW_START + service_index,
+            next == 0,
+        );
         self.city.mark_all_dirty();
         true
     }
@@ -252,6 +256,10 @@ impl ViewerState {
             // Native group handlers change only the saved funding dword. Keep
             // current counts, month history, and year-to-date byte-for-byte.
             self.city.set_budget_misc_u32_values(offset, &[next]);
+            self.city.set_win95_budget_funding_explicit_zero(
+                BUDGET_SERVICE_ROW_START + service_index,
+                next == 0,
+            );
             changed = true;
         }
         if changed {
@@ -509,6 +517,10 @@ impl ViewerState {
             } else {
                 self.city.set_misc_u32_at(offset, next);
             }
+            self.city.set_win95_budget_funding_explicit_zero(
+                BUDGET_SERVICE_ROW_START + service_index,
+                next == 0,
+            );
             self.refresh_live_misc_current_values();
             self.refresh_budget_service_rows_from_live_counts();
             self.refresh_reward_availability();

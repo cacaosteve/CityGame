@@ -121,7 +121,8 @@ pub(in crate::app) fn budget_row_is_unset(city: &City, row_index: usize) -> bool
     };
     let values = city.budget_misc_u32_values(start, BUDGET_SERVICE_MISC_STRIDE);
     if !values.is_empty() {
-        return budget_row_values_are_unset(&values);
+        return budget_row_values_are_unset(&values)
+            && !city.win95_budget_funding_is_explicit_zero(row_index);
     }
     // `misc_u32_values` needs the full 27-dword row. A lone saved rate/funding
     // dword still counts as set so zero-fill gaps do not wipe player values.

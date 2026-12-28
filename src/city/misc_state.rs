@@ -6,6 +6,10 @@ use super::*;
 
 const MAC_ANNUAL_FLAG_MISC_OFFSET: usize = 0xe3c;
 
+// CityGame extension containing one big-endian row mask. Native MISC funding
+// and history are serialized without annotation.
+const WIN95_EXPLICIT_ZERO_BUDGET_CHUNK: &str = "CGBF";
+
 impl City {
     pub(super) fn mac_cross_layout_saved_state(&self) -> MacCrossLayoutSavedState {
         MacCrossLayoutSavedState {
@@ -672,6 +676,54 @@ impl City {
         } else {
             self.set_mac_state_misc_low_byte_at(MAC_SCENARIO_ACTIVE_STATE_OFFSET, u8::from(active));
         }
+    }
+
+    /// Distinguish a player-authored Win95 zero from zero-filled legacy MISC.
+    pub(crate) fn win95_budget_funding_is_explicit_zero(&self, row: usize) -> bool {
+        row < MISC_BUDGET_ROW_COUNT && self.win95_explicit_zero_budget_rows() & (1 << row) != 0
+    }
+
+    pub(crate) fn set_win95_budget_funding_explicit_zero(&mut self, row: usize, zero: bool) {
+        if row >= MISC_BUDGET_ROW_COUNT {
+            return;
+        }
+        let previous = self.win95_explicit_zero_budget_rows();
+        let bit = 1 << row;
+        let updated = if zero {
+            previous | bit
+        } else {
+            previous & !bit
+        };
+        if updated != previous {
+            if updated == 0 {
+                self.clear_win95_explicit_zero_budget_rows();
+            } else {
+                self.set_chunk_u32_values(WIN95_EXPLICIT_ZERO_BUDGET_CHUNK, 0, &[updated]);
+            }
+        }
+    }
+
+    fn win95_explicit_zero_budget_rows(&self) -> u32 {
+        if self.chunk(WIN95_EXPLICIT_ZERO_BUDGET_CHUNK).is_none() {
+            return 0;
+        }
+        self.chunk_u32_values(WIN95_EXPLICIT_ZERO_BUDGET_CHUNK, 0, 1)
+            .first()
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub(crate) fn clear_win95_explicit_zero_budget_rows(&mut self) {
+        let Some(index) = self.chunk_index.remove(WIN95_EXPLICIT_ZERO_BUDGET_CHUNK) else {
+            return;
+        };
+        self.chunks.remove(index);
+        for index_after in self.chunk_index.values_mut() {
+            if *index_after > index {
+                *index_after -= 1;
+            }
+        }
+        self.modified = true;
     }
 
     /// Read a row-book range. Mac rows use a preserved snapshot because PE

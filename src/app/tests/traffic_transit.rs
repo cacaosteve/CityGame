@@ -2837,7 +2837,6 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
         10,
         false,
         passengers,
-        pe_power_recalc_seed(&city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(bus.starts_with("Bus station"), "{bus}");
@@ -2850,7 +2849,6 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
         10,
         false,
         passengers,
-        pe_power_recalc_seed(&city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(rail.contains("Passengers/day: 45"), "{rail}");
@@ -2862,7 +2860,6 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
         10,
         false,
         passengers,
-        pe_power_recalc_seed(&city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(subway.contains("Passengers/day: 9"), "{subway}");
@@ -2875,7 +2872,6 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
             10,
             false,
             passengers,
-            pe_power_recalc_seed(&city),
             crate::engine_fidelity::EngineFidelity::Win95,
         )
         .contains("Passengers/day"),
@@ -2889,7 +2885,6 @@ fn query_transit_buildings_show_citywide_passengers_per_day() {
         30,
         false,
         passengers,
-        pe_power_recalc_seed(&city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(
@@ -10632,7 +10627,6 @@ fn simulation_month_traffic_pass_feeds_transit_query() {
         20,
         false,
         state.transit_passenger_stats(),
-        pe_power_recalc_seed(&state.city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(

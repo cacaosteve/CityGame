@@ -3613,22 +3613,10 @@ fn query_general_rows_follow_each_engines_native_paint_layout() {
         city.set_altitude(x, y, 6, 0);
     }
     let rows = |city: &City, x, y| {
-        query_general_rows(
-            city,
-            x,
-            y,
-            pe_power_recalc_seed(city),
-            EngineFidelity::Win95,
-        )
+        query_general_rows(city, x, y, EngineFidelity::Win95)
     };
     let mac_rows = |city: &City, x, y| {
-        query_general_rows(
-            city,
-            x,
-            y,
-            pe_power_recalc_seed(city),
-            EngineFidelity::Mac68k,
-        )
+        query_general_rows(city, x, y, EngineFidelity::Mac68k)
     };
     let value = |rows: &[(String, String)], label: &str| {
         rows.iter()
@@ -3818,7 +3806,6 @@ fn query_dialog_shows_general_and_microsim_fields() {
         20,
         false,
         TransitPassengerStats::default(),
-        pe_power_recalc_seed(&state.city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert_eq!(general.len(), 8, "{general:?}");
@@ -3943,7 +3930,6 @@ fn query_shows_letter_grades_for_school_hospital_college() {
         20,
         false,
         TransitPassengerStats::default(),
-        pe_power_recalc_seed(&state.city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(
@@ -4045,7 +4031,6 @@ fn query_shows_stadium_team_name_only_after_team_selection() {
         20,
         false,
         TransitPassengerStats::default(),
-        pe_power_recalc_seed(&state.city),
         crate::engine_fidelity::EngineFidelity::Win95,
     );
     assert!(
@@ -9747,59 +9732,73 @@ fn mac_new_city_draft_reopens_in_editor_and_defers_technology() {
 }
 
 #[test]
-fn query_tile_power_status_uses_process_crt_seed_not_city_name() {
-    // Live Query/inspect Power/Water yes-no shares FUN_004679B0 process CRT.
-    let mut city = City::new_blank("/tmp/sc2000-query-crt.sc2", "QueryCrt").expect("blank");
-    city.set_building(10, 10, 200);
-    pe_seed_power_plant_altitude_for_test(&mut city, 10, 10, 18);
-    let mut state = test_state(city);
-    state.pe_process_crt = Win95CrtRand::new(0xa1a1_1a1a);
-    let process = state.pe_process_crt_seed();
-    assert_ne!(process, pe_power_recalc_seed(&state.city));
-    state.begin_tile_inspect(10, 10);
-    let expected = query_tile_status_line_with_passengers(
-        &state.city,
-        10,
-        10,
-        false,
-        TransitPassengerStats::default(),
-        process,
-        crate::engine_fidelity::EngineFidelity::Win95,
-    );
-    assert_eq!(state.query_line, expected);
-    let city_name_line = query_tile_status_line_with_passengers(
-        &state.city,
-        10,
-        10,
-        false,
-        TransitPassengerStats::default(),
-        pe_power_recalc_seed(&state.city),
-        crate::engine_fidelity::EngineFidelity::Win95,
-    );
-    assert_eq!(
-        query_tile_status_line(&state.city, 10, 10, false),
-        city_name_line,
-        "offline query helper keeps city-name seed"
-    );
-    let (general, _) = query_dialog_row_groups(
-        &state.city,
-        10,
-        10,
-        false,
-        TransitPassengerStats::default(),
-        process,
-        crate::engine_fidelity::EngineFidelity::Win95,
-    );
-    let power = general
-        .iter()
-        .find(|(k, _)| k == "Powered")
-        .map(|(_, v)| v.as_str());
-    assert_eq!(
-        power,
-        Some(query_service_yes_no(
-            tile_power_status_text_with_entry_seed(&state.city, 10, 10, process,)
-        )),
-    );
+fn query_reports_published_water_service_and_tower_storage() -> anyhow::Result<()> {
+    for (fidelity, kind) in [
+        (EngineFidelity::Win95, CityFileKind::WinSc2),
+        (EngineFidelity::Mac68k, CityFileKind::MacCity),
+    ] {
+        let mut city = City::new_blank("/tmp/utility-query", "Utility Query")?;
+        city.kind = kind;
+        city.set_mac_selected_water_height(8);
+        city.set_saved_date_and_day(
+            CityDate {
+                year: 1965,
+                month: 2,
+            },
+            19,
+        );
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_building(30, 30, 0xdc);
+        city.set_building(31, 30, 0x70);
+        city.set_zone(31, 30, ZONE_RESIDENTIAL_LIGHT);
+        stamp_complete_building_for_test(&mut city, 32, 30, 0xeb, 2);
+        seed_service_coverage_footprint_for_test(&mut city, 32, 30, 2, true);
+        for (x, y) in [(30, 30), (31, 30), (32, 30), (32, 31), (33, 30), (33, 31)] {
+            let bits = TileBits::default()
+                .with_piped(true)
+                .with_powerable(true)
+                .with_powered(true);
+            city.set_tile_bits(x, y, bits);
+        }
+        for x in 29..=31 {
+            city.set_tile_bits(x, 29, TileBits::default().with_water_tile(true));
+        }
+
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.game_clock = GameClock::new_with_day(1965, 2, 19);
+        state.traffic.set_speed(GameSpeed::Cheetah);
+        if fidelity == EngineFidelity::Mac68k {
+            state.mac_loop_scheduler.start_captured_clock(0);
+        }
+        let fields = |state: &ViewerState, x: usize, y: usize| {
+            query_general_rows(&state.city, x, y, fidelity)
+                .into_iter()
+                .filter(|(label, _)| label == "Powered" || label == "Watered")
+                .map(|(_, value)| value)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            fields(&state, 32, 30)[1],
+            "0 Stored Gallons",
+            "{fidelity:?}"
+        );
+        assert_eq!(fields(&state, 31, 30), ["Yes", "No"]);
+        assert_eq!(fields(&state, 30, 30), ["Yes", "50400 Gallons per Month"]);
+        state.begin_tile_inspect(31, 30);
+        assert!(state.status_panel_notice().contains("water=off pwr=on"));
+        for _ in 0..8 {
+            if state.game_clock.day() == 20 {
+                break;
+            }
+            state.advance_frame_simulation(Duration::from_millis(200));
+        }
+        assert_eq!(state.game_clock.day(), 20);
+        assert_eq!(fields(&state, 31, 30), ["Yes", "Yes"]);
+        assert_eq!(fields(&state, 33, 31)[1], "10000 Stored Gallons");
+        assert!(state.status_panel_notice().contains("water=on pwr=on"));
+    }
+    Ok(())
 }
 
 #[test]

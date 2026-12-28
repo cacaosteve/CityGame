@@ -1,6 +1,8 @@
 //! Compact, non-modal tool/notice/weather display shared by desktop and touch layouts.
 use super::super::dialog_content::wrap_dialog_text;
-use super::super::{AppMode, FloatRect, MenubarUi, ViewerState, point_in_float_rect, push_ui_rect};
+use super::super::{
+    AppMode, CityInfoDialog, FloatRect, MenubarUi, ViewerState, point_in_float_rect, push_ui_rect,
+};
 use crate::renderer::{Renderer, UiImage, UiSolid};
 use crate::ui;
 use crate::ui::EditTool;
@@ -273,7 +275,12 @@ impl ViewerState {
             return help.to_owned();
         }
         if self.query_is_inspect {
-            return self.query_line.clone();
+            return match self.city_info_dialog {
+                Some(CityInfoDialog::Query { x, y } | CityInfoDialog::MacMicrosimQuery { x, y }) => {
+                    self.tile_inspect_status_line(x, y)
+                }
+                _ => self.query_line.clone(),
+            };
         }
         if self.mode == AppMode::EditNewMap {
             return "Shape the terrain, then choose Done to start your city.".into();

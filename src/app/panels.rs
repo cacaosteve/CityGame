@@ -414,7 +414,6 @@ impl ViewerState {
             y,
             self.show_underground,
             self.transit_passenger_stats(),
-            self.pe_process_crt.seed(),
             self.engine_fidelity,
         );
         let left = rect.x + 48.0;

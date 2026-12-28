@@ -736,11 +736,10 @@ pub(super) fn query_dialog_row_groups(
     y: usize,
     prefer_underground: bool,
     passengers: TransitPassengerStats,
-    entry_seed: u32,
     fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> (Vec<(String, String)>, Vec<(String, String)>) {
     let _ = prefer_underground;
-    let general = query_general_rows(city, x, y, entry_seed, fidelity);
+    let general = query_general_rows(city, x, y, fidelity);
 
     let mut specific = Vec::new();
     if let Some(record) = city
@@ -770,7 +769,6 @@ pub(super) fn query_general_rows(
     city: &City,
     x: usize,
     y: usize,
-    entry_seed: u32,
     fidelity: crate::engine_fidelity::EngineFidelity,
 ) -> Vec<(String, String)> {
     let win95 = fidelity.uses_win95();
@@ -865,9 +863,9 @@ pub(super) fn query_general_rows(
         rows.push(blank());
         return rows;
     }
-    let powered = query_service_yes_no(tile_power_status_text_with_entry_seed(
-        city, x, y, entry_seed,
-    )) == "Yes";
+    // QueryGeneral reads the flags already published by the service workers.
+    let bits = city.tile_bits_at(x, y).unwrap_or_default();
+    let powered = bits.powered();
     rows.push((
         "Powered".to_string(),
         if powered { "Yes" } else { "No" }.to_string(),
@@ -896,24 +894,15 @@ pub(super) fn query_general_rows(
             format!("{} Gallons per Month", output * 720)
         }
         0xeb => {
-            let water = water_service_maps_with_entry_seed(city, entry_seed);
             let stored = pe_destroy_building_footprint(city, x, y)
                 .into_iter()
                 .filter(|&(tx, ty)| {
-                    query_service_yes_no(water.status_text_at(city, tx, ty)) == "Yes"
+                    city.tile_bits_at(tx, ty).is_some_and(|bits| bits.watered())
                 })
                 .count();
             format!("{} Stored Gallons", stored * 10_000)
         }
-        _ => {
-            let status = tile_water_status_text_with_entry_seed(city, x, y, entry_seed);
-            if query_service_yes_no(status) == "Yes" {
-                "Yes"
-            } else {
-                "No"
-            }
-            .to_string()
-        }
+        _ => String::from(if bits.watered() { "Yes" } else { "No" }),
     };
     rows.push(("Watered".to_string(), watered));
     rows

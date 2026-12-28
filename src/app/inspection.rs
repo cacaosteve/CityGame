@@ -3,14 +3,14 @@
 //! Inspection retains its existing mayor-stat refresh, service probes, and dialog
 //! routing. Transit simulation and shared passenger counters stay in the parent.
 
+use super::power_water::{power_network_tile, water_consuming_tile};
 use super::{
     BUS_DEPOT_BUILDING_ID, CityInfoDialog, PlacementSound, RAIL_STATION_BUILDING_ID, RciKind,
     SUBWAY_STATION_BUILDING_ID, TransitPassengerStats, ViewerState, base_building_pipe_present,
     building_internal_pipe_present, complete_building_count_for_city, format_number,
     is_abandoned_building, is_bridge_tile, is_highway_tile, is_power_tile, is_rail_tile,
-    is_road_tile, is_tunnel_tile, pe_power_recalc_seed, raw_tax_rate_for_city, rci_building_kind,
-    structural_internal_pipe_eligible, tile_power_status_text_with_entry_seed,
-    tile_water_status_text_with_entry_seed, underground_building_pipe_overlay_tile,
+    is_road_tile, is_tunnel_tile, raw_tax_rate_for_city, rci_building_kind,
+    structural_internal_pipe_eligible, underground_building_pipe_overlay_tile,
     underground_render_tile, water_pipe_network_tile, xbld_tile_size,
 };
 use crate::city::{
@@ -32,7 +32,6 @@ pub(super) fn query_tile_status_line(
         y,
         prefer_underground,
         TransitPassengerStats::default(),
-        pe_power_recalc_seed(city),
         EngineFidelity::Win95,
     )
 }
@@ -43,14 +42,13 @@ pub(super) fn query_tile_status_line_with_passengers(
     y: usize,
     _prefer_underground: bool,
     passengers: TransitPassengerStats,
-    entry_seed: u32,
     fidelity: EngineFidelity,
 ) -> String {
     let label = query_tile_label(city, x, y, fidelity);
     let mut line = format!(
         "{label} ({x},{y}){}{}",
-        tile_water_status_text_with_entry_seed(city, x, y, entry_seed),
-        tile_power_status_text_with_entry_seed(city, x, y, entry_seed)
+        query_tile_water_status(city, x, y),
+        query_tile_power_status(city, x, y)
     );
     if let Some(extra) = microsim_query_extra(city, x, y, fidelity) {
         line.push_str("  ");
@@ -62,6 +60,29 @@ pub(super) fn query_tile_status_line_with_passengers(
     line
 }
 
+fn query_tile_water_status(city: &City, x: usize, y: usize) -> &'static str {
+    let bits = city.tile_bits_at(x, y).unwrap_or_default();
+    if bits.watered() {
+        " water=on"
+    } else if bits.piped() || water_pipe_network_tile(city, x, y) || water_consuming_tile(city, x, y)
+    {
+        " water=off"
+    } else {
+        ""
+    }
+}
+
+fn query_tile_power_status(city: &City, x: usize, y: usize) -> &'static str {
+    let bits = city.tile_bits_at(x, y).unwrap_or_default();
+    if bits.powered() {
+        " pwr=on"
+    } else if bits.powerable() || power_network_tile(city, x, y) {
+        " pwr=off"
+    } else {
+        ""
+    }
+}
+
 /// ClubOpolis QueryGeneral bands (sc2kfix `GetLowHighScale`).
 pub(super) fn query_metric_band(value: u8) -> &'static str {
     match value {
@@ -70,16 +91,6 @@ pub(super) fn query_metric_band(value: u8) -> &'static str {
         60..=119 => "Medium",
         120..=179 => "High",
         _ => "Very High",
-    }
-}
-
-pub(super) fn query_service_yes_no(status_text: &str) -> &'static str {
-    if status_text.contains("=on") {
-        "Yes"
-    } else if status_text.contains("=off") {
-        "No"
-    } else {
-        "—"
     }
 }
 
@@ -856,6 +867,17 @@ pub(super) fn surface_building_query_label(building: u8) -> Option<&'static str>
 }
 
 impl ViewerState {
+    pub(super) fn tile_inspect_status_line(&self, x: usize, y: usize) -> String {
+        query_tile_status_line_with_passengers(
+            &self.city,
+            x,
+            y,
+            self.show_underground,
+            self.transit_passenger_stats(),
+            self.engine_fidelity,
+        )
+    }
+
     pub(super) fn inspect_tile_at(
         &mut self,
         screen: Vec2,
@@ -894,20 +916,11 @@ impl ViewerState {
             }
         }
         let building = self.city.building_at(x, y);
-        let entry_seed = self.pe_process_crt.seed();
-        let water_status = tile_water_status_text_with_entry_seed(&self.city, x, y, entry_seed);
-        let power_status = tile_power_status_text_with_entry_seed(&self.city, x, y, entry_seed);
+        let water_status = query_tile_water_status(&self.city, x, y);
+        let power_status = query_tile_power_status(&self.city, x, y);
         self.query_is_inspect = true;
         self.query_shows_debug_coordinates = self.query_debug_key_down && specific.is_none();
-        self.query_line = query_tile_status_line_with_passengers(
-            &self.city,
-            x,
-            y,
-            self.show_underground,
-            self.transit_passenger_stats(),
-            entry_seed,
-            self.engine_fidelity,
-        );
+        self.query_line = self.tile_inspect_status_line(x, y);
         let dialog = if self.engine_fidelity == EngineFidelity::Mac68k && specific.is_some() {
             CityInfoDialog::MacMicrosimQuery { x, y }
         } else {

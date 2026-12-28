@@ -11,6 +11,66 @@ use crate::app::dialog_layout::{
 use crate::app::dialogs::{PickerCards, city_info_dialog_hit_test_for_engine};
 
 #[test]
+fn city_save_preserves_traffic_updated_by_the_calendar() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    for (extension, kind, engine) in [
+        ("sc2", CityFileKind::WinSc2, EngineFidelity::Win95),
+        ("city", CityFileKind::MacCity, EngineFidelity::Mac68k),
+    ] {
+        let path = dir.path().join(format!("traffic.{extension}"));
+        let mut city = City::new_blank(&path, "Traffic test")?;
+        city.kind = kind;
+        city.set_traffic_density(24, 34, 160);
+        let mut state = test_state(city);
+        state.engine_fidelity = engine;
+
+        state.sim_calendar_day19_traffic();
+        let expected = state.city.traffic_density_slice().unwrap().to_vec();
+        assert_eq!(state.city.traffic_density_at(24, 34), Some(120));
+        assert_eq!(state.traffic.congestion_at(24, 34), 160);
+
+        let mut export = state.city_save_snapshot((800, 600), 1.0);
+        let export_path = dir.path().join(format!("export.{extension}"));
+        export.save(&export_path)?;
+        state.save_city(&path, (800, 600), 1.0)?;
+        for (route, city) in [
+            ("live", state.city),
+            ("Save", City::load(&path)?),
+            ("provider export", City::load(&export_path)?),
+        ] {
+            assert!(
+                city.traffic_density_slice() == Some(expected.as_slice()),
+                "{engine:?} {route} traffic at the test cell was {:?}, expected 120",
+                city.traffic_density_at(24, 34)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn city_save_keeps_heuristic_traffic_when_the_city_has_no_map() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("traffic.sc2");
+    let mut city = City::new_blank(&path, "Traffic fallback")?;
+    city.set_building(24, 34, 0x1e);
+    city.clear_traffic_density_for_test();
+    let mut state = test_state(city);
+    state.traffic.set_speed(GameSpeed::Cheetah);
+    state.traffic.tick_traffic(&mut state.city, 1.0);
+    let expected = state.traffic.congestion_at(24, 34);
+    assert!(expected > 0);
+    assert!(!state.city.has_traffic_density_map());
+
+    let snapshot = state.city_save_snapshot((800, 600), 1.0);
+    assert_eq!(snapshot.traffic_density_at(24, 34), Some(expected));
+    assert!(!state.city.has_traffic_density_map());
+    state.save_city(&path, (800, 600), 1.0)?;
+    assert_eq!(City::load(&path)?.traffic_density_at(24, 34), Some(expected));
+    Ok(())
+}
+
+#[test]
 fn mac_saved_view_uses_native_picker_and_restores_native_zoom() {
     let path =
         std::env::temp_dir().join(format!("citygame-mac-camera-{}.city", std::process::id()));

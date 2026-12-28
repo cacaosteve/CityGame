@@ -2192,8 +2192,12 @@ impl ViewerState {
         window_size: (u32, u32),
         pixel_scale: f32,
     ) -> Result<()> {
-        self.city
-            .sync_traffic_from_slice(self.traffic.congestion_slice());
+        // Calendar routing owns the city traffic map. The runtime buffer is
+        // only authoritative for heuristic traffic when there is no map.
+        if !self.city.has_traffic_density_map() {
+            self.city
+                .sync_traffic_from_slice(self.traffic.congestion_slice());
+        }
         if self.engine_fidelity.uses_win95() {
             if let Some(value) =
                 speed_misc_value_for_city(&self.city, self.engine_fidelity, self.traffic.speed())
@@ -2270,7 +2274,9 @@ impl ViewerState {
             }
             self.pe_growth_aggregate.write_saved(&mut snapshot);
         }
-        snapshot.sync_traffic_from_slice(self.traffic.congestion_slice());
+        if !snapshot.has_traffic_density_map() {
+            snapshot.sync_traffic_from_slice(self.traffic.congestion_slice());
+        }
         if self.engine_fidelity.uses_win95()
             && snapshot.kind.is_win95()
             && self.camera_rotation != 0

@@ -98,7 +98,7 @@ The optional headless playtest runs two authored cities in both simulation modes
 
 ```sh
 CITYGAME_PLAYTEST_MONTHS=24 CITYGAME_PLAYTEST_REPORT=/tmp/citygame-playtest.json \
-  cargo test --release --locked --lib authored_cities_longitudinal_playtest -- --ignored --nocapture
+  cargo test --locked --lib authored_cities_longitudinal_playtest -- --ignored --nocapture
 ```
 
 The playtest uses fixed frame timing and dismisses in-game panels without edits. Each run starts from the same authored layouts. It checks CityGame's simulation and save behavior without launching an emulator.

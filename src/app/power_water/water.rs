@@ -1282,18 +1282,62 @@ impl ServiceStatus {
     }
 
     pub(in crate::app) fn for_city_with_entry_seed(city: &City, entry_seed: u32) -> Self {
-        let water = water_service_summary_with_entry_seed(city, entry_seed);
-        let power = power_service_summary_with_entry_seed(city, entry_seed);
-        let treatment = water_treatment_summary(city);
-        let water_capacity_warning =
-            water_capacity_warning_for_city_with_entry_seed(city, entry_seed);
-        let power_capacity_warning =
-            power_capacity_warning_for_city_with_entry_seed(city, entry_seed);
-        Self {
-            water,
+        Self::with_power(
+            city,
+            entry_seed,
+            power_service_summary_with_entry_seed(city, entry_seed),
+            power_capacity_warning_for_city_with_entry_seed(city, entry_seed),
+        )
+    }
+
+    pub(in crate::app) fn for_status_line(
+        city: &City,
+        entry_seed: u32,
+        fidelity: EngineFidelity,
+    ) -> Self {
+        let mut power = PowerServiceSummary {
+            served: 0,
+            demand: 0,
+        };
+        for y in 0..CITY_HEIGHT {
+            for x in 0..CITY_WIDTH {
+                if pe_power_flood_fill_consumer_tile(city, x, y) {
+                    power.demand += 1;
+                    power.served +=
+                        u32::from(city.tile_bits_at(x, y).is_some_and(TileBits::powered));
+                }
+            }
+        }
+        // A city with only undeveloped zones can still show prospective demand.
+        if power.demand == 0 {
+            return Self::for_city_with_entry_seed(city, entry_seed);
+        }
+        let used_percent = if fidelity.uses_win95() {
+            city.pe_power_used_percent()
+        } else {
+            city.mac_power_service_summary()
+        };
+        Self::with_power(
+            city,
+            entry_seed,
             power,
-            treatment,
-            water_capacity_warning,
+            used_percent >= SERVICE_CAPACITY_WARNING_PERCENT,
+        )
+    }
+
+    fn with_power(
+        city: &City,
+        entry_seed: u32,
+        power: PowerServiceSummary,
+        power_capacity_warning: bool,
+    ) -> Self {
+        Self {
+            water: water_service_summary_with_entry_seed(city, entry_seed),
+            power,
+            treatment: water_treatment_summary(city),
+            water_capacity_warning: water_capacity_warning_for_city_with_entry_seed(
+                city, entry_seed,
+            ),
             power_capacity_warning,
         }
     }

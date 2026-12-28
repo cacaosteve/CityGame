@@ -105,7 +105,7 @@ impl ViewerState {
     }
 
     pub(super) fn service_status_line(&self) -> String {
-        ServiceStatus::for_city_with_entry_seed(&self.city, self.pe_process_crt.seed())
+        ServiceStatus::for_status_line(&self.city, self.pe_process_crt.seed(), self.engine_fidelity)
             .status_line_suffix()
     }
 

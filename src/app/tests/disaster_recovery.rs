@@ -294,3 +294,86 @@ fn win95_aging_plants_keep_power_until_last_retirement() -> anyhow::Result<()> {
 fn mac68k_aging_plants_keep_power_until_last_retirement() -> anyhow::Result<()> {
     run_aging_plant_recovery(EngineFidelity::Mac68k, "city")
 }
+
+#[test]
+fn power_shortage_tracks_published_allocation() -> anyhow::Result<()> {
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "sc2"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("power-district.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "Power District");
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_saved_date(CityDate {
+            year: 1965,
+            month: 2,
+        });
+        city.set_city_funds(20_000);
+        set_auto_budget_enabled_for_engine(&mut city, fidelity, true);
+        set_no_disasters_enabled_for_engine(&mut city, fidelity, true);
+        let customers: Vec<_> = (36..50)
+            .flat_map(|x| (40..52).map(move |y| (x, y)))
+            .collect();
+        for &(x, y) in &customers {
+            city.set_building(x, y, PUMP_ID);
+            stamp_xbit_powerable(&mut city, x, y);
+        }
+        city.save(&path)?;
+
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.load_city(&path, WINDOW, 1.0)?;
+        state.tool = EditTool::PowerPlantGas;
+        assert_eq!(state.place_building_at(32, 40, 0xc9), 16);
+        state.traffic.set_speed(GameSpeed::Cheetah);
+        if fidelity == EngineFidelity::Mac68k {
+            state.mac_loop_scheduler.start_captured_clock(0);
+        }
+        advance_until(&mut state, "February power phase did not finish", |s| {
+            s.game_clock.day() >= 2
+        })?;
+        let unpowered = |city: &City| {
+            customers
+                .iter()
+                .copied()
+                .filter(|&(x, y)| {
+                    assert_eq!(city.building_at(x, y), PUMP_ID);
+                    !city.tile_bits_at(x, y).is_some_and(TileBits::powered)
+                })
+                .collect::<Vec<_>>()
+        };
+        let outages = unpowered(&state.city);
+        assert_eq!(outages.len(), 8, "{fidelity:?}");
+        let (x, y) = outages[0];
+        let power_query = |city: &City| {
+            query_general_rows(city, x, y, fidelity)
+                .into_iter()
+                .find(|(label, _)| label == "Powered")
+                .unwrap()
+                .1
+        };
+        assert_eq!(power_query(&state.city), "No");
+        assert!(
+            state.service_status_line().contains("Power Shortage 8"),
+            "{fidelity:?}"
+        );
+
+        state.toggle_ordinance(super::super::ordinances::ORDINANCE_ENERGY_CONSERVATION);
+        assert_eq!(power_query(&state.city), "No");
+        advance_until(&mut state, "March power phase did not finish", |s| {
+            s.game_clock.month() == 3 && s.game_clock.day() >= 2
+        })?;
+        assert_eq!(unpowered(&state.city).len(), 0, "{fidelity:?}");
+        assert_eq!(power_query(&state.city), "Yes");
+        assert!(
+            !state.service_status_line().contains("Power Shortage"),
+            "{fidelity:?}"
+        );
+        state.save_city(&path, WINDOW, 1.0)?;
+        state.load_city(&path, WINDOW, 1.0)?;
+        assert_eq!(unpowered(&state.city).len(), 0, "{fidelity:?}");
+        assert_eq!(power_query(&state.city), "Yes");
+    }
+    Ok(())
+}

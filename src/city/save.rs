@@ -1,6 +1,173 @@
 //! City layer-to-chunk synchronization and disk save path.
 
 use super::*;
+use std::io::{self, Write};
+
+fn write_city_file(
+    path: &Path,
+    write: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    // A save through a symlink still belongs to the linked file.
+    let target = match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_symlink() => fs::canonicalize(path)?,
+        Ok(_) => path.to_path_buf(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => path.to_path_buf(),
+        Err(error) => return Err(error),
+    };
+    let existing = match fs::metadata(&target) {
+        Ok(metadata) => {
+            if !metadata.is_file() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "city save destination must be a regular file",
+                ));
+            }
+            // Check write access without modifying the old save.
+            Some(fs::OpenOptions::new().write(true).open(&target)?)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let parent = target
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let mut staged = tempfile::Builder::new()
+        .prefix(".citygame-save-")
+        .tempfile_in(parent)?;
+    write(staged.as_file_mut())?;
+    if let Some(existing) = existing {
+        #[cfg(target_os = "macos")]
+        copy_city_metadata(&existing, staged.as_file())?;
+        staged
+            .as_file()
+            .set_permissions(existing.metadata()?.permissions())?;
+    }
+    staged.as_file().sync_all()?;
+    // The staging file is on the destination filesystem and is removed on error.
+    staged.persist(target).map_err(|error| error.error)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn copy_city_metadata(existing: &fs::File, staged: &fs::File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+
+    // Copy Finder metadata and resource forks without touching either data fork.
+    // Both descriptors remain open during fcopyfile and the state is optional.
+    let result = unsafe {
+        libc::fcopyfile(
+            existing.as_raw_fd(),
+            staged.as_raw_fd(),
+            std::ptr::null_mut(),
+            libc::COPYFILE_XATTR | libc::COPYFILE_ACL,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        let error = io::Error::last_os_error();
+        if error.kind() == io::ErrorKind::Unsupported {
+            Ok(())
+        } else {
+            Err(error)
+        }
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    #[test]
+    fn city_save_keeps_the_previous_file_after_a_partial_write() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("saved.sc2");
+        let mut city = City::new_blank(&path, "Test City").unwrap();
+        city.set_city_funds(25_000);
+        city.save(&path).unwrap();
+        let old_bytes = fs::read(&path).unwrap();
+
+        let error = write_city_file(&path, |file| {
+            file.write_all(b"incomplete city data")?;
+            Err(io::Error::other("simulated failed write"))
+        })
+        .unwrap_err();
+        assert_eq!(error.to_string(), "simulated failed write");
+        assert_eq!(fs::read(&path).unwrap(), old_bytes);
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+        assert_eq!(City::load(&path).unwrap().city_funds(), 25_000);
+
+        city.set_city_funds(18_000);
+        city.save(&path).unwrap();
+        assert_eq!(City::load(&path).unwrap().city_funds(), 18_000);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn city_save_preserves_existing_symlink_and_permissions() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("target.sc2");
+        let link = directory.path().join("alias.sc2");
+        let mut city = City::new_blank(&target, "Linked City").unwrap();
+        city.save(&target).unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o640)).unwrap();
+        symlink("target.sc2", &link).unwrap();
+
+        city.set_city_funds(31_000);
+        city.save(&link).unwrap();
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new("target.sc2"));
+        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(City::load(&target).unwrap().city_funds(), 31_000);
+        assert_eq!(city.path, link);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn city_save_preserves_macos_extended_attributes() {
+        use std::os::fd::AsRawFd;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("saved.city");
+        let mut city = City::new_blank(&path, "Test City").unwrap();
+        city.kind = CityFileKind::MacCity;
+        city.save(&path).unwrap();
+
+        let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let name = c"org.citygame.test";
+        let value = b"test attribute";
+        let set = unsafe {
+            libc::fsetxattr(
+                file.as_raw_fd(),
+                name.as_ptr(),
+                value.as_ptr().cast(),
+                value.len(),
+                0,
+                0,
+            )
+        };
+        assert_eq!(set, 0, "{}", io::Error::last_os_error());
+        drop(file);
+
+        city.save(&path).unwrap();
+        let file = fs::File::open(&path).unwrap();
+        let mut result = [0; 14];
+        let len = unsafe {
+            libc::fgetxattr(
+                file.as_raw_fd(),
+                name.as_ptr(),
+                result.as_mut_ptr().cast(),
+                result.len(),
+                0,
+                0,
+            )
+        };
+        assert_eq!(len, value.len() as isize, "{}", io::Error::last_os_error());
+        assert_eq!(&result, value);
+    }
+}
 
 /// PE rotation permutes the first 112 WORD census entries through its
 /// direction table. This differs from display artwork for bridge IDs 5d..60,
@@ -430,10 +597,8 @@ impl City {
             &self.chunks
         };
         let bytes = encode_scdh_file_for_kind(chunks, self.kind)?;
-        let mut file = fs::File::create(&path)
+        write_city_file(&path, |file| file.write_all(&bytes))
             .map_err(super::CityOpenIoError)
-            .with_context(|| format!("writing city {}", path.display()))?;
-        std::io::Write::write_all(&mut file, &bytes)
             .with_context(|| format!("writing city {}", path.display()))?;
         self.path = path;
         self.has_backing_file = true;

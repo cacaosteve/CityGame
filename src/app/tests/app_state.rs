@@ -3520,9 +3520,13 @@ fn query_specific_item_edits_the_building_name_in_place() {
         state.engine_fidelity = fidelity;
 
         state.begin_tile_inspect(20, 20);
+        let expected_dialog = match fidelity {
+            EngineFidelity::Win95 => CityInfoDialog::Query { x: 20, y: 20 },
+            EngineFidelity::Mac68k => CityInfoDialog::MacMicrosimQuery { x: 20, y: 20 },
+        };
         assert_eq!(
             state.city_info_dialog,
-            Some(CityInfoDialog::Query { x: 20, y: 20 })
+            Some(expected_dialog)
         );
         let dialog = state.sign_dialog.as_ref().expect("name editor");
         assert!(dialog.building_name && dialog.select_all);

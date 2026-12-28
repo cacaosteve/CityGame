@@ -265,6 +265,9 @@ fn run_playtest(
     fidelity: EngineFidelity,
     months: u32,
 ) -> anyhow::Result<Playtest> {
+    // The unit-test default forces growth rolls to pass, including abandonment.
+    // Keep the production stream active for the entire session and its reopen.
+    let _live_growth_rng = LiveGrowthRng::enable();
     let (engine, ext) = match fidelity {
         EngineFidelity::Win95 => ("win95", "sc2"),
         EngineFidelity::Mac68k => ("mac68k", "city"),
@@ -300,6 +303,12 @@ fn run_playtest(
             .wrapping_add_days((month - 1) * u32::from(crate::game_clock::DAYS_PER_MONTH));
         let frames = advance_to_month_end(&mut state, [target.year(), u16::from(target.month())])?;
         let sample = MonthSample::read(&state, month, frames);
+        if month == 1 {
+            eprintln!(
+                "{engine} {fixture:?}, first month population: {} → {}",
+                opening.total_population, sample.total_population
+            );
+        }
         if month == REOPEN_MONTH {
             state.save_city(&path, WINDOW, 1.0)?;
             let saved = City::load(&path)?;
@@ -354,7 +363,8 @@ fn authored_cities_longitudinal_playtest() -> anyhow::Result<()> {
         }
     }
     let report = serde_json::json!({
-        "schema_version": 1,
+        "schema_version": 2,
+        "growth_rolls": "production",
         "frame_time_ms": FRAME_TIME.as_millis(),
         "cut_power_month": CUT_POWER_MONTH,
         "restore_power_month": RESTORE_POWER_MONTH,

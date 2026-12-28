@@ -6166,6 +6166,130 @@ fn future_technology_tools_cannot_preview_or_place() {
 }
 
 #[test]
+fn technology_discovery_controls_placement_across_year_change_and_reopen() -> anyhow::Result<()> {
+    let _live_growth_rng = LiveGrowthRng::enable();
+    let directory = tempfile::tempdir()?;
+    let window = (800, 600);
+    for fidelity in [EngineFidelity::Win95, EngineFidelity::Mac68k] {
+        for (kind, extension) in [
+            (CityFileKind::WinSc2, "sc2"),
+            (CityFileKind::MacCity, "city"),
+        ] {
+            let path = directory
+                .path()
+                .join(format!("inventions-{fidelity:?}.{extension}"));
+            let mut city = City::new_blank(&path, "Inventions")?;
+            city.kind = kind;
+            city.set_city_funds(100_000);
+            city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+            city.set_saved_date_and_day(
+                CityDate {
+                    year: 1964,
+                    month: 12,
+                },
+                24,
+            );
+            initialize_new_city_budget_rows(&mut city, fidelity);
+            set_auto_budget_enabled_for_engine(&mut city, fidelity, true);
+            set_no_disasters_enabled_for_engine(&mut city, fidelity, true);
+            for technology in [Technology::GasPower, Technology::WaterTreatment] {
+                city.set_technology_discovery_year(technology, 1965);
+                city.set_mac_state_misc_u32_at(technology.misc_offset(), 1965);
+            }
+            city.save(&path)?;
+
+            let mut state = test_state(city);
+            state.engine_fidelity = fidelity;
+            state.load_city(&path, window, 1.0)?;
+            state.traffic.set_speed(GameSpeed::Cheetah);
+            if fidelity == EngineFidelity::Mac68k {
+                state.mac_loop_scheduler.start_captured_clock(0);
+            }
+            let gas = UiAction::SelectTool(EditTool::PowerPlantGas);
+            let treatment = UiAction::SelectTool(EditTool::WaterTreatment);
+            assert!(
+                !state.ui_action_enabled(gas),
+                "{fidelity:?} {kind:?}: opened too early"
+            );
+
+            for _ in 0..16 {
+                if state.game_clock.year() == 1965 {
+                    break;
+                }
+                state.advance_frame_simulation(Duration::from_millis(200));
+            }
+            assert_eq!(state.game_clock, GameClock::new(1965, 1));
+            assert!(
+                !state.ui_action_enabled(gas),
+                "{fidelity:?} {kind:?}: due date"
+            );
+            assert!(!state.power_plant_picker_slots().contains(&3));
+            state.tool = EditTool::PowerPlantGas;
+            assert!(state.tool_placement_at(20, 20).is_none());
+            let opening_cash = state.city.city_funds();
+            assert!(!state.apply_tool_at_tile(20, 20));
+            assert_eq!(state.city.city_funds(), opening_cash);
+
+            // Let the real monthly checks admit only the first due technology.
+            for _ in 0..4096 {
+                if state.ui_action_enabled(gas) {
+                    break;
+                }
+                state.advance_frame_simulation(Duration::from_millis(200));
+                if state.city_info_dialog.is_some() {
+                    state.close_city_info_dialog();
+                }
+            }
+            assert!(
+                state.ui_action_enabled(gas),
+                "{fidelity:?} {kind:?}: gas discovery"
+            );
+            assert!(state.power_plant_picker_slots().contains(&3));
+            assert!(!state.ui_action_enabled(treatment));
+            let gas_discovered = state.game_clock;
+            let before_build = state.city.city_funds();
+            state.tool = EditTool::PowerPlantGas;
+            assert!(state.apply_tool_at_tile(20, 20));
+            assert_eq!(state.city.building_at(20, 20), 0xc9);
+            assert!(state.city.city_funds() < before_build);
+
+            state.save_city(&path, window, 1.0)?;
+            state.load_city(&path, window, 1.0)?;
+            assert_eq!(state.city.kind, kind);
+            assert_eq!(state.city.building_at(20, 20), 0xc9);
+            assert!(
+                state.ui_action_enabled(gas),
+                "{fidelity:?} {kind:?}: reopened gas"
+            );
+            assert!(
+                !state.ui_action_enabled(treatment),
+                "{fidelity:?} {kind:?}: reopened treatment"
+            );
+            state.traffic.set_speed(GameSpeed::Cheetah);
+            for _ in 0..4096 {
+                if state.ui_action_enabled(treatment) {
+                    break;
+                }
+                state.advance_frame_simulation(Duration::from_millis(200));
+                if state.city_info_dialog.is_some() {
+                    state.close_city_info_dialog();
+                }
+            }
+            assert!(
+                state.ui_action_enabled(treatment),
+                "{fidelity:?} {kind:?}: treatment discovery"
+            );
+            eprintln!(
+                "{fidelity:?} {kind:?}: Gas {}; Water Treatment {}",
+                gas_discovered.status_line(),
+                state.game_clock.status_line()
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn mac_technology_tools_wait_for_the_native_monthly_timer_scan_on_both_layouts() {
     for kind in [CityFileKind::MacCity, CityFileKind::WinSc2] {
         let mut city =
@@ -6292,7 +6416,7 @@ fn mac_phase21_unlocks_native_toolbar_tools_from_matching_dates_on_both_layouts(
 
 #[test]
 fn invented_or_missing_technology_fields_keep_tools_available() {
-    for discovery_year in [None, Some(0), Some(1900)] {
+    for discovery_year in [None, Some(0)] {
         let mut city = City::new_blank("/tmp/sc2000-test.sc2", "test").expect("blank city");
         city.set_city_funds(50_000);
         if let Some(year) = discovery_year {

@@ -7708,7 +7708,7 @@ fn power_plant_dialog_ignores_future_locked_cards_but_keeps_info_enabled() {
 
     state
         .city
-        .set_technology_discovery_year(Technology::GasPower, 1900);
+        .set_technology_discovery_year(Technology::GasPower, 0);
     state.apply_power_plant_dialog_mouse_down(PowerPlantDialogAction::Select(
         EditTool::PowerPlantGas,
     ));

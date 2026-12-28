@@ -623,22 +623,18 @@ impl ViewerState {
         let Some(technology) = technology_for_tool(tool) else {
             return true;
         };
-        let Some(discovery_year) = self.city.technology_discovery_year(technology) else {
-            return true;
-        };
-        if discovery_year == 0 {
-            return true;
+        // Both editions expose a technology once the monthly discovery
+        // worker clears its deadline. Win95 owns its runtime rank cache;
+        // Mac CODE 8 reads the native deadline WORD from the saved table.
+        if self.engine_fidelity.uses_win95() {
+            self.city
+                .technology_discovery_year(technology)
+                .is_none_or(|year| year == 0)
+        } else {
+            self.city
+                .mac_state_misc_u32_at(technology.misc_offset())
+                .is_none_or(|year| year as u16 == 0)
         }
-
-        if self.engine_fidelity == EngineFidelity::Mac68k {
-            // Mac CODE 8 export_237 only clears the first due technology
-            // timer on its monthly 1-in-8 gate. Reaching the saved year does
-            // not itself unlock the command; export_240 rebuilds the native
-            // command masks after that timer is cleared.
-            return false;
-        }
-
-        u32::from(self.game_clock.year()) >= discovery_year
     }
 
     /// Neither picker reads funds: Win95 `0x41de80` and Mac `0x4f4` return the

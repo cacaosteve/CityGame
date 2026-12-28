@@ -11329,7 +11329,7 @@ fn win95_airport_growth_plan_has_no_extra_global_population_floor() {
     // check. The planner must let the selector reach PlaceTile on this tile.
     city.set_building(origin.0, origin.1, 6);
     city.set_terrain(origin.0, origin.1, 0x30);
-    city.set_technology_discovery_year(Technology::Airport, 1900);
+    city.set_technology_discovery_year(Technology::Airport, 0);
     let state = test_state(city);
 
     assert_eq!(
@@ -11368,6 +11368,8 @@ fn airport_zone_growth_waits_for_airport_technology() {
     assert_eq!(state.city.building_at(origin.0, origin.1), 0);
 
     state.game_clock = GameClock::new(1938, 1);
+    assert!(!state.special_zone_technology_available(ZONE_AIRPORT));
+    state.city.set_technology_discovery_year(Technology::Airport, 0);
     assert!(state.develop_special_zones() > 0);
     assert!(
         (0..CITY_WIDTH)

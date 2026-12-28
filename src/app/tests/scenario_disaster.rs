@@ -17634,3 +17634,95 @@ fn win95_fire_with_nothing_flammable_reports_nothing_to_burn() {
     assert_eq!(state.seed_pe_fire(), 1);
     assert_eq!(state.pending_win95_message, None);
 }
+
+#[test]
+fn win95_scenario_briefing_deadline_matches_monthly_checks_and_checkpoint() -> anyhow::Result<()> {
+    const WINDOW: (u32, u32) = (800, 600);
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("reserve.scn");
+    let checkpoint = directory.path().join("reserve-checkpoint.scn");
+    let mut city = City::new_blank(&path, "Reserve")?;
+    city.kind = CityFileKind::WinScenario;
+    city.set_saved_date_and_day(
+        CityDate {
+            year: 1965,
+            month: 11,
+        },
+        21,
+    );
+    city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+    city.set_city_funds(25_000);
+    initialize_new_city_budget_rows(&mut city, EngineFidelity::Win95);
+    set_auto_budget_enabled_for_engine(&mut city, EngineFidelity::Win95, true);
+    set_no_disasters_enabled_for_engine(&mut city, EngineFidelity::Win95, true);
+    city.chunks.push(test_scen_goals_chunk(ScenarioGoals {
+        time_limit_months: 3,
+        fund_goal: 50_000,
+        ..Default::default()
+    }));
+    city.save(&path)?;
+
+    let mut state = test_state(city);
+    state.engine_fidelity = EngineFidelity::Win95;
+    let open = |state: &mut ViewerState, path: &Path| -> anyhow::Result<()> {
+        state.load_win_scenario(path, WINDOW, 1.0)?;
+        assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Scenario));
+        state.close_city_info_dialog();
+        state.traffic.set_speed(GameSpeed::Cheetah);
+        Ok(())
+    };
+    open(&mut state, &path)?;
+    let briefing = |s: &ViewerState| {
+        scenario_goal_lines(
+            &s.city,
+            scenario_goals_for_city(&s.city).unwrap(),
+            s.scenario_deadline_base_clock(),
+            s.game_clock,
+        )
+    };
+    let assert_deadline = |s: &ViewerState, months| {
+        assert_eq!(s.city.scenario_time_limit_months(), Some(months));
+        let units = if months == 1 { "month" } else { "months" };
+        assert_eq!(
+            briefing(s)[0],
+            format!("Deadline: Jan 23, 1966 ({months} {units})")
+        );
+    };
+    let advance_to = |s: &mut ViewerState, year, month, day| {
+        let target = (year, month, day);
+        for _ in 0..=100 {
+            let current = (
+                s.game_clock.year(),
+                s.game_clock.month(),
+                s.game_clock.day(),
+            );
+            if current == target {
+                return;
+            }
+            assert!(current < target, "passed target {target:?} at {current:?}");
+            s.advance_frame_simulation(Duration::from_millis(200));
+        }
+        panic!("calendar did not reach {target:?}");
+    };
+
+    assert_deadline(&state, 3);
+    advance_to(&mut state, 1965, 11, 22);
+    assert_deadline(&state, 2);
+    advance_to(&mut state, 1965, 12, 21);
+    // Save an authored SCN checkpoint. The player-facing Win95 Save still
+    // follows the original ordinary-city conversion.
+    state.city.save(&checkpoint)?;
+    open(&mut state, &checkpoint)?;
+    assert_deadline(&state, 2);
+    advance_to(&mut state, 1965, 12, 22);
+    assert_deadline(&state, 1);
+    advance_to(&mut state, 1966, 1, 21);
+    assert_deadline(&state, 1);
+    advance_to(&mut state, 1966, 1, 22);
+    assert_eq!(state.city_info_dialog, Some(CityInfoDialog::ScenarioFailed));
+    assert_eq!(state.city.scenario_time_limit_months(), Some(0));
+    assert!(briefing(&state).contains(&"Status: Failed - deadline passed".to_owned()));
+    state.city.set_city_funds(60_000);
+    assert!(briefing(&state).contains(&"Status: Failed - deadline passed".to_owned()));
+    Ok(())
+}

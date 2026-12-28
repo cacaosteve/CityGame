@@ -2393,6 +2393,7 @@ impl ViewerState {
                     goals,
                     self.scenario_deadline_base_clock(),
                     self.game_clock,
+                    self.engine_fidelity,
                     self.pe_process_crt.seed(),
                 )
             })

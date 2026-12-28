@@ -444,6 +444,7 @@ pub(super) fn scenario_goal_lines(
         goals,
         start_clock,
         current_clock,
+        EngineFidelity::Win95,
         pe_power_recalc_seed(city),
     )
 }
@@ -453,6 +454,7 @@ pub(super) fn scenario_goal_lines_with_entry_seed(
     goals: ScenarioGoals,
     start_clock: GameClock,
     current_clock: GameClock,
+    fidelity: EngineFidelity,
     entry_seed: u32,
 ) -> Vec<String> {
     let mut lines = Vec::new();
@@ -461,7 +463,22 @@ pub(super) fn scenario_goal_lines_with_entry_seed(
     let outcomes = progress.outcomes;
     let counters = progress.counters;
     if goals.time_limit_months > 0 {
-        lines.push(scenario_deadline_line(start_clock, goals.time_limit_months));
+        let deadline = if fidelity.uses_win95()
+            && city.kind == CityFileKind::WinScenario
+            && city.pe_scenario_active()
+            && city.scenario_time_limit_months().is_some()
+        {
+            // The current month's check counts toward the remaining word
+            // until phase 22 has run. Later in the month the next check is
+            // in the following month.
+            let check_due_this_month =
+                u32::from(current_clock.day()) < super::calendar::SIM_DAY_SCENARIO;
+            let months_ahead = goals.time_limit_months - u16::from(check_due_this_month);
+            format_scenario_deadline(current_clock, months_ahead, goals.time_limit_months)
+        } else {
+            scenario_deadline_line(start_clock, goals.time_limit_months)
+        };
+        lines.push(deadline);
     }
     if let Some(status) = scenario_status_line(city, goals, progress, start_clock, current_clock) {
         lines.push(status);
@@ -662,6 +679,9 @@ pub(super) fn scenario_outcome_for_counts_with_city(
     start_clock: GameClock,
     current_clock: GameClock,
 ) -> Option<ScenarioOutcome> {
+    if city.is_some_and(|city| city.pe_scenario_deadline_expired()) {
+        return Some(ScenarioOutcome::Failed);
+    }
     if counts.known == 0 && counts.pending == 0 && !counts.implicit_minimum_failed {
         // The PE day-22 evaluator starts with its shared success flag set.
         // Even with no displayed goals, its unconditional signed R/C/I and
@@ -676,9 +696,6 @@ pub(super) fn scenario_outcome_for_counts_with_city(
         && !counts.implicit_minimum_failed
     {
         return Some(ScenarioOutcome::Complete);
-    }
-    if city.is_some_and(|city| city.pe_scenario_deadline_expired()) {
-        return Some(ScenarioOutcome::Failed);
     }
     // An active PE scenario's SCEN word is already the remaining time. Its
     // day-22 worker decrements it and records expiry; subtracting elapsed
@@ -872,17 +889,23 @@ pub(super) fn add_scenario_build_goal_summary(
 }
 
 pub(super) fn scenario_deadline_line(clock: GameClock, time_limit_months: u16) -> String {
+    format_scenario_deadline(clock, time_limit_months, time_limit_months)
+}
+
+fn format_scenario_deadline(clock: GameClock, months_ahead: u16, remaining: u16) -> String {
     const MONTH_NAMES: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
 
     let current_month_index = u32::from(clock.month().saturating_sub(1));
-    let due_month_index = current_month_index.saturating_add(u32::from(time_limit_months));
+    let due_month_index = current_month_index.saturating_add(u32::from(months_ahead));
     let due_year = u32::from(clock.year()).saturating_add(due_month_index / 12);
     let due_month = MONTH_NAMES[(due_month_index % 12) as usize];
+    let unit = if remaining == 1 { "month" } else { "months" };
+    let day = super::calendar::SIM_DAY_SCENARIO + 1;
     format!(
-        "Deadline: {due_month} 23, {due_year} ({} months)",
-        format_number(u32::from(time_limit_months))
+        "Deadline: {due_month} {day}, {due_year} ({} {unit})",
+        format_number(u32::from(remaining))
     )
 }
 

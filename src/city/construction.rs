@@ -1,7 +1,9 @@
 //! City loading and blank-city construction.
 
+use super::file_format::CITYGAME_TRIP_MARKERS_CHUNK;
 use super::layers::infer_corner_key_bits;
 use super::*;
+use crate::trip_generator::TRIP_NEIGHBOR_CONNECTION_OVERLAY;
 use std::io::Read;
 
 #[derive(Debug)]
@@ -109,9 +111,27 @@ impl City {
         let zones = decode_optional_chunk_layer(&chunks, "XZON", kind, |chunks| {
             decode_zones(chunks, kind)
         })?;
-        let text_overlays = decode_optional_chunk_layer(&chunks, "XTXT", kind, |chunks| {
+        let mut text_overlays = decode_optional_chunk_layer(&chunks, "XTXT", kind, |chunks| {
             decode_expected_chunk_for_kind(chunks, "XTXT", CITY_TILES, kind)
         })?;
+        let mut pe_synthetic_trip_markers = vec![false; CITY_TILES];
+        if let Some(overlays) = text_overlays.as_mut()
+            && let Some(chunk) = chunks
+                .iter()
+                .find(|chunk| chunk.name == CITYGAME_TRIP_MARKERS_CHUNK)
+            && chunk.data.len() <= CITY_TILES * size_of::<u16>()
+            && chunk.data.len().is_multiple_of(size_of::<u16>())
+        {
+            for bytes in chunk.data.chunks_exact(size_of::<u16>()) {
+                let index = usize::from(u16::from_be_bytes([bytes[0], bytes[1]]));
+                if let Some(overlay) = overlays.get_mut(index)
+                    && *overlay == 0
+                {
+                    *overlay = TRIP_NEIGHBOR_CONNECTION_OVERLAY;
+                    pe_synthetic_trip_markers[index] = true;
+                }
+            }
+        }
         let labels = decode_optional_chunk_layer(&chunks, "XLAB", kind, |chunks| {
             decode_labels(chunks, kind)
         })?;
@@ -329,7 +349,7 @@ impl City {
             pe_dw_tile_count: [0; 256],
             pe_nonnetwork_neighbor_links: 0,
             pe_road_link_census_delta: 0,
-            pe_synthetic_trip_markers: vec![false; CITY_TILES],
+            pe_synthetic_trip_markers,
             pe_military_tile_count: [0; MILITARY_TILE_COUNT_VALUES],
             pe_city_value: 0,
             pe_cargo_spawn_tile: (0, 0),

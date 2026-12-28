@@ -104,6 +104,8 @@ pub(super) fn upsert_encoded_chunk(
 /// CityGame-owned state that has no safe slot in every native city layout.
 /// The original loaders skip unknown chunks, so this does not alias Win95 MISC.
 pub(super) const CITYGAME_EXTENSION_CHUNK: &str = "CGEX";
+/// CityGame trip markers, stored as big-endian u16 map indices.
+pub(super) const CITYGAME_TRIP_MARKERS_CHUNK: &str = "CGTR";
 const CITYGAME_EXTENSION_VERSION: u32 = 1;
 const CITYGAME_EXTENSION_VERSION_WITH_MAC_STATE: u32 = 2;
 const CITYGAME_EXTENSION_VERSION_WITH_PE_STATE: u32 = 3;

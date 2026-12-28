@@ -8438,7 +8438,7 @@ fn neighbor_connection_overlay_lets_rci_trips_leave_the_map() {
 }
 
 #[test]
-fn synthetic_trip_markers_do_not_count_as_paid_neighbor_links() {
+fn synthetic_trip_markers_do_not_count_as_paid_neighbor_links() -> anyhow::Result<()> {
     let mut city = City::new_blank("/tmp/sc2000-synthetic-links.sc2", "Links").unwrap();
     city.set_city_funds(10_000);
     for y in 20..25 {
@@ -8470,18 +8470,77 @@ fn synthetic_trip_markers_do_not_count_as_paid_neighbor_links() {
         state.city.traffic_density_slice().map(|v| v.to_vec()),
         traffic
     );
-    let path = std::env::temp_dir().join(format!(
-        "citygame-synthetic-links-{}.sc2",
-        std::process::id()
-    ));
-    state.city.save(&path).unwrap();
-    let loaded = City::load(&path).unwrap();
-    std::fs::remove_file(path).unwrap();
-    assert_eq!(
-        pe_fa_network_overlay_count_4cc4d8(&loaded),
-        5,
-        "provenance is session-only; original-style load recounts saved XTXT markers"
-    );
+    const WINDOW: (u32, u32) = (800, 600);
+    let directory = tempfile::tempdir()?;
+    for (kind, extension, rotation) in [
+        (CityFileKind::WinSc2, "sc2", 0),
+        (CityFileKind::WinSc2, "sc2", 1),
+        (CityFileKind::MacCity, "city", 0),
+    ] {
+        let path = directory
+            .path()
+            .join(format!("links-{rotation}.{extension}"));
+        let mut session = test_state(state.city.clone());
+        session.city.kind = kind;
+        session.camera_rotation = rotation;
+        session.save_city(&path, WINDOW, 1.0)?;
+        session.load_city(&path, WINDOW, 1.0)?;
+
+        let reloaded_tile = |y| {
+            if rotation == 0 {
+                (127, y)
+            } else {
+                (127 - y, 127)
+            }
+        };
+        let (paid_x, paid_y) = reloaded_tile(20);
+        let (unpaid_x, unpaid_y) = reloaded_tile(21);
+        let xtxt = &session.city.chunk("XTXT").expect("saved marker plane").data;
+        let native = crate::city::sc2_rle_decode(xtxt).unwrap_or_else(|_| xtxt.clone());
+        assert_eq!(native[paid_x * CITY_HEIGHT + paid_y], 0xfa);
+        assert_eq!(native[unpaid_x * CITY_HEIGHT + unpaid_y], 0);
+        assert_eq!(session.city.text_overlay_at(unpaid_x, unpaid_y), Some(0xfa));
+        assert!(session.city.is_synthetic_trip_marker(unpaid_x, unpaid_y));
+        assert_eq!(pe_fa_network_overlay_count_4cc4d8(&session.city), 1);
+        assert_eq!(pe_rci_commercial_infra_numerator(&session.city), 1_500);
+
+        let funds = session.city.city_funds();
+        let candidate = RoadNeighborLinkCandidate {
+            endpoint: (unpaid_x, unpaid_y),
+        };
+        assert!(apply_road_neighbor_link_confirmation(
+            &mut session,
+            candidate,
+            true
+        ));
+        assert!(!apply_road_neighbor_link_confirmation(
+            &mut session,
+            candidate,
+            true
+        ));
+        assert_eq!(session.city.city_funds(), funds - 1_000);
+        assert_eq!(pe_fa_network_overlay_count_4cc4d8(&session.city), 2);
+        assert!(!session.city.is_synthetic_trip_marker(unpaid_x, unpaid_y));
+
+        session.bulldoze_at(unpaid_x, unpaid_y);
+        assert_eq!(session.city.text_overlay_at(unpaid_x, unpaid_y), Some(0));
+        assert_eq!(pe_fa_network_overlay_count_4cc4d8(&session.city), 1);
+        session.save_city(&path, WINDOW, 1.0)?;
+        session.load_city(&path, WINDOW, 1.0)?;
+        assert_eq!(session.city.text_overlay_at(unpaid_x, unpaid_y), Some(0));
+        assert_eq!(session.city.text_overlay_at(paid_x, paid_y), Some(0xfa));
+        assert_eq!(pe_fa_network_overlay_count_4cc4d8(&session.city), 1);
+
+        for y in 22..25 {
+            let (x, y) = reloaded_tile(y);
+            session.bulldoze_at(x, y);
+            assert!(!session.city.is_synthetic_trip_marker(x, y));
+        }
+        session.save_city(&path, WINDOW, 1.0)?;
+        let cleared = City::load(&path)?;
+        assert!(cleared.chunk("CGTR").is_none());
+        assert_eq!(pe_fa_network_overlay_count_4cc4d8(&cleared), 1);
+    }
 
     let mut rail = City::new_blank("/tmp/sc2000-synthetic-rail.sc2", "Rail").unwrap();
     rail.set_building(
@@ -8497,6 +8556,7 @@ fn synthetic_trip_markers_do_not_count_as_paid_neighbor_links() {
         rail.pe_nonnetwork_neighbor_links, 0,
         "a synthetic marker was not a paid link"
     );
+    Ok(())
 }
 
 #[test]

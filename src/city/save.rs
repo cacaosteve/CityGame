@@ -1,6 +1,9 @@
 //! City layer-to-chunk synchronization and disk save path.
 
+use super::file_format::{CITYGAME_TRIP_MARKERS_CHUNK, upsert_encoded_chunk};
 use super::*;
+use crate::trip_generator::TRIP_NEIGHBOR_CONNECTION_OVERLAY;
+use std::borrow::Cow;
 use std::io::{self, Write};
 
 fn write_city_file(
@@ -437,14 +440,14 @@ impl City {
     /// city. The original rotates map storage during view rotation; CityGame
     /// keeps it fixed and therefore needs this conversion at save time.
     pub(crate) fn pe_rotate_save_snapshot(&mut self, turns: u8) {
-        fn rotate<T: Copy>(plane: &mut Option<Vec<T>>) {
-            let Some(data) = plane.as_mut() else {
+        fn rotate<T: Copy>(plane: Option<&mut [T]>) {
+            let Some(data) = plane else {
                 return;
             };
             if data.len() != 128 * 128 {
                 return;
             }
-            let original = data.clone();
+            let original = data.to_vec();
             for x in 0..128 {
                 for y in 0..128 {
                     data[(127 - y) * 128 + x] = original[x * 128 + y];
@@ -452,21 +455,22 @@ impl City {
             }
         }
         for _ in 0..(turns & 3) {
-            rotate(&mut self.altm);
-            rotate(&mut self.terrain);
-            rotate(&mut self.buildings);
-            rotate(&mut self.underground);
-            rotate(&mut self.zones);
-            rotate(&mut self.text_overlays);
-            rotate(&mut self.tile_bits);
-            rotate(&mut self.traffic_density);
-            rotate(&mut self.pollution_density);
-            rotate(&mut self.land_value_density);
-            rotate(&mut self.crime_density);
-            rotate(&mut self.police_coverage);
-            rotate(&mut self.fire_coverage);
-            rotate(&mut self.population_density);
-            rotate(&mut self.rate_of_growth);
+            rotate(self.altm.as_deref_mut());
+            rotate(self.terrain.as_deref_mut());
+            rotate(self.buildings.as_deref_mut());
+            rotate(self.underground.as_deref_mut());
+            rotate(self.zones.as_deref_mut());
+            rotate(self.text_overlays.as_deref_mut());
+            rotate(Some(&mut self.pe_synthetic_trip_markers));
+            rotate(self.tile_bits.as_deref_mut());
+            rotate(self.traffic_density.as_deref_mut());
+            rotate(self.pollution_density.as_deref_mut());
+            rotate(self.land_value_density.as_deref_mut());
+            rotate(self.crime_density.as_deref_mut());
+            rotate(self.police_coverage.as_deref_mut());
+            rotate(self.fire_coverage.as_deref_mut());
+            rotate(self.population_density.as_deref_mut());
+            rotate(self.rate_of_growth.as_deref_mut());
             if let Some(terrain) = self.terrain.as_mut() {
                 for value in terrain {
                     *value = if matches!(
@@ -680,14 +684,43 @@ impl City {
                 self.kind,
             );
         }
+        // The original loaders count XTXT 0xfa as a paid neighbor link.
+        // Serialize temporary trip markers separately from the native plane.
+        let mut trip_markers = Vec::new();
         if let Some(data) = &self.text_overlays {
+            let mut saved = Cow::Borrowed(data.as_slice());
+            for (index, (&overlay, &synthetic)) in
+                data.iter().zip(&self.pe_synthetic_trip_markers).enumerate()
+            {
+                if synthetic && overlay == TRIP_NEIGHBOR_CONNECTION_OVERLAY {
+                    saved.to_mut()[index] = 0;
+                    trip_markers.extend_from_slice(&(index as u16).to_be_bytes());
+                }
+            }
             upsert_chunk_for_kind(
                 &mut self.chunks,
                 &mut self.chunk_index,
                 "XTXT",
-                data,
+                &saved,
                 self.kind,
             );
+        }
+        if !trip_markers.is_empty() {
+            upsert_encoded_chunk(
+                &mut self.chunks,
+                &mut self.chunk_index,
+                CITYGAME_TRIP_MARKERS_CHUNK,
+                trip_markers,
+            );
+        } else if self.chunk_index.contains_key(CITYGAME_TRIP_MARKERS_CHUNK) {
+            self.chunks
+                .retain(|chunk| chunk.name != CITYGAME_TRIP_MARKERS_CHUNK);
+            self.chunk_index = self
+                .chunks
+                .iter()
+                .enumerate()
+                .map(|(index, chunk)| (chunk.name.clone(), index))
+                .collect();
         }
         if let Some(labels) = &self.labels {
             let raw = encode_labels(

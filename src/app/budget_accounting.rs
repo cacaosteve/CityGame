@@ -10,15 +10,19 @@ use super::{
     BUDGET_SERVICE_YEAR_TO_DATE_FIELD, BUDGET_TOTAL_COUNT, DEFAULT_TAX_RATE, PopulationStats,
     ViewerState, apply_pe_budget_ordinance_tail, budget_row_is_unset,
     budget_row_misc_offset_for_city, budget_service_built_counts_for_city,
-    budget_service_funding_percent_for_city, budget_service_funding_raw_for_city,
-    budget_service_misc_offset_for_city, budget_tax_bases_for_city_with_fidelity,
-    budget_year_end_delta_for_city, mac_budget_year_end_delta_for_city,
-    pe_budget_month_history_fields, pe_budget_month_index, pe_ordinance_raw_cash_total_for_city,
-    sync_bond_budget_row_for_city, tax_rate_for_city,
+    budget_service_funding_raw_for_city, budget_service_misc_offset_for_city,
+    budget_tax_bases_for_city_with_fidelity, budget_year_end_delta_for_city,
+    mac_budget_year_end_delta_for_city, pe_budget_month_history_fields, pe_budget_month_index,
+    pe_ordinance_raw_cash_total_for_city, sync_bond_budget_row_for_city, tax_rate_for_city,
 };
 
 impl ViewerState {
     pub(super) fn refresh_budget_service_rows_from_live_counts(&mut self) {
+        // Mac CODE 4 snapshots the old rows and rebuilds currents at phase 0.
+        // Generic tool updates must leave its saved funding and history intact.
+        if !self.engine_fidelity.uses_win95() {
+            return;
+        }
         let built_counts = budget_service_built_counts_for_city(&self.city);
         for index in 0..BUDGET_SERVICE_COUNT {
             let live_current = built_counts.by_budget_index(index);
@@ -34,13 +38,9 @@ impl ViewerState {
             let generated_empty = budget_row_is_unset(&self.city, BUDGET_SERVICE_ROW_START + index);
             let funding = if generated_empty {
                 100
-            } else if self.engine_fidelity.uses_win95() {
-                // FUN_004734A0 updates service current/cost fields, not their
-                // +0x64 funding DWORDs. UI clamping must not normalize a save
-                // during the monthly current rebuild.
-                budget_service_funding_raw_for_city(&self.city, index)
             } else {
-                budget_service_funding_percent_for_city(&self.city, index)
+                // Preserve the saved funding DWORD during the current rebuild.
+                budget_service_funding_raw_for_city(&self.city, index)
             };
             values[BUDGET_SERVICE_CURRENT_FIELD] = live_current;
             values[BUDGET_SERVICE_FUNDING_FIELD] = funding;

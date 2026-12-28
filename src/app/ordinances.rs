@@ -763,7 +763,7 @@ pub(super) fn set_city_ordinance_enabled_with_fidelity(
     enabled: bool,
     fidelity: EngineFidelity,
 ) -> bool {
-    let Some(next) = write_city_ordinance_flag(city, index, enabled) else {
+    let Some(next) = write_city_ordinance_flag(city, index, enabled, fidelity) else {
         return false;
     };
     if fidelity.uses_win95() {
@@ -775,7 +775,12 @@ pub(super) fn set_city_ordinance_enabled_with_fidelity(
 
 /// Change the saved-layout-owned raw mask without invoking a manual UI handler.
 /// None means invalid index or unchanged mask; upper/unknown bits are retained.
-fn write_city_ordinance_flag(city: &mut City, index: usize, enabled: bool) -> Option<u32> {
+fn write_city_ordinance_flag(
+    city: &mut City,
+    index: usize,
+    enabled: bool,
+    fidelity: EngineFidelity,
+) -> Option<u32> {
     if !ordinance_index_is_valid(index) {
         return None;
     }
@@ -801,7 +806,7 @@ fn write_city_ordinance_flag(city: &mut City, index: usize, enabled: bool) -> Op
         return None;
     }
     if city.kind.is_win95() {
-        ensure_budget_misc_defaults_before_extension(city);
+        budget::ensure_budget_misc_defaults_before_extension_for_engine(city, fidelity);
         city.set_misc_u32_at(offset, next);
     } else {
         city.set_mac_state_misc_u32_at(offset, next);
@@ -835,7 +840,7 @@ pub(super) fn apply_pe_budget_ordinance_tail(
     };
     // Unlike the manual handler, native random adoption does not rebuild tech
     // or current costs. An already-enabled choice still inserts story 0x29.
-    let _ = write_city_ordinance_flag(city, index, true);
+    let _ = write_city_ordinance_flag(city, index, true, EngineFidelity::Win95);
     city.queue_pe_newspaper_story(0x29, index as u8);
 }
 
@@ -858,7 +863,7 @@ pub(super) fn apply_mac_budget_ordinance_tail(
     }
 
     let index = usize::from(quickdraw.random_u16() % ORDINANCE_COUNT as u16);
-    let _ = write_city_ordinance_flag(city, index, true);
+    let _ = write_city_ordinance_flag(city, index, true, EngineFidelity::Mac68k);
     Some(index)
 }
 

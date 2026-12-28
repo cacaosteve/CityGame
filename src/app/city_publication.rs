@@ -5,18 +5,17 @@
 //! and calendar/history scheduling retain their existing owners.
 
 use super::{
-    BUDGET_SERVICE_COUNT, BUDGET_SERVICE_CURRENT_FIELD, BUDGET_SERVICE_FUNDING_FIELD,
-    BUDGET_SERVICE_MISC_STRIDE, BUDGET_SERVICE_ROW_START, BUDGET_SERVICE_YEAR_TO_DATE_FIELD,
-    BUILDING_TILE_COUNT_VALUES, CityServiceCoverage, CityServiceOutcomes, DEFAULT_TAX_RATE,
-    LiveDensityMaps, MILITARY_TILE_COUNT_VALUES, MISC_BUILDING_TILE_COUNTS_OFFSET,
-    MISC_CITY_CRIME_OFFSET, MISC_CITY_FAME_OFFSET, MISC_CITY_POLLUTION_OFFSET,
-    MISC_CITY_TRAFFIC_OFFSET, MISC_CITY_VALUE_OFFSET, MISC_DIFFICULTY_OFFSET, MISC_GARBAGE_OFFSET,
-    MISC_INDUSTRIAL_MIX_BONUS_OFFSET, MISC_INDUSTRIAL_MIX_POLLUTION_BONUS_OFFSET,
-    MISC_LAND_VALUE_OFFSET, MISC_MILITARY_TILE_COUNTS_OFFSET, MISC_NORMAL_POPULATION_OFFSET,
-    MISC_OLD_ARRESTS_OFFSET, MISC_PRISON_BONUS_OFFSET, MISC_SEWER_BONUS_OFFSET, MISC_SPEED_OFFSET,
-    MISC_SPORTS_TEAMS_OFFSET, MISC_SUBWAY_COUNT_OFFSET, MISC_UNEMPLOYMENT_OFFSET,
-    MISC_WORK_FORCE_PERCENT_OFFSET, MISC_YEAR_END_OFFSET, NEIGHBOR_CONNECTION_MISC_OFFSET,
-    PopulationStats, ViewerState, budget_row_is_unset, budget_service_funding_misc_offset_for_city,
+    BUDGET_SERVICE_CURRENT_FIELD, BUDGET_SERVICE_FUNDING_FIELD, BUDGET_SERVICE_MISC_STRIDE,
+    BUDGET_SERVICE_YEAR_TO_DATE_FIELD, BUILDING_TILE_COUNT_VALUES, CityServiceCoverage,
+    CityServiceOutcomes, LiveDensityMaps, MILITARY_TILE_COUNT_VALUES,
+    MISC_BUILDING_TILE_COUNTS_OFFSET, MISC_CITY_CRIME_OFFSET, MISC_CITY_FAME_OFFSET,
+    MISC_CITY_POLLUTION_OFFSET, MISC_CITY_TRAFFIC_OFFSET, MISC_CITY_VALUE_OFFSET,
+    MISC_DIFFICULTY_OFFSET, MISC_GARBAGE_OFFSET, MISC_INDUSTRIAL_MIX_BONUS_OFFSET,
+    MISC_INDUSTRIAL_MIX_POLLUTION_BONUS_OFFSET, MISC_LAND_VALUE_OFFSET,
+    MISC_MILITARY_TILE_COUNTS_OFFSET, MISC_NORMAL_POPULATION_OFFSET, MISC_OLD_ARRESTS_OFFSET,
+    MISC_PRISON_BONUS_OFFSET, MISC_SEWER_BONUS_OFFSET, MISC_SPEED_OFFSET, MISC_SPORTS_TEAMS_OFFSET,
+    MISC_SUBWAY_COUNT_OFFSET, MISC_UNEMPLOYMENT_OFFSET, MISC_WORK_FORCE_PERCENT_OFFSET,
+    MISC_YEAR_END_OFFSET, NEIGHBOR_CONNECTION_MISC_OFFSET, PopulationStats, ViewerState,
     budget_service_misc_offset_for_city, budget_service_row_needs_live_defaults,
     budget_service_rows_for_city, city_difficulty_for_city,
     city_service_coverage_for_city_with_power, ensure_budget_misc_defaults_before_extension,
@@ -25,7 +24,6 @@ use super::{
     live_city_service_outcomes_for_city_with_power_and_fidelity,
     live_density_maps_for_city_with_fidelity, neighbor_connection_tiles_for_city,
     pe_misc_mirror_storage_active, power_service_maps_with_entry_seed, sc2k_speed_misc_value,
-    tax_rate_misc_offset_for_city,
 };
 use crate::city::{City, CityFileKind};
 
@@ -156,15 +154,10 @@ impl ViewerState {
     pub(super) fn refresh_live_misc_current_values(
         &mut self,
     ) -> (PopulationStats, CityServiceOutcomes) {
-        ensure_budget_misc_defaults_before_extension(&mut self.city);
-        let missing_tax_rates = (0..3)
-            .filter(|index| budget_row_is_unset(&self.city, *index))
-            .collect::<Vec<_>>();
-        let missing_budget_funding = (0..BUDGET_SERVICE_COUNT)
-            .filter(|index| {
-                budget_row_is_unset(&self.city, BUDGET_SERVICE_ROW_START.saturating_add(*index))
-            })
-            .collect::<Vec<_>>();
+        super::budget::ensure_budget_misc_defaults_before_extension_for_engine(
+            &mut self.city,
+            self.engine_fidelity,
+        );
         let population = self.live_population_stats_for_fidelity();
         let mut outcomes = self.live_city_service_outcomes_with_process_crt();
         // Generic UI/tool refreshes may calculate a preview, but must not
@@ -311,17 +304,6 @@ impl ViewerState {
                 MISC_MILITARY_TILE_COUNTS_OFFSET,
                 &military_tile_counts_for_city(&self.city),
             );
-        }
-        for index in missing_tax_rates {
-            if let Some(offset) = tax_rate_misc_offset_for_city(&self.city, index) {
-                self.city
-                    .set_budget_misc_u32_values(offset, &[DEFAULT_TAX_RATE]);
-            }
-        }
-        for index in missing_budget_funding {
-            if let Some(offset) = budget_service_funding_misc_offset_for_city(&self.city, index) {
-                self.city.set_budget_misc_u32_values(offset, &[100]);
-            }
         }
         // Mac CODE 4 snapshots the saved current before rebuilding it at
         // phase 0. Seeding a zero current from today's tiles here, including

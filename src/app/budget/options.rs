@@ -53,11 +53,7 @@ pub(in crate::app) fn set_auto_budget_enabled_for_engine(
 ) -> bool {
     match (engine, city.kind) {
         (_, CityFileKind::MacCity) => set_mac_auto_budget_enabled(city, enabled),
-        (EngineFidelity::Win95, _) => set_city_auto_budget_enabled(city, enabled),
-        // On a Win-layout save, MISC +0x0ff0 is the file-owned DWORD option;
-        // write it through the PE-layout codec while keeping Mac annual-review
-        // behavior selected by the engine.
-        (EngineFidelity::Mac68k, _) => set_city_auto_budget_enabled(city, enabled),
+        (_, _) => set_win_layout_auto_budget_enabled(city, enabled, engine),
     }
 }
 
@@ -91,6 +87,14 @@ pub(in crate::app) fn set_mac_auto_budget_enabled(city: &mut City, enabled: bool
 }
 
 pub(in crate::app) fn set_city_auto_budget_enabled(city: &mut City, enabled: bool) -> bool {
+    set_win_layout_auto_budget_enabled(city, enabled, EngineFidelity::Win95)
+}
+
+fn set_win_layout_auto_budget_enabled(
+    city: &mut City,
+    enabled: bool,
+    fidelity: EngineFidelity,
+) -> bool {
     if city.kind == CityFileKind::MacCity {
         // Mac CODE 4 slot 1020 needs the native Mac state codec. Keep this raw
         // PE writer safe even if a caller bypasses the layout selector above.
@@ -104,24 +108,48 @@ pub(in crate::app) fn set_city_auto_budget_enabled(city: &mut City, enabled: boo
     if city.misc_u32_at(AUTO_BUDGET_MISC_OFFSET).unwrap_or(0) == next {
         return false;
     }
-    ensure_budget_misc_defaults_before_extension(city);
+    ensure_budget_misc_defaults_before_extension_for_engine(city, fidelity);
     city.set_misc_u32_at(AUTO_BUDGET_MISC_OFFSET, next);
     true
 }
 pub(in crate::app) fn ensure_budget_misc_defaults_before_extension(city: &mut City) {
+    ensure_budget_misc_defaults_before_extension_for_engine(city, EngineFidelity::Win95);
+}
+
+pub(in crate::app) fn ensure_budget_misc_defaults_before_extension_for_engine(
+    city: &mut City,
+    fidelity: EngineFidelity,
+) {
+    let mut missing = Vec::new();
+    // Identify absent fields before any write extends the saved buffer.
     for index in 0..BUDGET_TAX_COUNT {
-        if budget_row_is_unset(city, index)
-            && let Some(offset) = tax_rate_misc_offset_for_city(city, index)
-        {
-            city.set_budget_misc_u32_values(offset, &[DEFAULT_TAX_RATE]);
+        let Some(offset) = tax_rate_misc_offset_for_city(city, index) else {
+            continue;
+        };
+        let needs_default = if fidelity.uses_win95() {
+            budget_row_is_unset(city, index)
+        } else {
+            city.budget_misc_u32_at(offset).is_none()
+        };
+        if needs_default {
+            missing.push((offset, DEFAULT_TAX_RATE));
         }
     }
     for index in 0..BUDGET_SERVICE_COUNT {
-        if budget_row_is_unset(city, BUDGET_SERVICE_ROW_START.saturating_add(index))
-            && let Some(offset) = budget_service_funding_misc_offset_for_city(city, index)
-        {
-            city.set_budget_misc_u32_values(offset, &[100]);
+        let Some(offset) = budget_service_funding_misc_offset_for_city(city, index) else {
+            continue;
+        };
+        let needs_default = if fidelity.uses_win95() {
+            budget_row_is_unset(city, BUDGET_SERVICE_ROW_START + index)
+        } else {
+            city.budget_misc_u32_at(offset).is_none()
+        };
+        if needs_default {
+            missing.push((offset, 100));
         }
+    }
+    for (offset, value) in missing {
+        city.set_budget_misc_u32_values(offset, &[value]);
     }
 }
 

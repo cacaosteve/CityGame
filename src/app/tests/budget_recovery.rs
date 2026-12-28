@@ -197,3 +197,114 @@ fn win95_budget_recovery_with_bond_and_fire_funding() -> anyhow::Result<()> {
 fn mac68k_budget_recovery_with_bond_and_fire_funding() -> anyhow::Result<()> {
     run_budget_recovery(EngineFidelity::Mac68k, "city")
 }
+
+#[test]
+fn mac_transit_zero_funding_survives_monthly_refresh_and_rubble_clear() -> anyhow::Result<()> {
+    const ROAD_SERVICE: usize = 5;
+    for extension in ["city", "sc2"] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("transit.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "Transit District");
+        let fidelity = EngineFidelity::Mac68k;
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_saved_date(CityDate {
+            year: 1965,
+            month: 2,
+        });
+        city.set_city_funds(30_000);
+        initialize_new_city_budget_rows(&mut city, fidelity);
+        set_auto_budget_enabled_for_engine(&mut city, fidelity, true);
+        set_no_disasters_enabled_for_engine(&mut city, fidelity, true);
+
+        // A dormant Transit Authority with no historical spending. Its
+        // funding is the only nonzero entry in each transit row.
+        for service in ROAD_SERVICE..BUDGET_SERVICE_COUNT {
+            let mut values = [0; BUDGET_SERVICE_MISC_STRIDE];
+            values[BUDGET_SERVICE_FUNDING_FIELD] = 5;
+            let offset = budget_service_misc_offset_for_city(&city, service, 0).unwrap();
+            city.set_budget_misc_u32_values(offset, &values);
+        }
+        city.set_building(20, 20, 1);
+        city.save(&path)?;
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        open_and_run(&mut state, &path)?;
+
+        state.open_city_info_dialog(CityInfoDialog::Budget);
+        assert!(state.adjust_budget_service_funding_from_dialog(ROAD_SERVICE, -5));
+        state.close_city_info_dialog();
+        let assert_funding = |city: &City, value| {
+            for service in ROAD_SERVICE..BUDGET_SERVICE_COUNT {
+                assert_eq!(
+                    mac_budget_service_funding_raw_for_city(city, service),
+                    value,
+                    "{extension} transit service {service}"
+                );
+            }
+        };
+        assert_funding(&state.city, 0);
+        state.tool = EditTool::Bulldoze;
+        state.bulldoze_at(20, 20);
+        assert_eq!(state.city.building_at(20, 20), 0);
+        assert_funding(&state.city, 0);
+        advance_until(&mut state, "March budget never published", |s| {
+            s.game_clock.month() == 3 && s.game_clock.day() >= 1
+        })?;
+        assert_funding(&state.city, 0);
+        state.save_city(&path, WINDOW, 1.0)?;
+        open_and_run(&mut state, &path)?;
+        assert_funding(&state.city, 0);
+
+        // Win-layout option and ordinance writers also extend the saved MISC.
+        assert!(set_auto_budget_enabled_for_engine(
+            &mut state.city,
+            fidelity,
+            false
+        ));
+        assert!(set_auto_budget_enabled_for_engine(
+            &mut state.city,
+            fidelity,
+            true
+        ));
+        state.toggle_ordinance(super::super::ordinances::ORDINANCE_ENERGY_CONSERVATION);
+        assert_funding(&state.city, 0);
+
+        state.tool = EditTool::Road;
+        state.begin_network_drag(30, 50, NetworkKind::Road);
+        state.update_network_drag_to((109, 50));
+        assert_eq!(state.finish_network_drag().unwrap().1, 80);
+        advance_until(&mut state, "underfunded road never deteriorated", |s| {
+            (30..=109).any(|x| is_rubble_tile(s.city.building_at(x, 50)))
+        })?;
+        assert_funding(&state.city, 0);
+        state.open_city_info_dialog(CityInfoDialog::Budget);
+        for _ in 0..20 {
+            assert!(state.adjust_budget_service_funding_from_dialog(ROAD_SERVICE, 5));
+        }
+        state.close_city_info_dialog();
+        assert_funding(&state.city, 100);
+
+        let damaged: Vec<_> = (30..=109)
+            .filter(|&x| is_rubble_tile(state.city.building_at(x, 50)))
+            .collect();
+        for x in damaged {
+            state.begin_network_drag(x, 50, NetworkKind::Road);
+            assert_eq!(state.finish_network_drag().unwrap().1, 1);
+        }
+        assert!((30..=109).all(|x| is_road_tile(state.city.building_at(x, 50))));
+        let recovery_month = (state.game_clock.year(), state.game_clock.month());
+        state.save_city(&path, WINDOW, 1.0)?;
+        open_and_run(&mut state, &path)?;
+        advance_until(
+            &mut state,
+            "funded February/March recovery did not advance",
+            |s| {
+                (s.game_clock.year(), s.game_clock.month()) > recovery_month
+                    && s.game_clock.day() >= 19
+            },
+        )?;
+        assert_funding(&state.city, 100);
+        assert!((30..=109).all(|x| is_road_tile(state.city.building_at(x, 50))));
+    }
+    Ok(())
+}

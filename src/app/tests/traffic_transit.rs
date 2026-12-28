@@ -13056,3 +13056,166 @@ fn road_rail_crossing_repair_restores_trips_through_save_reopen() -> anyhow::Res
     }
     Ok(())
 }
+
+#[test]
+fn road_bridge_removal_and_replacement_change_cross_river_trips() -> anyhow::Result<()> {
+    const WINDOW: (u32, u32) = (800, 600);
+    const ORIGIN: (usize, usize) = (34, 50);
+    const BRIDGE: (usize, usize) = (43, 50);
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "sc2"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("river.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "River District");
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_city_funds(30_000);
+        city.set_mac_selected_water_height(5);
+        for y in 46..=54 {
+            for x in 40..=46 {
+                let shore = match x {
+                    40 => 0x21,
+                    46 => 0x23,
+                    _ => 0x20,
+                };
+                city.set_terrain(x, y, shore);
+                city.set_altitude(x, y, 4, 5);
+                city.set_tile_bits(x, y, TileBits::default().with_water_tile(true));
+            }
+        }
+        for x in 30..=52 {
+            if !(40..=46).contains(&x) {
+                for y in 46..=54 {
+                    city.set_altitude(x, y, 5, 0);
+                }
+            }
+        }
+        stamp_complete_building_for_test(&mut city, 30, 49, 207, 4);
+        for x in 30..34 {
+            for y in 49..53 {
+                stamp_xbit_powerable(&mut city, x, y);
+            }
+        }
+        city.set_building(ORIGIN.0, ORIGIN.1, 0x70);
+        city.set_zone(ORIGIN.0, ORIGIN.1, ZONE_RESIDENTIAL_LIGHT | ZONE_CORNER_ALL);
+        stamp_xbit_powerable(&mut city, ORIGIN.0, ORIGIN.1);
+        city.set_zone(52, 50, ZONE_COMMERCIAL_LIGHT);
+        city.set_building(52, 50, 0x7c);
+        city.save(&path)?;
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.load_city(&path, WINDOW, 1.0)?;
+        state.sim_calendar_day1_power();
+        let lay_road = |state: &mut ViewerState, from, to| {
+            state.tool = EditTool::Road;
+            state.begin_network_drag(from, 50, NetworkKind::Road);
+            state.update_network_drag_to((to, 50));
+            state.finish_network_drag().unwrap().1
+        };
+        assert_eq!(lay_road(&mut state, 47, 51), 5, "{fidelity:?}");
+        assert_eq!(lay_road(&mut state, 35, 39), 5, "{fidelity:?}");
+
+        let bridge_at = |state: &mut ViewerState, from| {
+            if !matches!(
+                state.city_info_dialog,
+                Some(CityInfoDialog::RoadBridge { .. })
+            ) {
+                lay_road(state, from, from);
+            }
+            let Some(CityInfoDialog::RoadBridge {
+                seed_x,
+                seed_y,
+                direction,
+                span_count,
+                selector_mask,
+                ..
+            }) = state.city_info_dialog
+            else {
+                let bank = (38..=48)
+                    .map(|x| {
+                        (
+                            x,
+                            state.city.building_at(x, 50),
+                            state.city.terrain_at(x, 50),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                panic!("{fidelity:?} bridge chooser expected at {from}; bank {bank:?}");
+            };
+            let selector = selector_mask.trailing_zeros() as u8;
+            assert!(
+                state.finish_road_bridge((seed_x, seed_y), direction, span_count, selector) >= 2
+            );
+            state.close_city_info_dialog();
+            assert!(is_bridge_tile(state.city.building_at(BRIDGE.0, BRIDGE.1)));
+        };
+        let trip = |s: &mut ViewerState| {
+            assert!(s.city.tile_bits_at(ORIGIN.0, ORIGIN.1).unwrap().powered());
+            if fidelity.uses_win95() {
+                let result = trip_generator::run_trip_with_rng(
+                    &s.city,
+                    ORIGIN.0,
+                    ORIGIN.1,
+                    1,
+                    1,
+                    &mut s.pe_process_crt,
+                );
+                if result.success {
+                    assert!(result.traffic_path.contains(&BRIDGE));
+                    trip_generator::bump_xtrf_along_path(&mut s.city, &result.traffic_path, 1);
+                }
+                result.success
+            } else {
+                budget::mac_budget_try_transit_route_at(
+                    &mut s.city,
+                    ORIGIN.0,
+                    ORIGIN.1,
+                    1,
+                    2,
+                    true,
+                    &mut s.mac_process_rng,
+                ) != 0
+            }
+        };
+        let traffic = |s: &ViewerState| s.city.traffic_density_at(BRIDGE.0, BRIDGE.1).unwrap_or(0);
+
+        assert!(!trip(&mut state), "{fidelity:?} before construction");
+        bridge_at(&mut state, 40);
+        assert!(trip(&mut state), "{fidelity:?} first bridge");
+        assert!(traffic(&state) > 0);
+
+        state.tool = EditTool::Bulldoze;
+        state.bulldoze_at(BRIDGE.0, BRIDGE.1);
+        assert!(!is_bridge_tile(state.city.building_at(BRIDGE.0, BRIDGE.1)));
+        state.save_city(&path, WINDOW, 1.0)?;
+        state.load_city(&path, WINDOW, 1.0)?;
+        let broken_traffic = traffic(&state);
+        assert!(!trip(&mut state), "{fidelity:?} severed bridge");
+        assert_eq!(traffic(&state), broken_traffic);
+
+        let shore = (39..=43)
+            .find(|&x| pe_road_bridge_span_plan(&state.city, (x, 50), 1).is_some())
+            .unwrap_or_else(|| {
+                let bank = (38..=48)
+                    .map(|x| {
+                        (
+                            x,
+                            state.city.building_at(x, 50),
+                            state.city.terrain_at(x, 50),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                panic!(
+                    "{fidelity:?} usable west shore expected after bridge removal; bank {bank:?}"
+                );
+            });
+        bridge_at(&mut state, shore);
+        state.save_city(&path, WINDOW, 1.0)?;
+        state.load_city(&path, WINDOW, 1.0)?;
+        let repaired_traffic = traffic(&state);
+        assert!(trip(&mut state), "{fidelity:?} replaced bridge");
+        assert!(traffic(&state) > repaired_traffic);
+    }
+    Ok(())
+}

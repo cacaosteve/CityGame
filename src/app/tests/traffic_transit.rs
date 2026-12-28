@@ -12898,3 +12898,157 @@ fn mac_transit_route_replays_natural_lakeland_capture() {
     assert_eq!(draws, 13);
     assert_eq!(rng.seed(), 0x1ba7_9c91);
 }
+
+#[test]
+fn road_rail_crossing_repair_restores_trips_through_save_reopen() -> anyhow::Result<()> {
+    const WINDOW: (u32, u32) = (800, 600);
+    const ORIGIN: (usize, usize) = (34, 50);
+    const CROSSING: (usize, usize) = (40, 50);
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "sc2"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join(format!("crossing.{extension}"));
+        let mut city = blank_city_layout_fixture(&path, "Rail Crossing");
+        city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+        city.set_saved_date(CityDate {
+            year: 1965,
+            month: 1,
+        });
+        city.set_city_funds(30_000);
+        city.set_building(ORIGIN.0, ORIGIN.1, 0x70);
+        city.set_zone(ORIGIN.0, ORIGIN.1, ZONE_RESIDENTIAL_LIGHT | ZONE_CORNER_ALL);
+        stamp_xbit_powerable(&mut city, ORIGIN.0, ORIGIN.1);
+        city.set_zone(45, 50, ZONE_COMMERCIAL_LIGHT);
+        city.set_building(45, 50, 0x7c);
+        city.save(&path)?;
+
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.load_city(&path, WINDOW, 1.0)?;
+        state.tool = EditTool::PowerPlantCoal;
+        assert_eq!(
+            state.place_building_at(20, 49, 207),
+            16,
+            "{fidelity:?} coal plant"
+        );
+        let drag = |s: &mut ViewerState, tool, kind, start: (usize, usize), end| {
+            s.tool = tool;
+            s.begin_network_drag(start.0, start.1, kind);
+            s.update_network_drag_to(end);
+            s.finish_network_drag().unwrap().1
+        };
+        assert_eq!(
+            drag(
+                &mut state,
+                EditTool::Power,
+                NetworkKind::Power,
+                (24, 50),
+                (33, 50)
+            ),
+            10,
+            "{fidelity:?} feeder to the residential origin"
+        );
+        assert_eq!(
+            drag(
+                &mut state,
+                EditTool::Road,
+                NetworkKind::Road,
+                (35, 50),
+                (44, 50)
+            ),
+            10,
+            "{fidelity:?} road corridor"
+        );
+        assert_eq!(
+            drag(
+                &mut state,
+                EditTool::Rail,
+                NetworkKind::Rail,
+                (40, 44),
+                (40, 55)
+            ),
+            12,
+            "{fidelity:?} perpendicular rail corridor"
+        );
+        let crossing = state.city.building_at(CROSSING.0, CROSSING.1);
+        assert_eq!(crossing, 0x46, "{fidelity:?}");
+        let run_trip = |s: &mut ViewerState| {
+            if fidelity.uses_win95() {
+                let powered = s.city.tile_bits_at(ORIGIN.0, ORIGIN.1).unwrap().powered();
+                assert!(powered, "trip fixture lost power");
+                let mut served = vec![false; CITY_TILES];
+                trip_generator::simulate_growth_lattice_trips_with_rng(
+                    &mut s.city,
+                    &mut served,
+                    [ORIGIN],
+                    |_, _| powered,
+                    true,
+                    &mut s.pe_process_crt,
+                )
+                .trips_succeeded
+                    == 1
+            } else {
+                assert!(s.city.tile_bits_at(ORIGIN.0, ORIGIN.1).unwrap().powered());
+                budget::mac_budget_try_transit_route_at(
+                    &mut s.city,
+                    ORIGIN.0,
+                    ORIGIN.1,
+                    1,
+                    2,
+                    true,
+                    &mut s.mac_process_rng,
+                ) != 0
+            }
+        };
+        let traffic = |s: &ViewerState| {
+            s.city
+                .traffic_density_at(CROSSING.0, CROSSING.1)
+                .unwrap_or(0)
+        };
+        assert!(run_trip(&mut state), "{fidelity:?} original crossing");
+        let initial_traffic = traffic(&state);
+        assert!(initial_traffic > 0, "{fidelity:?} crossing XTRF");
+
+        state.tool = EditTool::Bulldoze;
+        let funds = state.city.city_funds();
+        state.bulldoze_at(CROSSING.0, CROSSING.1);
+        assert!(state.city.city_funds() < funds);
+        assert!(state.city.building_at(CROSSING.0, CROSSING.1) < 0x0e);
+        state.save_city(&path, WINDOW, 1.0)?;
+        state.load_city(&path, WINDOW, 1.0)?;
+        let broken_traffic = traffic(&state);
+        assert!(!run_trip(&mut state), "{fidelity:?} severed crossing");
+        assert_eq!(traffic(&state), broken_traffic);
+
+        assert_eq!(
+            drag(
+                &mut state,
+                EditTool::Road,
+                NetworkKind::Road,
+                CROSSING,
+                CROSSING
+            ),
+            1
+        );
+        assert_eq!(
+            drag(
+                &mut state,
+                EditTool::Rail,
+                NetworkKind::Rail,
+                CROSSING,
+                CROSSING
+            ),
+            1
+        );
+        assert_eq!(state.city.building_at(CROSSING.0, CROSSING.1), crossing);
+        state.save_city(&path, WINDOW, 1.0)?;
+        state.load_city(&path, WINDOW, 1.0)?;
+        let before_repaired_trip = traffic(&state);
+        assert!(run_trip(&mut state), "{fidelity:?} reconnected crossing");
+        assert!(traffic(&state) > before_repaired_trip);
+        assert_eq!(state.city.traffic_density_at(40, 44).unwrap_or(0), 0);
+    }
+    Ok(())
+}

@@ -176,3 +176,121 @@ fn win95_flood_recovery_restores_power() -> anyhow::Result<()> {
 fn mac68k_flood_recovery_restores_power() -> anyhow::Result<()> {
     run_flood_recovery(EngineFidelity::Mac68k, "city")
 }
+
+fn run_aging_plant_recovery(fidelity: EngineFidelity, extension: &str) -> anyhow::Result<()> {
+    let _live_growth_rng = LiveGrowthRng::enable();
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join(format!("two-plants.{extension}"));
+    make_flood_fixture(&path, fidelity)?;
+
+    let mut state = test_state(City::load(&path)?);
+    state.engine_fidelity = fidelity;
+    state.tool = EditTool::PowerPlantCoal;
+    assert_eq!(state.place_building_at(51, 50, PLANT), 16);
+    assert_eq!(state.place_building_at(59, 50, PLANT), 16);
+
+    // Start with two plants connected to the same pump. The second plant has
+    // one year left after the first retires.
+    let [first_slot, second_slot] = [51, 59].map(|x| {
+        let marker = state.city.text_overlay_at(x, 50).expect("plant marker");
+        usize::from(
+            marker
+                .checked_sub(MIN_SIM_TEXT_ENTRIES)
+                .expect("XMIC marker"),
+        )
+    });
+    assert_ne!(first_slot, second_slot);
+    assert!(state.city.set_microsim_stat0(first_slot, 50));
+    assert!(state.city.set_microsim_stat0(second_slot, 49));
+    // Let December run so the normal budget worker arms the January update.
+    state.city.set_saved_date_and_day(
+        CityDate {
+            year: 1965,
+            month: 11,
+        },
+        24,
+    );
+    state.city.set_city_funds(1_000);
+    assert!(pump_is_powered(&state.city));
+    state.city.save(&path)?;
+
+    state.load_city(&path, WINDOW, 1.0)?;
+    state.traffic.set_speed(GameSpeed::Cheetah);
+    if fidelity == EngineFidelity::Mac68k {
+        state.mac_loop_scheduler.start_captured_clock(0);
+    }
+
+    advance_until(&mut state, "first plant did not retire", |s| {
+        s.city.building_at(51, 50) != PLANT
+    })?;
+    assert_eq!(
+        (state.game_clock.year(), state.game_clock.month()),
+        (1966, 1)
+    );
+    assert_eq!(state.city.microsim_at(first_slot).unwrap().tile_id, 0);
+    assert_eq!(state.city.building_at(59, 50), PLANT);
+    for x in FOOTPRINT {
+        for y in 50..54 {
+            assert_ne!(
+                state.city.building_at(x, y),
+                PLANT,
+                "retired plant at {x},{y}"
+            );
+        }
+    }
+    advance_until(&mut state, "January grid rebuild did not finish", |s| {
+        (s.game_clock.year(), s.game_clock.month()) >= (1966, 2)
+    })?;
+    assert!(pump_is_powered(&state.city));
+    assert_eq!(state.city.microsim_at(second_slot).unwrap().stat0, 50);
+    state.save_city(&path, WINDOW, 1.0)?;
+    state.load_city(&path, WINDOW, 1.0)?;
+    assert!(pump_is_powered(&state.city));
+    assert_eq!(state.city.microsim_at(second_slot).unwrap().stat0, 50);
+    state.traffic.set_speed(GameSpeed::Cheetah);
+    if fidelity == EngineFidelity::Mac68k {
+        state.mac_loop_scheduler.start_captured_clock(0);
+    }
+    advance_until(
+        &mut state,
+        "last plant did not retire and take the pump offline",
+        |s| s.city.building_at(59, 50) != PLANT && !pump_is_powered(&s.city),
+    )?;
+    assert_eq!(
+        (state.game_clock.year(), state.game_clock.month()),
+        (1967, 1)
+    );
+    assert_eq!(state.city.building_at(PUMP.0, PUMP.1), PUMP_ID);
+    assert_eq!(state.city.microsim_at(second_slot).unwrap().tile_id, 0);
+    state.save_city(&path, WINDOW, 1.0)?;
+    state.load_city(&path, WINDOW, 1.0)?;
+    assert!(!pump_is_powered(&state.city));
+    assert_eq!(state.city.building_at(PUMP.0, PUMP.1), PUMP_ID);
+    assert_eq!(state.city.microsim_at(second_slot).unwrap().tile_id, 0);
+
+    // Make capital available for replacement after verifying the saved outage.
+    state.city.set_city_funds(10_000);
+    state.tool = EditTool::Bulldoze;
+    for x in FOOTPRINT {
+        for y in 50..54 {
+            if state.city.building_at(x, y) != 0 {
+                state.bulldoze_at(x, y);
+            }
+        }
+    }
+    state.tool = EditTool::PowerPlantCoal;
+    assert_eq!(state.place_building_at(51, 50, PLANT), 16);
+    assert!(state.city.city_funds() < 10_000);
+    assert!(pump_is_powered(&state.city));
+    Ok(())
+}
+
+#[test]
+fn win95_aging_plants_keep_power_until_last_retirement() -> anyhow::Result<()> {
+    run_aging_plant_recovery(EngineFidelity::Win95, "sc2")
+}
+
+#[test]
+fn mac68k_aging_plants_keep_power_until_last_retirement() -> anyhow::Result<()> {
+    run_aging_plant_recovery(EngineFidelity::Mac68k, "city")
+}

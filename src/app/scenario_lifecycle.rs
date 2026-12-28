@@ -133,12 +133,9 @@ impl ViewerState {
         // PE outcome helper FUN_004149B0 clears `0x4CAD44` for terminal
         // result paths, including bankruptcy, before any result UI runs.
         self.city.set_pe_scenario_active(false);
-        if self.query_is_inspect {
-            return false;
-        }
         self.set_sim_status_announcement("Mayor Impeached - City Bankrupt");
         self.open_bankruptcy_dialog();
-        true
+        !self.query_is_inspect
     }
 
     /// The native scenario result runs before the independent bankruptcy check.
@@ -180,7 +177,10 @@ impl ViewerState {
     /// GameOver(1) and GameOver(2) run in turn when one tick both wins and
     /// goes bankrupt (Mac CODE 14 `0x2050`, PE `0x4149b0`).
     fn open_bankruptcy_dialog(&mut self) {
-        if self.city_info_dialog.is_some() {
+        if matches!(
+            self.city_info_dialog,
+            Some(CityInfoDialog::ScenarioWon | CityInfoDialog::ScenarioFailed | CityInfoDialog::Parade)
+        ) {
             self.bankruptcy_dialog_pending = true;
         } else {
             self.open_city_info_dialog(CityInfoDialog::Bankruptcy);
@@ -296,8 +296,7 @@ impl ViewerState {
         let Some(outcome @ (ScenarioOutcome::Complete | ScenarioOutcome::Failed)) = outcome else {
             return false;
         };
-        // PE FUN_004149B0 requests 0x201 on success and 0x200 on failure,
-        // independent of CityGame's inspect-query status-line suppression.
+        // PE FUN_004149B0 requests 0x201 on success and 0x200 on failure.
         self.queue_disaster_extra_sounds(
             match outcome {
                 ScenarioOutcome::Complete => PlacementSound::Cheers,
@@ -306,10 +305,9 @@ impl ViewerState {
             },
             1,
         );
-        // PE FUN_004149B0 clears `0x4CAD44` on all terminal scenario outcomes,
-        // even when inspect-query mode suppresses the result announcement.
+        // PE FUN_004149B0 clears `0x4CAD44` on each terminal outcome.
         self.city.set_pe_scenario_active(false);
-        if self.announced_scenario_outcome == Some(outcome) || self.query_is_inspect {
+        if self.announced_scenario_outcome == Some(outcome) {
             return false;
         }
 

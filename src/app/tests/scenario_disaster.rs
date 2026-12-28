@@ -373,22 +373,40 @@ fn scenario_le_eq_goals_use_workforce_averages_and_scen_words() {
 }
 
 #[test]
-fn pe_bankruptcy_clears_scenario_active_even_when_inspect_query_suppresses_ui() {
-    let mut city = City::new_blank("/tmp/sc2000-pe-scenario-bankrupt.scn", "BankruptScenario")
-        .expect("blank city");
-    city.kind = CityFileKind::WinScenario;
-    city.set_city_funds(-100_001);
-    let mut state = test_state(city);
-    state.query_is_inspect = true;
-    state.query_line = "Tile 12,34".to_owned();
-    assert!(state.city.pe_scenario_active());
+fn bankruptcy_replaces_inspection_and_clears_the_active_scenario() -> anyhow::Result<()> {
+    for (fidelity, kind) in [
+        (EngineFidelity::Win95, CityFileKind::WinScenario),
+        (EngineFidelity::Mac68k, CityFileKind::MacCity),
+    ] {
+        let mut city = City::new_blank("/tmp/insolvent-district", "Insolvent District")?;
+        city.kind = kind;
+        city.set_city_funds(-100_001);
+        if fidelity == EngineFidelity::Mac68k {
+            city.set_mac_scenario_active(true);
+        }
+        let mut state = test_state(city);
+        state.engine_fidelity = fidelity;
+        state.begin_tile_inspect(12, 34);
+        let query = state.query_line.clone();
+        assert_eq!(
+            state.city_info_dialog,
+            Some(CityInfoDialog::Query { x: 12, y: 34 })
+        );
+        assert!(state.city.pe_scenario_active() || state.city.mac_scenario_active());
 
-    let population = live_population_stats_for_city(&state.city);
-    let _ = state.sim_calendar_day22_scenario(population);
+        let population = live_population_stats_for_city(&state.city);
+        state.sim_calendar_day22_scenario(population);
 
-    assert!(!state.city.pe_scenario_active());
-    assert_eq!(state.query_line, "Tile 12,34");
-    assert!(state.announced_bankruptcy);
+        assert!(!state.city.pe_scenario_active());
+        assert!(!state.city.mac_scenario_active());
+        assert_eq!(state.query_line, query);
+        assert!(state.announced_bankruptcy);
+        assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Bankruptcy));
+        assert!(!state.bankruptcy_dialog_pending);
+        state.close_game_over_dialog();
+        assert!(state.game_over_leaves_city);
+    }
+    Ok(())
 }
 
 #[test]
@@ -1395,28 +1413,150 @@ fn simulation_month_announces_terminal_scenario_once() {
 }
 
 #[test]
-fn simulation_month_does_not_replace_inspect_query_with_scenario_outcome() {
-    let mut city = City::new_blank("/tmp/sc2000-test.scn", "test").expect("blank city");
-    city.kind = CityFileKind::WinScenario;
-    city.set_city_funds(2_000);
-    city.chunks.push(test_scen_goals_chunk(ScenarioGoals {
-        fund_goal: 1_000,
-        ..Default::default()
-    }));
-    let mut state = test_state(city);
-    state.game_clock = GameClock::new(1900, 1);
-    state.scenario_start_clock = Some(GameClock::new(1900, 1));
-    state.query_line = "Tile 12,34".to_owned();
-    state.query_is_inspect = true;
+fn scenario_outcomes_during_inspection_survive_the_normal_document_flow() -> anyhow::Result<()> {
+    use crate::mac_scenario::MacScenarioStart;
 
-    state.handle_simulation_month_advanced();
+    let _live_growth_rng = LiveGrowthRng::enable();
+    let directory = tempfile::tempdir()?;
+    let window = (800, 600);
+    let frame_time = Duration::from_millis(200);
+    for (fidelity, extension) in [
+        (EngineFidelity::Win95, "scn"),
+        (EngineFidelity::Mac68k, "city"),
+    ] {
+        for (funds, month, outcome, dialog, sound) in [
+            (
+                1_100,
+                2,
+                ScenarioOutcome::Complete,
+                CityInfoDialog::ScenarioWon,
+                PlacementSound::Cheers,
+            ),
+            (
+                900,
+                3,
+                ScenarioOutcome::Failed,
+                CityInfoDialog::ScenarioFailed,
+                PlacementSound::Riot,
+            ),
+        ] {
+            let path = directory
+                .path()
+                .join(format!("reserve-{funds}.{extension}"));
+            let mut city = City::new_blank(&path, "Reserve Fund")?;
+            city.kind = if fidelity.uses_win95() {
+                CityFileKind::WinScenario
+            } else {
+                CityFileKind::MacCity
+            };
+            city.set_saved_date_and_day(
+                CityDate {
+                    year: 1965,
+                    month: 2,
+                },
+                21,
+            );
+            city.set_city_funds(funds);
+            city.set_misc_u32_at(MISC_CITY_MODE_OFFSET, CITY_MODE_GAMEPLAY);
+            set_no_disasters_enabled_for_engine(&mut city, fidelity, true);
+            if fidelity.uses_win95() {
+                city.chunks.push(test_scen_goals_chunk(ScenarioGoals {
+                    time_limit_months: 2,
+                    fund_goal: 1_000,
+                    ..Default::default()
+                }));
+            } else {
+                let mut goals = [0; 16];
+                goals[0] = 2;
+                goals[5] = 1_000;
+                city.initialize_mac_scenario(MacScenarioStart {
+                    action: 0,
+                    point: (0, 0),
+                    goals,
+                });
+            }
+            city.save(&path)?;
+            let source = std::fs::read(&path)?;
 
-    assert_eq!(state.query_line, "Tile 12,34");
-    assert_eq!(state.announced_scenario_outcome, None);
-    assert!(
-        !state.city.pe_scenario_active(),
-        "PE clears the scenario-active global even when inspect mode suppresses the result UI"
-    );
+            let mut state = test_state(city);
+            state.engine_fidelity = fidelity;
+            if fidelity.uses_win95() {
+                state.load_win_scenario(&path, window, 1.0)?;
+                assert_eq!(state.city_info_dialog, Some(CityInfoDialog::Scenario));
+                state.close_city_info_dialog();
+            } else {
+                state.load_city(&path, window, 1.0)?;
+                state.mac_loop_scheduler.start_captured_clock(0);
+            }
+            state.traffic.set_speed(GameSpeed::Cheetah);
+            state.sound_effects_enabled = true;
+            state.begin_tile_inspect(12, 34);
+            let query = state.query_line.clone();
+            for _ in 0..128 {
+                if state.game_clock == GameClock::new_with_day(1965, month, 22) {
+                    break;
+                }
+                state.advance_frame_simulation(frame_time);
+            }
+            assert_eq!(state.game_clock, GameClock::new_with_day(1965, month, 22));
+            assert_eq!(
+                state.city_info_dialog,
+                Some(dialog),
+                "{fidelity:?} {outcome:?}"
+            );
+            assert_eq!(state.announced_scenario_outcome, Some(outcome));
+            assert_eq!(state.query_line, query);
+            assert_eq!(state.take_pending_disaster_extra_sounds(), [sound]);
+            assert_eq!(state.advance_frame_simulation(frame_time).days, 0);
+            assert!(state.take_pending_disaster_extra_sounds().is_empty());
+
+            if fidelity.uses_win95() {
+                assert!(!state.city.pe_scenario_active());
+                state.close_game_over_dialog();
+            } else {
+                assert!(!state.city.mac_scenario_active());
+                assert!(state.dismiss_mac_picture_dialog());
+            }
+            assert_eq!(
+                state.game_over_leaves_city,
+                outcome == ScenarioOutcome::Failed
+            );
+            if outcome == ScenarioOutcome::Failed {
+                continue;
+            }
+
+            state.save_current_city(window, 1.0)?;
+            let saved = state.city.path.clone();
+            if fidelity.uses_win95() {
+                assert_ne!(saved, path);
+                assert_eq!(std::fs::read(&path)?, source);
+            }
+            state.load_city(&saved, window, 1.0)?;
+            assert_eq!(
+                state.city.kind,
+                if fidelity.uses_win95() {
+                    CityFileKind::WinSc2
+                } else {
+                    CityFileKind::MacCity
+                }
+            );
+            assert_eq!(state.city.city_funds(), funds);
+            assert!(!state.city.pe_scenario_active());
+            assert!(!state.city.mac_scenario_active());
+            state.traffic.set_speed(GameSpeed::Cheetah);
+            for _ in 0..128 {
+                if state.game_clock == GameClock::new_with_day(1965, 3, 22) {
+                    break;
+                }
+                state.advance_frame_simulation(frame_time);
+            }
+            assert_eq!(state.game_clock, GameClock::new_with_day(1965, 3, 22));
+            assert_eq!(state.city_info_dialog, None);
+            assert_eq!(state.announced_scenario_outcome, None);
+            assert!(state.take_pending_disaster_extra_sounds().is_empty());
+        }
+    }
+    Ok(())
 }
 
 #[test]
